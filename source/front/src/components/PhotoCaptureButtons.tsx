@@ -4,16 +4,15 @@ import type { ScoreInputProps } from "@/components/ScoreEntryShell";
 import { useT } from "@/lib/text";
 
 /**
- * 写真モードの撮影のボタン。撮ったエンドでは「次のエンドを撮る」を主にし、進むのを忘れて前のエンドの
+ * 写真モードの撮影のボタン。推測し終えたエンドでは「次のエンドを撮る」を主にし、進むのを忘れて前のエンドの
  * 写真を撮り直さないようにする。ゲームの最後のエンドは先が無いので、撮り直すだけにする
  */
 export default function PhotoCaptureButtons({ input: props, large }: { input: ScoreInputProps; large: boolean }) {
   const T = useT();
-  const size = large ? " large" : "";
   const photo = props.photo;
   if (!photo) return null;
-  const view = photo.view;
-  if (view && props.canForwardEnd) {
+  const size = large ? " large" : "";
+  if (photo.view?.result && props.canForwardEnd) {
     return (
       <div className="PhotoCaptureButtons photo-capture-buttons">
         <button
@@ -43,11 +42,11 @@ export default function PhotoCaptureButtons({ input: props, large }: { input: Sc
   return (
     <button
       type="button"
-      className={`PhotoCaptureButton block${view ? "" : " primary"}${size}`}
+      className={`PhotoCaptureButton block${photo.view ? "" : " primary"}${size}`}
       disabled={props.disabled}
       onClick={photo.openCamera}
     >
-      {view ? T.game.entry.photo.retake : T.game.entry.photo.take}
+      {photo.view ? T.game.entry.photo.retake : T.game.entry.photo.take}
     </button>
   );
 }

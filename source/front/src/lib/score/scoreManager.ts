@@ -651,8 +651,9 @@ export class ScoreManager {
    * 写真モードでは、エンドの矢を高い点数から並べる。写真からは撃った順が分からないので、
    * 点数を高い方から記録する慣わしに合わせる。同じ点数どうしは今の順のまま
    */
-  private orderReviewedPoints(points: Array<SheetPoint> = this.currentPoints) {
+  private orderReviewedPoints() {
     if (this._photoPhase === null) return;
+    const points = this.currentPoints;
     points.sort((a, b) => b.score - a.score);
     points.forEach((point, index) => {
       point.number = index + 1;
@@ -705,37 +706,29 @@ export class ScoreManager {
   }
 
   /**
-   * 写真の推測(x・y は的に対する割合。確からしい順)を、その位置のエンドの矢として点数を付けて入れる。
-   * 矢の無いエンドに一度だけ入れ、そのあとは人が直す。全部の矢を外しても入れ直さない。
-   * 撮ったエンドから進んだあとに推測が済んでも、撮ったエンドに入れる
+   * 写真の推測(x・y は的に対する割合。確からしい順)を、今のエンドの矢として点数を付けて入れる。
+   * 矢の無いエンドに一度だけ入れ、そのあとは人が直す。全部の矢を外しても入れ直さない
    */
-  applyEstimatesAt(
-    roundIndex: number,
-    endIndex: number,
-    estimates: Array<{ x: number; y: number }>,
-  ) {
-    const round = this.sheet.rounds[roundIndex];
-    const end = round?.ends[endIndex];
-    if (!round || !end || end.estimates_applied || end.points.length > 0 || estimates.length === 0) return;
+  applyEstimates(estimates: Array<{ x: number; y: number }>) {
+    const end = this.currentEnd;
+    if (!end || end.estimates_applied || end.points.length > 0 || estimates.length === 0) return;
     end.estimates_applied = true;
     const rules = {
-      arrowRatio: this.arrowDiameterMm / (resolveTargetType(round.target_type).sizeCm * 10),
+      arrowRatio: this.arrowDiameterMm / (resolveTargetType(this.targetType).sizeCm * 10),
       allIn: this.allIn,
       innerTen: isInnerTenBow(this.bowType),
     };
     const shotAt = new Date().toISOString();
-    estimates.slice(0, round.end_size).forEach(({ x, y }, index) => {
-      end.points.push({
-        id: null,
-        number: index + 1,
+    for (const { x, y } of estimates.slice(0, this.endSize)) {
+      this.pushPoint({
         score: scoreAtPosition(x, y, rules),
         x,
         y,
         recorded_at: end.recorded_at,
         shot_at: shotAt,
       });
-    });
-    this.orderReviewedPoints(end.points);
+    }
+    this.orderReviewedPoints();
     this.changed();
   }
 

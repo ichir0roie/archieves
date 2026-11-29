@@ -105,8 +105,8 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   const recording = props.photo?.phase === "record";
   const photoUrl = photoView?.imageUrl ?? null;
   const photoExtent = photoView?.result?.rectified ? photoView.result.displayExtent : null;
-  // 処理の済んだ写真なら、元の写真で的を手で合わせ直せる(端末に置いた写真は端末の元の写真で)
-  const alignable = photoView?.alignable ?? false;
+  // 推測し終えた写真なら、元の写真で的を手で合わせ直せる
+  const alignable = photoView?.result != null;
 
   /** 元の写真を開いて、的を手で合わせ始める */
   async function startAlignment() {
@@ -436,7 +436,7 @@ export default function TargetCircleInput(props: ScoreInputProps) {
       {props.commentBar}
       {recording && props.photo && photoView && (
         <div className="PhotoCaptureBar photo-capture-bar">
-          <p className={`PhotoStatus photo-status ${photoView.status}`}>
+          <p className="PhotoStatus photo-status">
             <PhotoStatusText
               view={photoView}
               endSize={props.endSize}
@@ -518,7 +518,7 @@ export default function TargetCircleInput(props: ScoreInputProps) {
       {aligningSrc && photoView && (
         <PhotoAlignment
           src={aligningSrc}
-          initial={photoView.initialAlignment}
+          initial={photoView.alignment}
           onSave={saveAlignment}
           onClose={() => setAligningSrc(null)}
         />

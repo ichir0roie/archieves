@@ -113,25 +113,17 @@ export function useScoreGame(beforeLeave: () => void) {
     }
   }
 
-  // 写真モード: 端末で推測し終えたら、撮ったエンドに推測を矢として入れ、すぐに点数を出す(人が直す下書き)
-  const photos = usePhotoQueue(
-    manager,
-    sub,
-    () => manager && syncFrom(manager),
-    (roundIndex, endIndex, estimates) =>
-      act((scoreManager) => scoreManager.applyEstimatesAt(roundIndex, endIndex, estimates)),
-  );
+  // 写真モード: 撮った写真は端末で処理し、終了したあとに送る
+  const photos = usePhotoQueue(manager, sub, () => manager && syncFrom(manager));
 
-  // 矢の無いエンドを開いたら、写真の推測を矢として入れる。推測し終えたときに保存の途中で入れられなかった
-  // エンドや、置き場の写真(補正で開いたゲーム・別の端末で撮った写真)、的を合わせ直した写真の推測を、ここで入れる
+  // 写真の推測を、今のエンドの矢として入れる(人が直す下書き)。矢の無いエンドに一度だけ入れる
+  // (ScoreManager.applyEstimates)ので、推測し終えたとき・エンドを開いたときのどちらでもここで入れる
   const estimates = photos.current?.result?.estimates;
   useEffect(() => {
     if (!manager || manager.photoPhase === null || !estimates || estimates.length === 0) return;
     if (inFlight.current) return;
-    const { roundIndex, endIndex } = manager.position;
-    manager.applyEstimatesAt(roundIndex, endIndex, estimates);
+    manager.applyEstimates(estimates);
     syncFrom(manager);
-    // エンドを動かしたとき・推測が届いたときに確かめる
   }, [manager, estimates, progress?.roundNumber, progress?.endNumber]);
 
   function next(point: number, x: number | null, y: number | null) {
@@ -155,9 +147,8 @@ export function useScoreGame(beforeLeave: () => void) {
     }
     if (replace) {
       act((scoreManager) => {
-        const { roundIndex, endIndex } = scoreManager.position;
         scoreManager.resetEstimates();
-        scoreManager.applyEstimatesAt(roundIndex, endIndex, estimates);
+        scoreManager.applyEstimates(estimates);
       });
     }
     return true;
