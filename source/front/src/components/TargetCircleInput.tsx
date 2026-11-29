@@ -4,9 +4,8 @@ import { JSX, useEffect, useRef, useState } from "react";
 import ArrowSight from "@/components/ArrowSight";
 import PhotoAlignment from "@/components/PhotoAlignment";
 import PhotoCaptureButtons from "@/components/PhotoCaptureButtons";
-import { PhotoPending, PhotoStatusText } from "@/components/PhotoCaptureInput";
+import { PhotoStatusText } from "@/components/PhotoCaptureInput";
 import PhotoViewer from "@/components/PhotoViewer";
-import { photoFileUrl } from "@/lib/api";
 import type { Point } from "@/lib/photo/alignment";
 import ScoreEntryActions from "@/components/ScoreEntryActions";
 import type { ScoreInputProps } from "@/components/ScoreEntryShell";
@@ -63,7 +62,8 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   const [maxDiameter, setMaxDiameter] = useState<number>(0);
   const [press, setPress] = useState<Press | null>(null);
   const [viewingPhoto, setViewingPhoto] = useState(false);
-  const [aligning, setAligning] = useState(false);
+  // 的を手で合わせている元の写真の URL。合わせていなければ null
+  const [aligningSrc, setAligningSrc] = useState<string | null>(null);
   const { lensZoom, aimDivisor, lensSizePercent, alwaysShowSight } = props.aimSettings;
 
   useEffect(() => {
@@ -105,16 +105,22 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   const recording = props.photo?.phase === "record";
   const photoUrl = photoView?.imageUrl ?? null;
   const photoExtent = photoView?.result?.rectified ? photoView.result.displayExtent : null;
-  // 送り終えて処理の済んだ写真なら、元の写真で的を手で合わせ直せる
-  const alignable = photoView?.photo?.status === "processed" ? photoView.photo : null;
+  // 処理の済んだ写真なら、元の写真で的を手で合わせ直せる(端末に置いた写真は端末の元の写真で)
+  const alignable = photoView?.alignable ?? false;
+
+  /** 元の写真を開いて、的を手で合わせ始める */
+  async function startAlignment() {
+    const src = await props.photo?.openOriginal();
+    if (src) setAligningSrc(src);
+  }
 
   /** 手で合わせた 4 点で補正し直す。矢が入っていれば、推測し直した矢で置き換えるかを聞く */
   async function saveAlignment(points: Array<Point>): Promise<boolean> {
-    if (!alignable || !props.photo) return false;
+    if (!props.photo) return false;
     const replace =
       props.points.length === 0 || window.confirm(T.game.entry.photo.replaceConfirm);
-    const ok = await props.photo.align(alignable, points, replace);
-    if (ok) setAligning(false);
+    const ok = await props.photo.align(points, replace);
+    if (ok) setAligningSrc(null);
     return ok;
   }
   const { sizeCm } = resolveTargetType(props.targetType);
@@ -439,7 +445,6 @@ export default function TargetCircleInput(props: ScoreInputProps) {
           {props.photo.captureError && (
             <p className="status error">{T.game.entry.photo[props.photo.captureError]}</p>
           )}
-          <PhotoPending count={props.photo.pendingCount} />
           <PhotoCaptureButtons
             input={props}
             large={false}
@@ -495,7 +500,7 @@ export default function TargetCircleInput(props: ScoreInputProps) {
             type="button"
             className="TargetAlignButton target-align-button"
             onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => setAligning(true)}
+            onClick={() => void startAlignment()}
           >
             {T.game.entry.photo.align}
           </button>
@@ -510,12 +515,12 @@ export default function TargetCircleInput(props: ScoreInputProps) {
         {maxDiameter > 0 && lens(press)}
       </div>
       <ScoreEntryActions {...props} />
-      {aligning && alignable && (
+      {aligningSrc && photoView && (
         <PhotoAlignment
-          src={photoFileUrl(alignable.original_url)}
-          initial={(alignable.alignment_points as Array<Point> | null) ?? null}
+          src={aligningSrc}
+          initial={photoView.initialAlignment}
           onSave={saveAlignment}
-          onClose={() => setAligning(false)}
+          onClose={() => setAligningSrc(null)}
         />
       )}
       {viewingPhoto && photoUrl && (

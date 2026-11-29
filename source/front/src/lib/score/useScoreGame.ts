@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ScoreManager, type ScoreProgress } from "@/lib/score/scoreManager";
 import { type SheetPoint } from "@/lib/score/scoreSheetCache";
-import { toErrorDetails, type EndPhotoRead, type ErrorDetails } from "@/lib/api";
+import { toErrorDetails, type ErrorDetails } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/currentUser";
 import { type CommentTarget } from "@/lib/comment";
 import { type RoundSetup } from "@/lib/score/scoreConfig";
@@ -113,19 +113,17 @@ export function useScoreGame(beforeLeave: () => void) {
     }
   }
 
-  // 写真モード: 写真を送るときに記録を保存してエンドの id を得る。入力の保存と重なれば、次の機会に回す。
-  // 端末で推測し終えたら、撮ったエンドに推測を矢として入れ、すぐに点数を出す(人が直す下書き)
+  // 写真モード: 端末で推測し終えたら、撮ったエンドに推測を矢として入れ、すぐに点数を出す(人が直す下書き)
   const photos = usePhotoQueue(
     manager,
     sub,
-    () => sendToApi((scoreManager) => scoreManager.save()),
     () => manager && syncFrom(manager),
     (roundIndex, endIndex, estimates) =>
       act((scoreManager) => scoreManager.applyEstimatesAt(roundIndex, endIndex, estimates)),
   );
 
   // 矢の無いエンドを開いたら、写真の推測を矢として入れる。推測し終えたときに保存の途中で入れられなかった
-  // エンドや、置き場の写真(補正で開いたゲーム・別の端末で撮った写真)の推測を、ここで入れる
+  // エンドや、置き場の写真(補正で開いたゲーム・別の端末で撮った写真)、的を合わせ直した写真の推測を、ここで入れる
   const estimates = photos.current?.result?.estimates;
   useEffect(() => {
     if (!manager || manager.photoPhase === null || !estimates || estimates.length === 0) return;
@@ -148,13 +146,20 @@ export function useScoreGame(beforeLeave: () => void) {
    * 写真モード: 今のエンドの写真の的を、手で合わせた 4 点で補正し直す。replace なら、このエンドの矢を
    * 外して、補正し直した推測を入れ直す。できたら true
    */
-  async function alignPhoto(photo: EndPhotoRead, points: Array<[number, number]>, replace: boolean) {
+  async function alignPhoto(points: Array<[number, number]>, replace: boolean) {
+    let estimates: Array<{ x: number; y: number }>;
     try {
-      await photos.realign(photo, points);
+      estimates = await photos.realign(points);
     } catch {
       return false;
     }
-    if (replace) act((scoreManager) => scoreManager.resetEstimates());
+    if (replace) {
+      act((scoreManager) => {
+        const { roundIndex, endIndex } = scoreManager.position;
+        scoreManager.resetEstimates();
+        scoreManager.applyEstimatesAt(roundIndex, endIndex, estimates);
+      });
+    }
     return true;
   }
 
@@ -198,6 +203,8 @@ export function useScoreGame(beforeLeave: () => void) {
     setIsFinishing(true);
     const sent = await sendToApi(async (scoreManager) => {
       const gameId = await scoreManager.finish();
+      // 写真モード: 保存したエンドの id を写真に付け、送り始める(送るのは画面を移ったあとも続く)
+      if (scoreManager.photoPhase !== null) await photos.releaseForUpload(gameId !== null);
       beforeLeave();
       if (gameId === null) {
         router.replace("/");

@@ -22,7 +22,6 @@ import {
 import { loadAimSettings } from "@/lib/storage";
 import type { PhotoPhase, SheetPoint } from "@/lib/score/scoreSheetCache";
 import type { CaptureError, EndPhotoView } from "@/lib/photo/usePhotoQueue";
-import type { EndPhotoRead } from "@/lib/api";
 import { useT } from "@/lib/text";
 
 /** 写真モードの入力に渡すもの */
@@ -30,8 +29,6 @@ export type PhotoInputProps = {
   phase: PhotoPhase;
   /** 今のエンドの写真。撮っていなければ null */
   view: EndPhotoView | null;
-  /** 端末に置いて、まだ送り終えていない写真の数 */
-  pendingCount: number;
   /** 撮った写真を端末に置けなかったわけ。置けていれば null */
   captureError: CaptureError | null;
   /**
@@ -39,11 +36,13 @@ export type PhotoInputProps = {
    * できないので、ボタンの onClick から呼ぶ
    */
   openCamera: () => void;
+  /** 今のエンドの元の写真の URL(的を手で合わせるとき)。無ければ null */
+  openOriginal: () => Promise<string | null>;
   /**
    * 今のエンドの写真の的を、手で合わせた 4 点で補正し直す。replace なら、このエンドの矢を補正し直した
    * 推測で置き換える。できたら true
    */
-  align: (photo: EndPhotoRead, points: Array<[number, number]>, replace: boolean) => Promise<boolean>;
+  align: (points: Array<[number, number]>, replace: boolean) => Promise<boolean>;
 };
 
 export type ScoreInputProps = {
@@ -335,9 +334,9 @@ export default function ScoreEntryShell({ renderInput }: Props) {
                 ? {
                     phase: manager.photoPhase,
                     view: photos.current,
-                    pendingCount: photos.pendingCount,
                     captureError: photos.captureError,
                     openCamera: () => cameraInput.current?.click(),
+                    openOriginal: photos.openOriginal,
                     align: alignPhoto,
                   }
                 : null,

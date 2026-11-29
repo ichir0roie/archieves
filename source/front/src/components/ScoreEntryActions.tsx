@@ -75,7 +75,6 @@ function FinishIcon() {
 export default function ScoreEntryActions(props: ScoreInputProps) {
   const T = useT();
   const recording = props.photo?.phase === "record";
-  const pendingCount = props.photo?.pendingCount ?? 0;
   // 撮影は推測した矢がエンドの本数に足りないこともあるので、最後のエンドの写真を推測し終えたら、撮り終えたと
   // みなして終了を目立たせる
   const recordComplete = recording && !props.canForwardEnd && props.photo?.view?.result != null;
@@ -84,11 +83,7 @@ export default function ScoreEntryActions(props: ScoreInputProps) {
       <button
         type="button"
         className={props.isGameComplete || recordComplete ? "step finish success" : "step finish"}
-        onClick={() => {
-          // 写真を送るのはこの画面を開いているあいだだけ。送り終えていなければ、閉じずに待ってもらう
-          if (pendingCount > 0 && !window.confirm(T.game.entry.photo.finishPending(pendingCount))) return;
-          props.finish();
-        }}
+        onClick={props.finish}
         disabled={props.disabled}
       >
         <FinishIcon />

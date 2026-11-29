@@ -8,9 +8,9 @@ import { useT } from "@/lib/text";
 
 /**
  * 写真モードの撮影で、推測し終える前のエンド(写真がまだ無い・端末で処理している・読めなかった)。
- * 撮った写真はその場で端末で処理し(lib/photo/photoAnalysis.ts)、処理しているあいだはぐるぐるを出す。
- * 推測し終えたら、推測した矢を的に入れて点数を出す画面(TargetCircleInput)に替わる。
- * 送るのは裏で行う(lib/photo/usePhotoQueue.ts)ので、電波が無くても確かめて進める
+ * 撮った写真はその場で端末で処理し(lib/photo/photoAnalysis.ts)、処理しているあいだはぐるぐるだけを出す
+ * (元の写真は重いので出さない)。推測し終えたら、推測した矢を的に入れて点数を出す画面(TargetCircleInput)に
+ * 替わる。写真は端末に置き、ゲームを終了したあとに送る(lib/photo/photoUploader.ts)ので、電波が無くても進める
  */
 export default function PhotoCaptureInput(props: ScoreInputProps) {
   const T = useT();
@@ -70,7 +70,6 @@ export default function PhotoCaptureInput(props: ScoreInputProps) {
         {photo?.captureError && (
           <p className="status error">{T.game.entry.photo[photo.captureError]}</p>
         )}
-        {photo !== null && <PhotoPending count={photo.pendingCount} />}
         <PhotoCaptureButtons
           input={props}
           large
@@ -81,35 +80,12 @@ export default function PhotoCaptureInput(props: ScoreInputProps) {
   );
 }
 
-/**
- * 送るのを待っている写真の数。送るのは画面を開いているあいだだけなので、閉じずに待ってもらう。
- * 0 枚なら何も出さない
- */
-export function PhotoPending({ count }: { count: number }) {
-  const T = useT();
-  if (count === 0) return null;
-  return (
-    <p
-      className="PhotoPending photo-pending"
-      role="status"
-    >
-      <span
-        className="spinner small"
-        aria-hidden="true"
-      />
-      {T.game.entry.photo.pending(count)}
-    </p>
-  );
-}
-
 /** 処理の結果(推測した矢の数・的を見つけられなかった)と、送りの状態を並べて出す */
 export function PhotoStatusText({ view, endSize }: { view: EndPhotoView; endSize: number }) {
   const T = useT();
   const text = T.game.entry.photo;
   if (view.status === "analyzing") return <>{text.analyzing}</>;
-  if (view.status === "failed") {
-    return <>{view.photo?.error === "too_large" ? text.tooLarge : text.failed}</>;
-  }
+  if (view.status === "failed") return <>{view.tooLarge ? text.tooLarge : text.failed}</>;
   const parts: string[] = [];
   if (view.result) {
     // 矢として入るのはエンドの本数までなので、数もそこで切る
@@ -117,20 +93,14 @@ export function PhotoStatusText({ view, endSize }: { view: EndPhotoView; endSize
     parts.push(!view.result.rectified ? text.noTarget : count > 0 ? text.estimates(count, endSize) : text.noEstimates);
   }
   switch (view.status) {
-    case "saved":
-      parts.push(text.saved);
+    case "stored":
+      parts.push(text.stored);
       break;
-    case "uploading":
-      parts.push(text.uploading);
+    case "waitingToSend":
+      parts.push(text.waitingToSend);
       break;
     case "processing":
       parts.push(text.processing);
-      break;
-    case "sendFailed":
-      parts.push(text.sendFailed);
-      break;
-    case "processFailed":
-      parts.push(text.processFailed);
       break;
     case "processed":
       parts.push(text.processed);
