@@ -26,7 +26,7 @@ import {
   type SheetPoint,
   type SheetRound,
 } from "./scoreSheetCache";
-import { totalScore } from "./scoreFunctions";
+import { isInnerTenBow, scoreAtPosition, totalScore } from "./scoreFunctions";
 
 /** 入力の画面の帯に出す、今の位置とボタンの可否 */
 export interface ScoreProgress {
@@ -73,12 +73,12 @@ function isBlankEnd(end: SheetEnd): boolean {
 }
 
 /**
- * 写真モードで撮っている途中のゲーム。写真があり、矢はまだ一本も無い(撮影では矢を入れない)。
- * 入れ方は記録に持たないので、保存したゲームを開き直すときは記録の形から決める
+ * 写真モードで撮ったゲーム。写真があり、矢の入ったエンドはどれも写真を撮ってある(写真を撮らずに
+ * 矢を入れたエンドが無い)。入れ方は記録に持たないので、保存したゲームを開き直すときは記録の形から決める
  */
 function isPhotoRecording(sheet: Sheet): boolean {
   const ends = sheet.rounds.flatMap((round) => round.ends);
-  return ends.some((end) => end.has_photo) && ends.every((end) => end.points.length === 0);
+  return ends.some((end) => end.has_photo) && ends.every((end) => end.has_photo || end.points.length === 0);
 }
 
 /** API の応答を、手元の形にする(読むだけの欄を落とす) */
@@ -298,11 +298,6 @@ export class ScoreManager {
   /** 端末に置く写真(lib/photo/photoStore.ts)を、ゲームごとに分けるキー */
   get photoQueueKey(): string {
     return this.sheet.client_key ?? `game:${this.sheet.id}`;
-  }
-
-  /** 的の直径に対する矢の直径。写真の推測を点数にするときに使う */
-  get arrowRatio(): number {
-    return this.arrowDiameterMm / (resolveTargetType(this.targetType).sizeCm * 10);
   }
 
   /** 今のラウンド・エンドの位置。写真を撮ったエンドを、保存のあとに id で引くために使う */
@@ -653,12 +648,11 @@ export class ScoreManager {
   }
 
   /**
-   * 写真モードの補正では、エンドの矢を高い点数から並べる。写真からは撃った順が分からないので、
+   * 写真モードでは、エンドの矢を高い点数から並べる。写真からは撃った順が分からないので、
    * 点数を高い方から記録する慣わしに合わせる。同じ点数どうしは今の順のまま
    */
-  private orderReviewedPoints() {
-    if (this._photoPhase !== "review") return;
-    const points = this.currentPoints;
+  private orderReviewedPoints(points: Array<SheetPoint> = this.currentPoints) {
+    if (this._photoPhase === null) return;
     points.sort((a, b) => b.score - a.score);
     points.forEach((point, index) => {
       point.number = index + 1;
@@ -711,28 +705,41 @@ export class ScoreManager {
   }
 
   /**
-   * 写真の推測を、今のエンドの矢として入れる。補正で、矢の無いエンドを開いたときに一度だけ入れ、
-   * そのあとは人が直す。全部の矢を外しても入れ直さない
+   * 写真の推測(x・y は的に対する割合。確からしい順)を、その位置のエンドの矢として点数を付けて入れる。
+   * 矢の無いエンドに一度だけ入れ、そのあとは人が直す。全部の矢を外しても入れ直さない。
+   * 撮ったエンドから進んだあとに推測が済んでも、撮ったエンドに入れる
    */
-  applyEstimates(points: Array<{ score: number; x: number; y: number }>) {
-    const end = this.currentEnd;
-    if (!end || end.estimates_applied || end.points.length > 0 || points.length === 0) return;
+  applyEstimatesAt(
+    roundIndex: number,
+    endIndex: number,
+    estimates: Array<{ x: number; y: number }>,
+  ) {
+    const round = this.sheet.rounds[roundIndex];
+    const end = round?.ends[endIndex];
+    if (!round || !end || end.estimates_applied || end.points.length > 0 || estimates.length === 0) return;
     end.estimates_applied = true;
-    const shotAt = new Date();
-    for (const { score, x, y } of points.slice(0, this.endSize)) {
-      this.pushPoint({
-        score,
+    const rules = {
+      arrowRatio: this.arrowDiameterMm / (resolveTargetType(round.target_type).sizeCm * 10),
+      allIn: this.allIn,
+      innerTen: isInnerTenBow(this.bowType),
+    };
+    const shotAt = new Date().toISOString();
+    estimates.slice(0, round.end_size).forEach(({ x, y }, index) => {
+      end.points.push({
+        id: null,
+        number: index + 1,
+        score: scoreAtPosition(x, y, rules),
         x,
         y,
         recorded_at: end.recorded_at,
-        shot_at: shotAt.toISOString(),
+        shot_at: shotAt,
       });
-    }
-    this.orderReviewedPoints();
+    });
+    this.orderReviewedPoints(end.points);
     this.changed();
   }
 
-  /** 今のエンドの矢を外し、写真の推測を入れ直せるようにする(的を合わせ直したあと) */
+  /** 今のエンドの矢を外し、写真の推測を入れ直せるようにする(的を合わせ直した・撮り直したあと) */
   resetEstimates() {
     const end = this.currentEnd;
     if (!end) return;
@@ -740,15 +747,6 @@ export class ScoreManager {
     end.estimates_applied = false;
     this.undonePoints.delete(this.undoneKey);
     this.changed();
-  }
-
-  /** 撮るのを終え、最初のエンドから補正を始める */
-  startPhotoReview() {
-    if (this._photoPhase !== "record") return;
-    this._photoPhase = "review";
-    this.roundIndex = 0;
-    this.endIndex = 0;
-    this.persist();
   }
 
   /** 今のエンドの最後の矢を外す。データが消えるのはここだけ。restorePoint() で入れ直せる */

@@ -1,24 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
+import PhotoCaptureButtons from "@/components/PhotoCaptureButtons";
 import ScoreEntryActions from "@/components/ScoreEntryActions";
 import type { ScoreInputProps } from "@/components/ScoreEntryShell";
 import type { EndPhotoView } from "@/lib/photo/usePhotoQueue";
 import { useT } from "@/lib/text";
 
 /**
- * 写真モードの撮影。エンドごとに的の写真を撮って、コメントを書いて次のエンドへ進むだけで、点数は付けない。
- * 撮った写真はその場で端末で処理し(lib/photo/photoAnalysis.ts)、補正した画像と推測の印を出す。
- * 送るのは裏で行う(lib/photo/usePhotoQueue.ts)ので、電波が無くても確かめて進める。
- * 撮り終えたエンドでは「次のエンドを撮る」を主にし、進むのを忘れて前のエンドの写真を撮り直さないようにする
+ * 写真モードの撮影で、推測し終える前のエンド(写真がまだ無い・端末で処理している・読めなかった)。
+ * 撮った写真はその場で端末で処理し(lib/photo/photoAnalysis.ts)、処理しているあいだはぐるぐるを出す。
+ * 推測し終えたら、推測した矢を的に入れて点数を出す画面(TargetCircleInput)に替わる。
+ * 送るのは裏で行う(lib/photo/usePhotoQueue.ts)ので、電波が無くても確かめて進める
  */
 export default function PhotoCaptureInput(props: ScoreInputProps) {
   const T = useT();
-  const fileInput = useRef<HTMLInputElement>(null);
   const photo = props.photo;
   const view = photo?.view ?? null;
-  // 読み終えた画像の URL。印は補正した画像に重ねるので、その画像を読み終えるまで出さない
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  // 推測の結果を待っている(端末で処理している・置き場の写真を処理し直している)
+  const waiting = view !== null && view.result === null && view.status !== "failed";
 
   return (
     <div className="PhotoCaptureInput target-input">
@@ -26,32 +25,44 @@ export default function PhotoCaptureInput(props: ScoreInputProps) {
       <div className="photo-capture-area">
         {view ? (
           <figure className="PhotoPreview photo-preview">
-            {view.imageUrl && (
+            {(view.imageUrl || waiting) && (
               <div className="photo-preview-frame">
                 {/* 署名付き URL・端末の写真は next/image の最適化に通せないので、そのまま出す */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  // 画像が替わったら作り直す。ブラウザは src を替えても新しい画像を読み終えるまで前の
-                  // 画像(撮った元の写真)を出し続け、その上に補正した画像の印がずれて重なるため
-                  key={view.imageUrl}
-                  src={view.imageUrl}
-                  alt=""
-                  onLoad={() => setLoadedUrl(view.imageUrl)}
-                />
-                {loadedUrl === view.imageUrl && (
-                  <EstimateMarks
-                    view={view}
-                    endSize={props.endSize}
+                {view.imageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    // 撮り直したら作り直す。ブラウザは src を替えても新しい画像を読み終えるまで前の写真を出し続けるため
+                    key={view.imageUrl}
+                    src={view.imageUrl}
+                    alt=""
                   />
+                )}
+                {waiting && (
+                  <div
+                    className="PhotoWaiting photo-waiting"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <div className="busy-card">
+                      <div className="spinner" />
+                      <span>
+                        {view.status === "analyzing" ? T.game.entry.photo.analyzing : T.game.entry.photo.reprocessing}
+                      </span>
+                      <span className="photo-waiting-hint">{T.game.entry.photo.keepOpen}</span>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
-            <figcaption className={`PhotoStatus photo-status ${view.status}`}>
-              <PhotoStatusText
-                view={view}
-                endSize={props.endSize}
-              />
-            </figcaption>
+            {/* 待っているあいだは、ぐるぐるの所に出す */}
+            {!waiting && (
+              <figcaption className={`PhotoStatus photo-status ${view.status}`}>
+                <PhotoStatusText
+                  view={view}
+                  endSize={props.endSize}
+                />
+              </figcaption>
+            )}
           </figure>
         ) : (
           <p className="PhotoEmpty photo-empty muted">{T.game.entry.photo.noPhoto}</p>
@@ -59,103 +70,35 @@ export default function PhotoCaptureInput(props: ScoreInputProps) {
         {photo?.captureError && (
           <p className="status error">{T.game.entry.photo[photo.captureError]}</p>
         )}
-        {photo !== null && photo.pendingCount > 0 && (
-          <p className="PhotoPending hint">{T.game.entry.photo.pending(photo.pendingCount)}</p>
-        )}
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            // 同じ写真を選び直しても change が来るよう、選んだものを外しておく
-            event.target.value = "";
-            if (file) photo?.capture(file);
-          }}
+        {photo !== null && <PhotoPending count={photo.pendingCount} />}
+        <PhotoCaptureButtons
+          input={props}
+          large
         />
-        {view && props.canForwardEnd ? (
-          <div className="photo-capture-buttons">
-            <button
-              type="button"
-              className="PhotoCaptureButton large"
-              disabled={props.disabled}
-              onClick={() => fileInput.current?.click()}
-            >
-              {T.game.entry.photo.retake}
-            </button>
-            <button
-              type="button"
-              className="PhotoNextEndButton primary large"
-              disabled={props.disabled}
-              onClick={() => {
-                // カメラを開くのは押した操作の中でしかできないので、進めてからすぐ開く。撮った写真は
-                // 撮り終えたときの位置(進めた先のエンド)に付く
-                props.forwardEnd();
-                fileInput.current?.click();
-              }}
-            >
-              {T.game.entry.photo.takeNext}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            className={view ? "PhotoCaptureButton large block" : "PhotoCaptureButton primary large block"}
-            disabled={props.disabled}
-            onClick={() => fileInput.current?.click()}
-          >
-            {view ? T.game.entry.photo.retake : T.game.entry.photo.take}
-          </button>
-        )}
       </div>
       <ScoreEntryActions {...props} />
     </div>
   );
 }
 
-/** 推測の印の半径(的に対する割合)。80cm の的で 1.5cm ほど、矢の刺さった穴を隠さない大きさ */
-const ESTIMATE_MARK_RADIUS = 0.018;
-
 /**
- * 補正した写真の上に、推測した矢の刺さった点を印で出す。補正で矢として入るもの(確からしい順にエンドの
- * 本数まで)だけを出し、拾えなかった矢があれば撮り直すかをその場で決められるようにする
+ * 送るのを待っている写真の数。送るのは画面を開いているあいだだけなので、閉じずに待ってもらう。
+ * 0 枚なら何も出さない
  */
-function EstimateMarks({ view, endSize }: { view: EndPhotoView; endSize: number }) {
-  const result = view.result;
-  if (!result?.rectified || result.displayExtent == null) return null;
-  const extent = result.displayExtent;
-  // 表示の画像は、的に対する割合で -extent から 1 + extent までを写した正方形
-  const side = 1 + 2 * extent;
+export function PhotoPending({ count }: { count: number }) {
+  const T = useT();
+  if (count === 0) return null;
   return (
-    <svg
-      className="PhotoEstimateMarks photo-estimate-marks"
-      viewBox={`${-extent} ${-extent} ${side} ${side}`}
-      // img の object-fit: contain と同じく、枠の中に正方形を収めて真ん中に置く
-      preserveAspectRatio="xMidYMid meet"
-      aria-hidden="true"
+    <p
+      className="PhotoPending photo-pending"
+      role="status"
     >
-      {result.estimates.slice(0, endSize).map((arrow, index) => (
-        // 写真の明るい所でも暗い所でも見えるよう、黒の縁の上に白の輪を重ねる
-        <g
-          key={index}
-          className="photo-estimate-mark"
-        >
-          <circle
-            cx={arrow.x}
-            cy={arrow.y}
-            r={ESTIMATE_MARK_RADIUS}
-            className="outline"
-          />
-          <circle
-            cx={arrow.x}
-            cy={arrow.y}
-            r={ESTIMATE_MARK_RADIUS}
-          />
-        </g>
-      ))}
-    </svg>
+      <span
+        className="spinner small"
+        aria-hidden="true"
+      />
+      {T.game.entry.photo.pending(count)}
+    </p>
   );
 }
 
@@ -169,7 +112,7 @@ export function PhotoStatusText({ view, endSize }: { view: EndPhotoView; endSize
   }
   const parts: string[] = [];
   if (view.result) {
-    // 補正で矢として入るのはエンドの本数までなので、数もそこで切る
+    // 矢として入るのはエンドの本数までなので、数もそこで切る
     const count = Math.min(view.result.estimates.length, endSize);
     parts.push(!view.result.rectified ? text.noTarget : count > 0 ? text.estimates(count, endSize) : text.noEstimates);
   }

@@ -3,6 +3,8 @@
 import { JSX, useEffect, useRef, useState } from "react";
 import ArrowSight from "@/components/ArrowSight";
 import PhotoAlignment from "@/components/PhotoAlignment";
+import PhotoCaptureButtons from "@/components/PhotoCaptureButtons";
+import { PhotoPending, PhotoStatusText } from "@/components/PhotoCaptureInput";
 import PhotoViewer from "@/components/PhotoViewer";
 import { photoFileUrl } from "@/lib/api";
 import type { Point } from "@/lib/photo/alignment";
@@ -33,7 +35,7 @@ const MIN_ARROW_MARK_PX = 8;
 const GRAB_RADIUS_PX = 28;
 
 /**
- * 写真モードの補正で矢を掴んだあと、指がこれより動かずに離れたら(px)、掴んだ矢を動かさずに、押した所へ
+ * 写真モードで矢を掴んだあと、指がこれより動かずに離れたら(px)、掴んだ矢を動かさずに、押した所へ
  * 新しい矢を入れる(推測した矢のすぐ近くに刺さった矢を足すため)
  */
 const TAP_SLOP_PX = 6;
@@ -97,8 +99,10 @@ export default function TargetCircleInput(props: ScoreInputProps) {
 
   // エンドが満ちたら新しい矢は入れず、押した近くの矢を掴んで動かす
   const isLocked = props.isEndFull || props.disabled;
-  // 補正のときは、エンドの写真を的に重ねる(補正できた写真)か、隅に小さく出す(まだ補正できない写真)
-  const photoView = props.photo?.phase === "review" ? props.photo.view : null;
+  // 写真モードでは、エンドの写真を的に重ねる(補正できた写真)か、隅に小さく出す(的を見つけられなかった写真)
+  const photoView = props.photo?.view ?? null;
+  // 撮影では、推測し終えたエンドを的で直しながら、撮り直す・次のエンドを撮る
+  const recording = props.photo?.phase === "record";
   const photoUrl = photoView?.imageUrl ?? null;
   const photoExtent = photoView?.result?.rectified ? photoView.result.displayExtent : null;
   // 送り終えて処理の済んだ写真なら、元の写真で的を手で合わせ直せる
@@ -203,10 +207,9 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (props.disabled || press) return;
     const finger = fingerPoint(event);
-    // 満ちたエンドでは、押した近くの矢を掴む。近くに無ければ何もしない。写真モードの補正では、
+    // 満ちたエンドでは、押した近くの矢を掴む。近くに無ければ何もしない。写真モードでは、
     // 推測した矢を直せるよう、満ちていなくても近くの矢を掴む
-    const reviewing = props.photo?.phase === "review";
-    const moving = props.isEndFull || reviewing ? nearestPoint(finger) : null;
+    const moving = props.isEndFull || props.photo ? nearestPoint(finger) : null;
     if (props.isEndFull && moving === null) return;
     const origin = moving === null ? finger : markPosition(props.points[moving]) ?? finger;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -425,6 +428,24 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   return (
     <div className="TargetCircleInput target-input">
       {props.commentBar}
+      {recording && props.photo && photoView && (
+        <div className="PhotoCaptureBar photo-capture-bar">
+          <p className={`PhotoStatus photo-status ${photoView.status}`}>
+            <PhotoStatusText
+              view={photoView}
+              endSize={props.endSize}
+            />
+          </p>
+          {props.photo.captureError && (
+            <p className="status error">{T.game.entry.photo[props.photo.captureError]}</p>
+          )}
+          <PhotoPending count={props.photo.pendingCount} />
+          <PhotoCaptureButtons
+            input={props}
+            large={false}
+          />
+        </div>
+      )}
       <div
         ref={containerRef}
         className={`TargetFace target-face ${press ? "pressing" : ""} ${photoExtent != null ? "with-photo" : ""}`}

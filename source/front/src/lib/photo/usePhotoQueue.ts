@@ -87,19 +87,21 @@ function serverResult(photo: EndPhotoRead): PhotoResult {
  * 写真モードの写真を、撮ってから送り終えるまで運ぶ。
  *
  * 1. 撮ったら端末(IndexedDB)に置き、エンドに写真の印を付ける
- * 2. 端末で的を補正して矢を推測し(photoAnalysis.ts)、結果と表示の画像も端末に置く。推測の印は
- *    この時点で出るので、電波が無くても撮った写真を確かめて次のエンドへ進める
+ * 2. 端末で的を補正して矢を推測し(photoAnalysis.ts)、結果と表示の画像も端末に置く。推測した矢は
+ *    この時点でエンドに入る(onAnalyzed)ので、電波が無くても点数を確かめて直し、次のエンドへ進める
  * 3. 記録を保存してエンドの id を得て、写真を受け付けてもらい、元の写真と表示の画像を置き場へ送り、結果を書く
  * 4. 済んだら端末から消し、ゲームの写真の一覧を読み直す
  *
  * 画面を閉じて途中で止まっても、画面に戻ったとき・電波が戻ったときに続きから流す。
- * saveSheet は記録を API に保存する(エンドの id を得るため)。保存できなければ false
+ * saveSheet は記録を API に保存する(エンドの id を得るため)。保存できなければ false。
+ * onAnalyzed は、端末で推測し終えたときに、撮ったエンドの位置と推測した矢で呼ぶ
  */
 export function usePhotoQueue(
   manager: ScoreManager | null,
   sub: string | null,
   saveSheet: () => Promise<boolean>,
   onManagerChange: () => void,
+  onAnalyzed: (roundIndex: number, endIndex: number, estimates: PhotoResult["estimates"]) => void,
 ) {
   const [queued, setQueued] = useState<QueuedPhoto[]>([]);
   const [stages, setStages] = useState<Record<string, Stage>>({});
@@ -116,8 +118,8 @@ export function usePhotoQueue(
   const analyzing = useRef(new Map<string, Promise<void>>());
   // 置き場にあって結果の無い写真を、処理し直している(同じ写真を二度処理しない)
   const reanalyzing = useRef(new Set<number>());
-  const latest = useRef({ manager, sub, saveSheet });
-  latest.current = { manager, sub, saveSheet };
+  const latest = useRef({ manager, sub, saveSheet, onAnalyzed });
+  latest.current = { manager, sub, saveSheet, onAnalyzed };
 
   const enabled = manager !== null && manager.photoPhase !== null && sub !== null;
 
@@ -200,7 +202,11 @@ export function usePhotoQueue(
         const { sub: s, manager: m } = latest.current;
         if (!s || !m) return;
         const current = await listQueuedPhotos(s, m.photoQueueKey);
-        if (current.some((p) => p.id === photo.id)) await putQueuedPhoto(next);
+        if (!current.some((p) => p.id === photo.id)) return;
+        await putQueuedPhoto(next);
+        if (next.analysis) {
+          latest.current.onAnalyzed(photo.roundIndex, photo.endIndex, next.analysis.estimates);
+        }
       })().finally(() => analyzing.current.delete(photo.id));
       analyzing.current.set(photo.id, running);
     }
@@ -333,6 +339,8 @@ export function usePhotoQueue(
     }
     setCaptureError(null);
     const { roundIndex, endIndex } = m.position;
+    // 撮り直したら、前の写真の推測で入れた矢を外し、新しい写真の推測を入れ直す
+    if (m.currentEndHasPhoto) m.resetEstimates();
     // 送る前に撮り直したら、前の写真は送らない
     for (const photo of queued) {
       if (positionKey(photo.roundIndex, photo.endIndex) === positionKey(roundIndex, endIndex)) {

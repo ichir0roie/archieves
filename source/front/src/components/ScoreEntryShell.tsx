@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import EndView from "@/components/EndView";
 import RoundTotalsBar from "@/components/RoundTotalsBar";
@@ -34,9 +34,11 @@ export type PhotoInputProps = {
   pendingCount: number;
   /** 撮った写真を端末に置けなかったわけ。置けていれば null */
   captureError: CaptureError | null;
-  capture: (file: File) => void;
-  /** 撮るのを終えて補正を始める */
-  startReview: () => void;
+  /**
+   * カメラを開く。撮った写真は、撮り終えたときのエンドに付く。カメラを開くのは押した操作の中でしか
+   * できないので、ボタンの onClick から呼ぶ
+   */
+  openCamera: () => void;
   /**
    * 今のエンドの写真の的を、手で合わせた 4 点で補正し直す。replace なら、このエンドの矢を補正し直した
    * 推測で置き換える。できたら true
@@ -113,7 +115,6 @@ export default function ScoreEntryShell({ renderInput }: Props) {
     finish,
     applySetup,
     movePoint,
-    startPhotoReview,
     alignPhoto,
     photos,
     error,
@@ -125,6 +126,9 @@ export default function ScoreEntryShell({ renderInput }: Props) {
   const [gameSettingsOpen, setGameSettingsOpen] = useState(false);
   // 試合の QR・コード。作った人が撃ちながらほかの人を呼べるよう、記入画面からも出す
   const [matchShareOpen, setMatchShareOpen] = useState(false);
+  // 写真モードのカメラ。撮ったあとに入力の部品が入れ替わっても(撮ってすぐ次のエンドへ進んだ・
+  // 推測し終えて的に替わった)写真を受け取れるよう、入れ替わらない枠に置く
+  const cameraInput = useRef<HTMLInputElement>(null);
 
   // サーバーでの描画中は localStorage を読めないので、画面に載ってから当てる
   useEffect(() => {
@@ -309,8 +313,8 @@ export default function ScoreEntryShell({ renderInput }: Props) {
           <EndView
             points={mirrorPoints}
             endSize={endSize}
-            // 写真モードの補正では、推測が拾った矢でないものを、枠を押して外せる
-            onRemove={manager?.photoPhase === "review" && !isFinishing ? removePointAt : undefined}
+            // 写真モードでは、推測が拾った矢でないものを、枠を押して外せる
+            onRemove={manager?.photoPhase && !isFinishing ? removePointAt : undefined}
           />
           <div className="grow">
             {renderInput({
@@ -333,8 +337,7 @@ export default function ScoreEntryShell({ renderInput }: Props) {
                     view: photos.current,
                     pendingCount: photos.pendingCount,
                     captureError: photos.captureError,
-                    capture: (file) => void photos.capture(file),
-                    startReview: () => void startPhotoReview(),
+                    openCamera: () => cameraInput.current?.click(),
                     align: alignPhoto,
                   }
                 : null,
@@ -359,6 +362,22 @@ export default function ScoreEntryShell({ renderInput }: Props) {
               disabled: isSaving,
             })}
           </div>
+          {manager.photoPhase === "record" && (
+            <input
+              ref={cameraInput}
+              className="PhotoCameraInput"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                // 同じ写真を選び直しても change が来るよう、選んだものを外しておく
+                event.target.value = "";
+                if (file) void photos.capture(file);
+              }}
+            />
+          )}
         </>
       )}
       {/* ✕ や設定も押せないよう、画面ごと覆う */}

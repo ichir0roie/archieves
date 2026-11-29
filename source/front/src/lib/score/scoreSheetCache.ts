@@ -32,7 +32,7 @@ export interface SheetEnd {
    * 手元だけの欄で、保存では API が読まない
    */
   has_photo: boolean;
-  /** 補正で、写真の推測を矢として入れた。全部の矢を外したエンドに、推測を入れ直さないための印。手元だけ */
+  /** 写真の推測を矢として入れた。全部の矢を外したエンドに、推測を入れ直さないための印。手元だけ */
   estimates_applied: boolean;
 }
 
@@ -92,8 +92,8 @@ export interface ScoreSheetCache {
 }
 
 /**
- * 写真モードの段階。record は撮って次のエンドへ進むだけ(点数は付けない)、review は最初のエンドから
- * 写真を見て矢を入れ・直す。写真モードでなければ null
+ * 写真モードの段階。record はエンドごとに撮って、推測した矢をその場で直しながら次のエンドへ進む。
+ * review は撮ったゲームをスコアの画面から開き直し、最初のエンドから写真を見て矢を直す。写真モードでなければ null
  */
 export type PhotoPhase = "record" | "review";
 
