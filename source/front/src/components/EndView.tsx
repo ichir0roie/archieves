@@ -9,7 +9,7 @@ type Props = {
   points?: Array<Pick<PointRead, "score">>;
   /** 1エンドが満ちたときの矢の数。矢が入るあいだも帯の高さを変えないため */
   endSize?: number;
-  /** 渡せば、矢の枠を押してその矢を外せる(写真モードの補正) */
+  /** 渡せば、矢の枠を押してその矢を外せる(写真モード) */
   onRemove?: (index: number) => void;
 };
 

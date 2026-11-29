@@ -74,71 +74,47 @@ function FinishIcon() {
  */
 export default function ScoreEntryActions(props: ScoreInputProps) {
   const T = useT();
-  // 写真モードの撮影は、点数を付けずにエンドを進めるだけ。終了の代わりに補正へ進む
   const recording = props.photo?.phase === "record";
-  const startReview = props.photo?.startReview;
-  const pendingCount = props.photo?.pendingCount ?? 0;
-  // 撮影は矢を入れないので、最後のエンドの写真を撮り終えたら、撮り終えたとみなして補正へを目立たせる
-  const recordComplete = recording && !props.canForwardEnd && props.photo?.view != null;
+  // 撮影は推測した矢がエンドの本数に足りないこともあるので、最後のエンドの写真を推測し終えたら、撮り終えたと
+  // みなして終了を目立たせる
+  const recordComplete = recording && !props.canForwardEnd && props.photo?.view?.result != null;
   return (
     <div className="ScoreEntryActions score-actions">
-      {recording && startReview ? (
-        <button
-          type="button"
-          className={recordComplete ? "PhotoToReview step finish success" : "PhotoToReview step finish"}
-          onClick={() => {
-            const message =
-              pendingCount > 0
-                ? `${T.game.entry.photo.reviewConfirm}\n${T.game.entry.photo.reviewPending(pendingCount)}`
-                : T.game.entry.photo.reviewConfirm;
-            if (window.confirm(message)) startReview();
-          }}
-          disabled={props.disabled}
-        >
-          <FinishIcon />
-          <span className="caption">{T.game.entry.photo.toReview}</span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          className={props.isGameComplete ? "step finish success" : "step finish"}
-          onClick={props.finish}
-          disabled={props.disabled}
-        >
-          <FinishIcon />
-          <span className="caption">{T.game.entry.finish}</span>
-        </button>
-      )}
-      {!recording && (
-        <>
-          <button
-            type="button"
-            className="step"
-            onClick={props.backPoint}
-            disabled={props.disabled || !props.canBackPoint}
-            aria-label={T.game.entry.backPoint}
-          >
-            <StepIcon
-              direction="back"
-              double={false}
-            />
-            <span className="caption">{T.game.entry.pointCaption}</span>
-          </button>
-          <button
-            type="button"
-            className="step"
-            onClick={props.forwardPoint}
-            disabled={props.disabled || !props.canForwardPoint}
-            aria-label={T.game.entry.forwardPoint}
-          >
-            <StepIcon
-              direction="forward"
-              double={false}
-            />
-            <span className="caption">{T.game.entry.pointCaption}</span>
-          </button>
-        </>
-      )}
+      <button
+        type="button"
+        className={props.isGameComplete || recordComplete ? "step finish success" : "step finish"}
+        onClick={props.finish}
+        disabled={props.disabled}
+      >
+        <FinishIcon />
+        <span className="caption">{T.game.entry.finish}</span>
+      </button>
+      <button
+        type="button"
+        className="step"
+        onClick={props.backPoint}
+        disabled={props.disabled || !props.canBackPoint}
+        aria-label={T.game.entry.backPoint}
+      >
+        <StepIcon
+          direction="back"
+          double={false}
+        />
+        <span className="caption">{T.game.entry.pointCaption}</span>
+      </button>
+      <button
+        type="button"
+        className="step"
+        onClick={props.forwardPoint}
+        disabled={props.disabled || !props.canForwardPoint}
+        aria-label={T.game.entry.forwardPoint}
+      >
+        <StepIcon
+          direction="forward"
+          double={false}
+        />
+        <span className="caption">{T.game.entry.pointCaption}</span>
+      </button>
       <button
         type="button"
         className="step"
@@ -154,7 +130,7 @@ export default function ScoreEntryActions(props: ScoreInputProps) {
       </button>
       <button
         type="button"
-        // 撮影では、写真の下の「次のエンドを撮る」が進む操作の主になる
+        // 撮影では、撮影のバーの「次のエンドを撮る」が進む操作の主になる
         className={!recording && props.isEndFull && !props.isGameComplete ? "step primary" : "step"}
         onClick={props.forwardEnd}
         disabled={props.disabled || !props.canForwardEnd}

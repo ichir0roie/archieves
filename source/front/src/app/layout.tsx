@@ -6,6 +6,7 @@ import ApiErrorRedirect from "@/components/ApiErrorRedirect";
 import ApiWarmUp from "@/components/ApiWarmUp";
 import AuthGate from "@/components/AuthGate";
 import Nav from "@/components/Nav";
+import PhotoUploadStatus from "@/components/PhotoUploadStatus";
 import { T } from "@/lib/text/server";
 
 export const metadata: Metadata = {
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <AuthGate>
           <ApiErrorRedirect />
           <ApiWarmUp />
+          <PhotoUploadStatus />
           <Nav />
           {/* useSearchParams を読む画面(score-view)があるので、Suspense で包む */}
           <main>

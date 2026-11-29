@@ -5,8 +5,9 @@ import { ensureRegistered } from "./ensureRegistered";
 import { registerNockColor } from "./nockColor";
 import { finishSheet, recordedArrows, shoot } from "./scoreEntry";
 
-// 写真モード: エンドごとに写真を撮って進み(点数は付けない)、最後に写真を見ながら的で矢を入れて直す。
-// 写真はその場でブラウザが処理して(的の補正と矢の推測)端末に置き、裏で API へ送る(テスト用の API は手元の置き場)
+// 写真モード: エンドごとに写真を撮ると、その場でブラウザが処理して(的の補正と矢の推測)推測した矢を入れて
+// 点数を出す。写真を重ねた的の上で直して、次のエンドを撮る。写真は端末に置き、ゲームを終了したあとに
+// 撮った順に API へ送る(テスト用の API は手元の置き場)
 
 const ROUTE_TIMEOUT = 15_000;
 const PROCESS_TIMEOUT = 30_000;
@@ -62,12 +63,33 @@ function fourArrowsPng(): Buffer {
 
 /** 置き場への送り(元の写真・表示の画像)。手元の置き場では、送る先のキーを道に載せる */
 const FILE_UPLOAD = /\/photos\/\d+\/file(\?|$)/;
+/** 写真の受け付け・結果の書き込み */
+const PHOTO_START = /\/ends\/\d+\/photo$/;
+const PHOTO_ANALYSIS = /\/photos\/\d+\/analysis$/;
+
+/** 写真の結果を書き終えるのを待つ */
+function analysisSaved(page: Page) {
+  return page.waitForResponse((r) => r.request().method() === "PUT" && PHOTO_ANALYSIS.test(r.url()));
+}
+
+/** カメラの入力。撮ったあとに入力の部品が替わっても受け取れるよう、記入画面の枠に一つだけ置く */
+function camera(page: Page) {
+  return page.locator("input.PhotoCameraInput");
+}
 
 async function takePhoto(page: Page) {
-  await page.locator(".PhotoCaptureInput input[type=file]").setInputFiles({
+  await camera(page).setInputFiles({
     name: "end.jpg",
     mimeType: "image/jpeg",
     buffer: await targetJpeg(page),
+  });
+}
+
+async function takeFourArrowsPhoto(page: Page) {
+  await camera(page).setInputFiles({
+    name: "end.png",
+    mimeType: "image/png",
+    buffer: fourArrowsPng(),
   });
 }
 
@@ -79,7 +101,7 @@ test("a photo over the size limit is refused when taken and is not sent", async 
   });
 
   // JPEG はそのまま送るので、中身を読まずに大きさだけで断る(lib/photo/photoStore.ts の PHOTO_MAX_BYTES)
-  await page.locator(".PhotoCaptureInput input[type=file]").setInputFiles({
+  await camera(page).setInputFiles({
     name: "huge.jpg",
     mimeType: "image/jpeg",
     buffer: Buffer.alloc(30 * 1024 * 1024 + 1),
@@ -87,30 +109,32 @@ test("a photo over the size limit is refused when taken and is not sent", async 
 
   await expect(page.getByText("写真が大きすぎます。撮り直してください")).toBeVisible();
   await expect(page.locator(".PhotoEmpty")).toBeVisible();
-  await expect(page.locator(".PhotoPending")).toHaveCount(0);
   expect(started).toEqual([]);
 });
 
-test("photos are taken per end, then reviewed on the target and listed with the game", async ({
+test("the arrows are entered on the target right after the photo, fixed there and listed with the game", async ({
   page,
 }) => {
   page.on("dialog", (dialog) => dialog.accept());
+  // 撮っている間は送らない
+  const sentWhileShooting: string[] = [];
+  const onRequest = (request: { url: () => string }) => {
+    if (PHOTO_START.test(request.url()) || FILE_UPLOAD.test(request.url())) sentWhileShooting.push(request.url());
+  };
+  page.on("request", onRequest);
   await startPhotoGame(page);
 
-  // 撮影では点数を付けず、写真を撮って進むだけ
+  // 写真を撮るまでは、撮るボタンだけ
   await expect(page.locator(".PhotoPhaseBadge")).toHaveText("撮影");
-  await expect(page.getByRole("button", { name: "1矢戻る" })).toHaveCount(0);
-  await takePhoto(page);
-  await expect(page.locator(".PhotoStatus.processed")).toBeVisible({ timeout: PROCESS_TIMEOUT });
-  await expect(page.locator(".PhotoPreview img")).toBeVisible();
-  await page.getByRole("button", { name: "1エンド進む", exact: true }).click();
   await expect(page.locator(".PhotoEmpty")).toBeVisible();
+  await takePhoto(page);
 
-  // 補正は最初のエンドから。写真は隅に出て、押すと大きく見られる
-  await page.locator(".PhotoToReview").click();
-  await expect(page.locator(".PhotoPhaseBadge")).toHaveText("補正");
-  await expect(page.locator(".TargetCircleInput .TargetFace")).toBeVisible();
-  await expect(page.locator(".RoundTotalsBar .EndTotalCell.current .number")).toHaveText("1");
+  // 推測し終えたら、写真を重ねた的に替わる(描いた的には矢が無いので、矢は入らない)
+  await expect(page.locator(".TargetCircleInput .TargetFace")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  await expect(page.locator(".PhotoCaptureBar .PhotoStatus")).toContainText("矢を見つけられませんでした");
+  await expect(recordedArrows(page)).toHaveCount(0);
+  // 的に重ねるのは、補正した荒い画像(端末に置いたもの)
+  await expect(page.locator(".TargetPhoto")).toHaveAttribute("src", /^blob:/);
   await page.locator(".TargetPhotoThumb").click();
   await expect(page.locator(".PhotoViewer img")).toBeVisible();
   await page.locator(".PhotoViewerClose").click();
@@ -126,13 +150,9 @@ test("photos are taken per end, then reviewed on the target and listed with the 
   await page.mouse.down();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 - 10, { steps: 4 });
   await page.mouse.up();
-  // 元の写真をブラウザで処理し直し、表示の画像を送ってから、結果を書く
-  const realigned = page.waitForResponse(
-    (r) => r.request().method() === "PUT" && /\/photos\/\d+\/analysis$/.test(r.url()),
-  );
+  // 端末の元の写真をブラウザで処理し直す(送るのは終了したあと)
   await page.locator(".PhotoAlignmentSave").click();
-  expect((await realigned).status()).toBe(200);
-  await expect(page.locator(".PhotoAlignment")).toHaveCount(0);
+  await expect(page.locator(".PhotoAlignment")).toHaveCount(0, { timeout: PROCESS_TIMEOUT });
 
   await shoot(page, "10", 6);
   await expect(recordedArrows(page).first()).toHaveText("10");
@@ -151,7 +171,14 @@ test("photos are taken per end, then reviewed on the target and listed with the 
   await expect(recordedArrows(page).last()).not.toHaveText("10");
   await expect(recordedArrows(page).first()).toHaveText("10");
 
+  expect(sentWhileShooting).toEqual([]);
+  page.off("request", onRequest);
+
+  // 終了したら、撮った写真を送る。送っている間は、画面を閉じないよう知らせる
+  const uploaded = analysisSaved(page);
   const saved = await finishSheet(page);
+  expect((await uploaded).status()).toBe(200);
+  await expect(page.locator(".PhotoUploadStatus")).toHaveCount(0);
 
   // スコアの画面から、元の写真の一覧と、写真を見ての補正へ行ける
   await page.locator(".GamePhotosLink").click();
@@ -162,6 +189,7 @@ test("photos are taken per end, then reviewed on the target and listed with the 
   await expect(page.locator(".GamePhoto")).toContainText("ラウンド 1 エンド 1");
   await expect(page.locator(".GamePhoto img")).toBeVisible();
 
+  // スコアの画面から、写真を見ての補正で開き直せる
   await page.goBack();
   await page.locator(".ReviewWithPhotosButton").click();
   await expect(page).toHaveURL(/\/game\/score-card$/, { timeout: ROUTE_TIMEOUT });
@@ -170,28 +198,15 @@ test("photos are taken per end, then reviewed on the target and listed with the 
   await expect(recordedArrows(page)).toHaveCount(6);
 });
 
-/** 入力の途中のゲームの id(保存したあと)。写真を送るときに記録を保存するので、撮ったあとなら付いている */
-async function cachedGameId(page: Page): Promise<number> {
-  const id = await page.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith("scoreSheet:"));
-    return key ? (JSON.parse(localStorage.getItem(key) ?? "null")?.sheet?.id ?? null) : null;
-  });
-  if (typeof id !== "number") throw new Error("game is not saved yet");
-  return id;
-}
-
-test("shooting shows the estimate marks and points to review after the last end's photo", async ({
+test("shooting moves on to the next end with the camera and highlights finish after the last end's photo", async ({
   page,
 }) => {
   await startPhotoGame(page);
 
   await takePhoto(page);
-  await expect(page.locator(".PhotoStatus.processed")).toBeVisible({ timeout: PROCESS_TIMEOUT });
-  // 補正できた写真には、推測の印を重ねる枠を出す(描いた的には矢が無いので印は 0)
-  await expect(page.locator(".PhotoEstimateMarks")).toBeAttached();
-  await expect(page.locator(".PhotoEstimateMarks .photo-estimate-mark")).toHaveCount(0);
-  // まだ撮るエンドが残っているうちは、補正へを目立たせない
-  await expect(page.locator(".PhotoToReview")).not.toHaveClass(/success/);
+  await expect(page.locator(".PhotoCaptureBar")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  // まだ撮るエンドが残っているうちは、終了を目立たせない
+  await expect(page.locator(".ScoreEntryActions .finish")).not.toHaveClass(/success/);
 
   // 撮り終えたエンドでは「次のエンドを撮る」で、次のエンドへ進んでそのままカメラを開く
   const chooser = page.waitForEvent("filechooser");
@@ -202,14 +217,65 @@ test("shooting shows the estimate marks and points to review after the last end'
     buffer: await targetJpeg(page),
   });
   await expect(page.locator(".RoundTotalsBar .EndTotalCell.current .number")).toHaveText("2");
-  await expect(page.locator(".PhotoStatus.processed")).toBeVisible({ timeout: PROCESS_TIMEOUT });
-  // 最後のエンドは先が無いので、撮り直すだけにして、補正へを目立たせる
+  await expect(page.locator(".PhotoCaptureBar")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  // 最後のエンドは先が無いので、撮り直すだけにして、終了を目立たせる
   await expect(page.getByRole("button", { name: "次のエンドを撮る" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "撮り直す" })).toBeVisible();
-  await expect(page.locator(".PhotoToReview")).toHaveClass(/success/);
+  await expect(page.locator(".ScoreEntryActions .finish")).toHaveClass(/success/);
 });
 
-test("a photo whose result could not be saved does not hold back the next one and is saved later", async ({
+test("while the photo is processed, a spinner is shown and the screen may be closed", async ({ page }) => {
+  // 端末の処理(Worker)の返事を遅らせて、待っているあいだを見る
+  await page.addInitScript(() => {
+    const Original = window.Worker;
+    window.Worker = class extends Original {
+      set onmessage(handler: ((event: MessageEvent) => void) | null) {
+        super.onmessage = handler && ((event: MessageEvent) => window.setTimeout(() => handler(event), 3000));
+      }
+      get onmessage() {
+        return super.onmessage;
+      }
+    };
+  });
+  await startPhotoGame(page);
+
+  await takeFourArrowsPhoto(page);
+  const waiting = page.locator(".PhotoWaiting");
+  await expect(waiting).toBeVisible();
+  await expect(waiting.locator(".spinner")).toBeVisible();
+  await expect(waiting).toContainText("画面を閉じてもかまいません");
+  await expect(recordedArrows(page)).toHaveCount(0);
+
+  // 推測し終えたら、ぐるぐるを消して矢を入れる
+  await expect(recordedArrows(page)).toHaveCount(4, { timeout: PROCESS_TIMEOUT });
+  await expect(page.locator(".PhotoWaiting")).toHaveCount(0);
+});
+
+test("a photo left in the middle of processing is processed when the screen is opened again", async ({ page }) => {
+  // 1 度目に開いた画面では、端末の処理(Worker)が返事をしない(処理の途中で画面を閉じた)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("photo-worker-stalled")) return;
+    sessionStorage.setItem("photo-worker-stalled", "1");
+    const Original = window.Worker;
+    window.Worker = class extends Original {
+      set onmessage(_handler: ((event: MessageEvent) => void) | null) {
+        super.onmessage = null;
+      }
+      get onmessage() {
+        return super.onmessage;
+      }
+    };
+  });
+  await startPhotoGame(page);
+  await takeFourArrowsPhoto(page);
+  await expect(page.locator(".PhotoWaiting")).toBeVisible();
+
+  // 開き直すと、端末に置いた写真を処理し直して、推測した矢を入れる
+  await page.reload();
+  await expect(recordedArrows(page)).toHaveText(["X", "8", "8", "6"], { timeout: PROCESS_TIMEOUT });
+});
+
+test("after finishing, the photos are sent one by one, a photo that could not be sent does not hold back the next, and it is sent later", async ({
   page,
 }) => {
   await startPhotoGame(page);
@@ -219,67 +285,67 @@ test("a photo whose result could not be saved does not hold back the next one an
   );
 
   await takePhoto(page);
-  await expect(page.locator(".PhotoStatus.processFailed")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  await expect(page.locator(".PhotoCaptureBar")).toBeVisible({ timeout: PROCESS_TIMEOUT });
   await page.getByRole("button", { name: "1エンド進む", exact: true }).click();
-  const secondUpload = page.waitForResponse(
-    (r) => r.request().method() === "PUT" && FILE_UPLOAD.test(r.url()),
-  );
   await takePhoto(page);
-  // 1 枚目の結果を書けないままでも、2 枚目は置き場まで送る
-  expect((await secondUpload).status()).toBe(204);
+  await expect(page.locator(".PhotoCaptureBar")).toBeVisible({ timeout: PROCESS_TIMEOUT });
 
-  // 撮った画面を離れても、ゲームの元の写真の一覧を開けば、元の写真を処理し直して結果を書く
-  const gameId = await cachedGameId(page);
+  // 1 枚目を送れなくても、2 枚目も置き場まで送る(元の写真と表示の画像で 2 枚ずつ)
+  let fileUploads = 0;
+  page.on("response", (r) => {
+    if (r.request().method() === "PUT" && FILE_UPLOAD.test(r.url()) && r.status() === 204) fileUploads += 1;
+  });
+  const saved = await finishSheet(page);
+  await expect.poll(() => fileUploads, { timeout: PROCESS_TIMEOUT }).toBe(4);
+  // 送れなかった写真は端末に残し、残りの枚数を知らせる
+  await expect(page.locator(".PhotoUploadStatus.failed")).toContainText("残り 2 枚");
+
+  // 電波が戻ったら、受け付けからやり直して送る
   await page.unroute("**/api/v1/photos/*/analysis");
-  await page.goto(`/score-view/photos?gameId=${gameId}`);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator(".PhotoUploadStatus")).toHaveCount(0, { timeout: PROCESS_TIMEOUT });
+  await page.goto(`/score-view/photos?gameId=${saved.id}`);
   await expect(page.locator(".GamePhoto")).toHaveCount(2);
-  await expect(page.locator(".GamePhoto img")).toHaveCount(2, { timeout: PROCESS_TIMEOUT });
+  await expect(page.locator(".GamePhoto img")).toHaveCount(2);
 });
 
-test("the arrows are estimated on the device right after the photo, even without a connection", async ({
+test("the photos are kept on the device while shooting, even without a connection, and sent after finishing", async ({
   page,
 }) => {
   await startPhotoGame(page);
   // 電波が無い(受け付けが届かない)
   await page.route("**/api/v1/ends/*/photo", (route) => route.abort("internetdisconnected"));
 
-  await page.locator(".PhotoCaptureInput input[type=file]").setInputFiles({
-    name: "end.png",
-    mimeType: "image/png",
-    buffer: fourArrowsPng(),
-  });
+  await takeFourArrowsPhoto(page);
 
-  // 送れなくても、端末で補正した画像に推測の印を重ねて、推測した本数を出す
-  await expect(page.locator(".PhotoStatus.sendFailed")).toBeVisible({ timeout: PROCESS_TIMEOUT });
-  await expect(page.locator(".PhotoEstimateMarks .photo-estimate-mark")).toHaveCount(4);
+  // 送らずに、端末で推測した矢を入れて点数を出す
+  await expect(page.locator(".PhotoCaptureBar")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  await expect(recordedArrows(page)).toHaveText(["X", "8", "8", "6"]);
   await expect(page.locator(".PhotoStatus")).toContainText("推測した矢 4/6 本");
-  await expect(page.locator(".PhotoPending")).toBeVisible();
 
-  // 電波が戻ったら送り、結果を書く
+  // 終了しても送れなければ、送れなかったことと残りの枚数を出す
+  await finishSheet(page);
+  await expect(page.locator(".PhotoUploadStatus.failed")).toContainText("残り 1 枚", { timeout: PROCESS_TIMEOUT });
+
+  // 電波が戻ったら送り、結果を書いて知らせを消す
   await page.unroute("**/api/v1/ends/*/photo");
+  const uploaded = analysisSaved(page);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(page.locator(".PhotoStatus.processed")).toBeVisible({ timeout: PROCESS_TIMEOUT });
-  await expect(page.locator(".PhotoEstimateMarks .photo-estimate-mark")).toHaveCount(4);
-  await expect(page.locator(".PhotoPending")).toHaveCount(0);
+  expect((await uploaded).status()).toBe(200);
+  await expect(page.locator(".PhotoUploadStatus")).toHaveCount(0);
 });
 
-test("in review, the estimated arrows are ordered by score and are easy to fix", async ({ page }) => {
-  page.on("dialog", (dialog) => dialog.accept());
+test("the estimated arrows are scored right after the photo, ordered by score and easy to fix", async ({ page }) => {
   await startPhotoGame(page);
-  await page.locator(".PhotoCaptureInput input[type=file]").setInputFiles({
-    name: "end.png",
-    mimeType: "image/png",
-    buffer: fourArrowsPng(),
-  });
+  await takeFourArrowsPhoto(page);
   // 1 エンドの矢は 6 本なので、推測が足りないことを本数で見せる
-  await expect(page.locator(".PhotoStatus.processed")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  await expect(page.locator(".PhotoCaptureBar")).toBeVisible({ timeout: PROCESS_TIMEOUT });
   await expect(page.locator(".PhotoStatus")).toContainText("推測した矢 4/6 本");
-  // 撮ったエンドのまま補正を始めても、推測した矢が入る
-  await page.locator(".PhotoToReview").click();
-  await expect(page.locator(".PhotoPhaseBadge")).toHaveText("補正");
+  await expect(page.locator(".PhotoPhaseBadge")).toHaveText("撮影");
 
-  // 推測した矢は、高い点数から並ぶ
+  // 推測した矢は、撮ったその場で高い点数から並び、エンドの合計が出る
   await expect(recordedArrows(page)).toHaveText(["X", "8", "8", "6"]);
+  await expect(page.locator(".RoundTotalsBar .EndTotalCell.current")).toContainText("32");
 
   // 推測が拾った矢でないものは、枠を押して外せる。外した矢は「1矢進む」で戻せる
   await page.getByRole("button", { name: "4本目の矢を外す" }).click();
@@ -311,13 +377,35 @@ test("in review, the estimated arrows are ordered by score and are easy to fix",
   await expect(recordedArrows(page)).toHaveCount(5);
 });
 
+test("retaking the photo replaces the arrows with the new estimates", async ({ page }) => {
+  await startPhotoGame(page);
+  await takeFourArrowsPhoto(page);
+  await expect(recordedArrows(page)).toHaveCount(4, { timeout: PROCESS_TIMEOUT });
+
+  // 撮り直すと、前の写真の推測で入れた矢を外し、新しい写真の推測を入れ直す(描いた的には矢が無い)
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "撮り直す" }).click();
+  await (await chooser).setFiles({
+    name: "end.jpg",
+    mimeType: "image/jpeg",
+    buffer: await targetJpeg(page),
+  });
+  await expect(page.locator(".PhotoCaptureBar .PhotoStatus")).toContainText("矢を見つけられませんでした", {
+    timeout: PROCESS_TIMEOUT,
+  });
+  await expect(recordedArrows(page)).toHaveCount(0);
+  await expect(page.locator(".RoundTotalsBar .EndTotalCell.current .number")).toHaveText("1");
+});
+
 test("a photo game reopened from the score view goes back to shooting", async ({ page }) => {
   await startPhotoGame(page);
-  await takePhoto(page);
-  await expect(page.locator(".PhotoStatus.processed")).toBeVisible({ timeout: PROCESS_TIMEOUT });
-  const gameId = await cachedGameId(page);
+  // 推測した矢が入っていても、写真を撮ったエンドだけなら撮影に戻す
+  await takeFourArrowsPhoto(page);
+  await expect(recordedArrows(page)).toHaveCount(4, { timeout: PROCESS_TIMEOUT });
+  const uploaded = analysisSaved(page);
+  await finishSheet(page);
+  expect((await uploaded).status()).toBe(200);
 
-  await page.goto(`/score-view?gameId=${gameId}`);
   await page.getByRole("button", { name: "編集(入力画面に戻る)" }).click();
   await expect(page).toHaveURL(/\/game\/score-card$/, { timeout: ROUTE_TIMEOUT });
 
@@ -325,6 +413,28 @@ test("a photo game reopened from the score view goes back to shooting", async ({
   await expect(page.locator(".PhotoPhaseBadge")).toHaveText("撮影");
   await expect(page.locator(".RoundTotalsBar .EndTotalCell.current .number")).toHaveText("2");
   await expect(page.locator(".PhotoEmpty")).toBeVisible();
+
+  // 撮ったエンドへ戻ると、送り終えた写真(置き場の表示の画像)を的に重ねる
+  await page.getByRole("button", { name: "1エンド戻る" }).click();
+  await expect(page.locator(".TargetPhoto")).toBeVisible({ timeout: ROUTE_TIMEOUT });
+  await expect(recordedArrows(page)).toHaveText(["X", "8", "8", "6"]);
+});
+
+test("going back and forth between ends shows each end's light image kept on the device", async ({ page }) => {
+  await startPhotoGame(page);
+  await takeFourArrowsPhoto(page);
+  await expect(recordedArrows(page)).toHaveCount(4, { timeout: PROCESS_TIMEOUT });
+  const firstImage = await page.locator(".TargetPhoto").getAttribute("src");
+
+  await page.getByRole("button", { name: "次のエンドを撮る" }).click();
+  await takePhoto(page);
+  await expect(page.locator(".PhotoCaptureBar")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  await expect(recordedArrows(page)).toHaveCount(0);
+
+  // 前のエンドに戻ると、そのエンドの荒い画像と矢に戻る(同じ画像を読み直さない)
+  await page.getByRole("button", { name: "1エンド戻る" }).click();
+  await expect(recordedArrows(page)).toHaveText(["X", "8", "8", "6"]);
+  await expect(page.locator(".TargetPhoto")).toHaveAttribute("src", firstImage ?? "");
 });
 
 test("the input mode chosen at setup is kept for the next game", async ({ page }) => {

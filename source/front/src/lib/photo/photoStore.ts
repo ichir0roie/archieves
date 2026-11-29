@@ -1,10 +1,14 @@
 /**
- * 写真モードで撮った写真を、送り終えるまで端末(IndexedDB)に置く。
+ * 写真モードで撮った写真を、送り終えるまで端末(IndexedDB)に置く。localStorage は数 MB で写真が入らないので使わない。
  *
- * 撮ったあとすぐ画面を閉じると、スマホはページの通信を止める。送っている途中の写真を失わないよう、
- * 撮ったらまずここに置き、端末で処理した結果と表示の画像も一緒に置いて、送って結果を書けたら消す。localStorage は数 MB で写真が入らないので使わない。
+ * 置き場は二つに分ける。記入画面はエンドを行き来するたびに写真を読むので、そこで読むのは軽い方
+ * (結果と荒い画像。QueuedPhoto)だけにし、重い方(元の写真と表示の画像。PhotoFiles)は処理するとき・
+ * 的を合わせるとき・送るときにだけ読む。
  * IndexedDB を開けない(プライベートブラウズなど)ときは、画面を開いている間だけメモリに置く。
  */
+
+import type { ArrowColor } from "@/lib/api/schemas";
+import type { PhotoAnalysisResult } from "./photoAnalysis";
 
 /**
  * 送る写真の大きさの上限(app/core/photos.py の PHOTO_MAX_BYTES と揃える)。超える写真は API が
@@ -15,46 +19,61 @@ export const PHOTO_MAX_BYTES = 30 * 1024 * 1024;
 /** 送る写真の形式。API が受けるもの(app/core/photos.py の PHOTO_EXTENSIONS) */
 export type PhotoContentType = "image/jpeg" | "image/png" | "image/webp";
 
-import type { PhotoAnalysisResult } from "./photoAnalysis";
+/** 端末で処理した結果(画像は分けて置く) */
+export type QueuedAnalysis = Omit<PhotoAnalysisResult, "display" | "preview">;
 
-/** 端末で処理した結果(表示の画像は QueuedPhoto.display に分けて置く) */
-export type QueuedAnalysis = Omit<PhotoAnalysisResult, "display">;
-
+/** 置いた写真の軽い方 */
 export interface QueuedPhoto {
   id: string;
   /** 撮った人(ログインの sub) */
   sub: string;
   /** どのゲームの写真か(ScoreManager.photoQueueKey) */
   gameKey: string;
-  /** 撮ったエンドの位置。送るときに、保存したエンドの id を引く */
+  /** 撮ったエンドの位置 */
   roundIndex: number;
   endIndex: number;
-  blob: Blob;
+  /** 撮ったエンドの id。ゲームを終了したときに付け、付いた写真を送る。終了するまでは null */
+  endId: number | null;
   contentType: PhotoContentType;
   takenAt: string;
-  /** 端末で処理した結果。処理を終えるまでは null(画面を閉じて止まったら、開き直したときに処理し直す) */
+  /** ほかの人の矢と見分ける、ゲームの矢の色。終了したあとに処理するときにも使う */
+  nockColor: string | null;
+  fletchColor: ArrowColor | null;
+  /** 端末で処理した結果。処理を終えるまでは null */
   analysis: QueuedAnalysis | null;
-  /** 処理で作った表示の画像(JPEG) */
-  display: Blob | null;
+  /** 記入画面で出す荒い画像。処理を終えるまでは null */
+  preview: Blob | null;
   /** 写真を読めなかった(撮り直してもらう)。送らない */
   unreadable: boolean;
-  /** 元の写真・表示の画像を置き場へ送り終えた写真の id と、表示の画像のキー。結果を書き損ねたら、送り直さずに書き直す */
-  uploadedPhotoId: number | null;
-  displayKey: string | null;
+}
+
+/** 置いた写真の重い方 */
+export interface PhotoFiles {
+  id: string;
+  /** 撮った元の写真 */
+  original: Blob;
+  /** 処理で作った表示の画像(置き場へ送る)。処理を終えるまでは null */
+  display: Blob | null;
 }
 
 const DB_NAME = "archieves-photos";
-const STORE = "queuedPhotos";
+const PHOTOS = "queuedPhotos";
+const FILES = "photoFiles";
 
 let opening: Promise<IDBDatabase | null> | null = null;
-const memory = new Map<string, QueuedPhoto>();
+const memoryPhotos = new Map<string, QueuedPhoto>();
+const memoryFiles = new Map<string, PhotoFiles>();
 
 function open(): Promise<IDBDatabase | null> {
   opening ??= new Promise((resolve) => {
     try {
-      const request = indexedDB.open(DB_NAME, 1);
+      const request = indexedDB.open(DB_NAME, 2);
       request.onupgradeneeded = () => {
-        request.result.createObjectStore(STORE, { keyPath: "id" });
+        const db = request.result;
+        // バージョン 1(撮りながら送っていたころ)の写真は形が違うので捨てる。撮ったときに送っていたので、残っていても少ない
+        for (const name of [...db.objectStoreNames]) db.deleteObjectStore(name);
+        db.createObjectStore(PHOTOS, { keyPath: "id" });
+        db.createObjectStore(FILES, { keyPath: "id" });
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => resolve(null);
@@ -65,42 +84,103 @@ function open(): Promise<IDBDatabase | null> {
   return opening;
 }
 
-function run<T>(
-  db: IDBDatabase,
-  mode: IDBTransactionMode,
-  action: (store: IDBObjectStore) => IDBRequest<T>,
-): Promise<T> {
+function request<T>(action: () => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
-    const request = action(db.transaction(STORE, mode).objectStore(STORE));
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
+    const req = action();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
   });
 }
 
-export async function putQueuedPhoto(photo: QueuedPhoto): Promise<void> {
+function done(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+/** 撮った写真を置く */
+export async function addQueuedPhoto(photo: QueuedPhoto, original: Blob): Promise<void> {
+  const files: PhotoFiles = { id: photo.id, original, display: null };
   const db = await open();
   if (db === null) {
-    memory.set(photo.id, photo);
+    memoryPhotos.set(photo.id, photo);
+    memoryFiles.set(photo.id, files);
     return;
   }
-  await run(db, "readwrite", (store) => store.put(photo));
+  const transaction = db.transaction([PHOTOS, FILES], "readwrite");
+  transaction.objectStore(PHOTOS).put(photo);
+  transaction.objectStore(FILES).put(files);
+  await done(transaction);
+}
+
+/**
+ * 軽い方を書き換え、表示の画像を渡せば重い方にも置く。読んでから書くまでを一つのトランザクションにし、
+ * その間に消えた(撮り直した・送り終えた)写真は書き戻さない。消えていれば null
+ */
+export async function updateQueuedPhoto(
+  id: string,
+  change: (photo: QueuedPhoto) => QueuedPhoto,
+  display: Blob | null = null,
+): Promise<QueuedPhoto | null> {
+  const db = await open();
+  if (db === null) {
+    const current = memoryPhotos.get(id);
+    const files = memoryFiles.get(id);
+    if (!current || !files) return null;
+    const next = change(current);
+    memoryPhotos.set(id, next);
+    if (display) memoryFiles.set(id, { ...files, display });
+    return next;
+  }
+  const transaction = db.transaction([PHOTOS, FILES], "readwrite");
+  const photos = transaction.objectStore(PHOTOS);
+  const current = await request<QueuedPhoto | undefined>(() => photos.get(id));
+  const next = current ? change(current) : null;
+  if (next) {
+    photos.put(next);
+    if (display) {
+      const files = transaction.objectStore(FILES);
+      const stored = await request<PhotoFiles | undefined>(() => files.get(id));
+      if (stored) files.put({ ...stored, display });
+    }
+  }
+  await done(transaction);
+  return next;
+}
+
+export async function getPhotoFiles(id: string): Promise<PhotoFiles | null> {
+  const db = await open();
+  if (db === null) return memoryFiles.get(id) ?? null;
+  const files = await request<PhotoFiles | undefined>(() =>
+    db.transaction(FILES, "readonly").objectStore(FILES).get(id),
+  );
+  return files ?? null;
 }
 
 export async function deleteQueuedPhoto(id: string): Promise<void> {
   const db = await open();
   if (db === null) {
-    memory.delete(id);
+    memoryPhotos.delete(id);
+    memoryFiles.delete(id);
     return;
   }
-  await run(db, "readwrite", (store) => store.delete(id));
+  const transaction = db.transaction([PHOTOS, FILES], "readwrite");
+  transaction.objectStore(PHOTOS).delete(id);
+  transaction.objectStore(FILES).delete(id);
+  await done(transaction);
 }
 
-/** その人のそのゲームの、送り終えていない写真。撮った順 */
-export async function listQueuedPhotos(sub: string, gameKey: string): Promise<QueuedPhoto[]> {
+/** その人の置いた写真(軽い方)。gameKey を渡せばそのゲームの分だけ。撮った順 */
+export async function listQueuedPhotos(sub: string, gameKey: string | null = null): Promise<QueuedPhoto[]> {
   const db = await open();
-  const all = db === null ? [...memory.values()] : await run(db, "readonly", (store) => store.getAll());
-  return (all as QueuedPhoto[])
-    .filter((photo) => photo.sub === sub && photo.gameKey === gameKey)
+  const all =
+    db === null
+      ? [...memoryPhotos.values()]
+      : await request<QueuedPhoto[]>(() => db.transaction(PHOTOS, "readonly").objectStore(PHOTOS).getAll());
+  return all
+    .filter((photo) => photo.sub === sub && (gameKey === null || photo.gameKey === gameKey))
     .sort((a, b) => a.takenAt.localeCompare(b.takenAt));
 }
 

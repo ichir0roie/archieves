@@ -25,11 +25,19 @@ export type PhotoAnalysisResult = {
   estimates: EstimatedArrow[];
   /** 手で合わせた 4 点。合わせていなければ null */
   alignmentPoints: Point[] | null;
-  /** 表示の画像(JPEG) */
+  /** 表示の画像(JPEG)。置き場へ送り、スコアの画面の写真の一覧などで出す */
   display: Blob;
+  /**
+   * 記入画面で出す荒い画像(JPEG)。表示の画像を縮めたもの。エンドを行き来するたびに端末から読むので、
+   * 小さくしておく。置き場には送らない
+   */
+  preview: Blob;
 };
 
 const DISPLAY_JPEG_QUALITY = 0.85;
+/** 荒い画像の長い辺(px)。スマホの記入画面の的(横幅いっぱい)に重ねて、矢の刺さった所が分かる程度 */
+const PREVIEW_MAX_PX = 800;
+const PREVIEW_JPEG_QUALITY = 0.7;
 /**
  * 読み込む画素の数の上限。iOS の Safari は、これを越える canvas を描けない。スマホの 12MP の写真は
  * そのまま読み、大きな写真は JPEG の縮小(下の decodeScale)で収める
@@ -119,15 +127,28 @@ function context2d(canvas: OffscreenCanvas | HTMLCanvasElement) {
   return context;
 }
 
-async function toJpeg(canvas: OffscreenCanvas | HTMLCanvasElement): Promise<Blob> {
+async function toJpeg(
+  canvas: OffscreenCanvas | HTMLCanvasElement,
+  quality: number = DISPLAY_JPEG_QUALITY,
+): Promise<Blob> {
   if ("convertToBlob" in canvas) {
-    return canvas.convertToBlob({ type: "image/jpeg", quality: DISPLAY_JPEG_QUALITY });
+    return canvas.convertToBlob({ type: "image/jpeg", quality });
   }
   const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", DISPLAY_JPEG_QUALITY),
+    canvas.toBlob(resolve, "image/jpeg", quality),
   );
   if (!blob) throw new PhotoUnreadableError("could not encode the display image");
   return blob;
+}
+
+/** 表示の画像(を描いた canvas)を、荒い画像に縮める */
+async function toPreview(source: OffscreenCanvas | HTMLCanvasElement): Promise<Blob> {
+  const fit = Math.min(1, PREVIEW_MAX_PX / Math.max(source.width, source.height));
+  const canvas = makeCanvas(Math.round(source.width * fit), Math.round(source.height * fit));
+  const context = context2d(canvas);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  return toJpeg(canvas, PREVIEW_JPEG_QUALITY);
 }
 
 type Decoded = { bitmap: ImageBitmap; width: number; height: number };
@@ -209,6 +230,7 @@ export async function analyzePhotoBlob(blob: Blob, options: AnalyzeOptions): Pro
         homography: null,
         estimates: [],
         display: await toJpeg(canvas),
+        preview: await toPreview(canvas),
       };
     }
     const canvas = makeCanvas(DISPLAY_MAX_PX, DISPLAY_MAX_PX);
@@ -225,6 +247,7 @@ export async function analyzePhotoBlob(blob: Blob, options: AnalyzeOptions): Pro
       ],
       estimates: result.estimates.map(({ x, y, confidence }) => ({ x, y, confidence })),
       display: await toJpeg(canvas),
+      preview: await toPreview(canvas),
     };
   } finally {
     bitmap.close();

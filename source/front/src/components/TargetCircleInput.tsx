@@ -3,8 +3,9 @@
 import { JSX, useEffect, useRef, useState } from "react";
 import ArrowSight from "@/components/ArrowSight";
 import PhotoAlignment from "@/components/PhotoAlignment";
+import PhotoCaptureButtons from "@/components/PhotoCaptureButtons";
+import { PhotoStatusText } from "@/components/PhotoCaptureInput";
 import PhotoViewer from "@/components/PhotoViewer";
-import { photoFileUrl } from "@/lib/api";
 import type { Point } from "@/lib/photo/alignment";
 import ScoreEntryActions from "@/components/ScoreEntryActions";
 import type { ScoreInputProps } from "@/components/ScoreEntryShell";
@@ -33,7 +34,7 @@ const MIN_ARROW_MARK_PX = 8;
 const GRAB_RADIUS_PX = 28;
 
 /**
- * 写真モードの補正で矢を掴んだあと、指がこれより動かずに離れたら(px)、掴んだ矢を動かさずに、押した所へ
+ * 写真モードで矢を掴んだあと、指がこれより動かずに離れたら(px)、掴んだ矢を動かさずに、押した所へ
  * 新しい矢を入れる(推測した矢のすぐ近くに刺さった矢を足すため)
  */
 const TAP_SLOP_PX = 6;
@@ -61,7 +62,8 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   const [maxDiameter, setMaxDiameter] = useState<number>(0);
   const [press, setPress] = useState<Press | null>(null);
   const [viewingPhoto, setViewingPhoto] = useState(false);
-  const [aligning, setAligning] = useState(false);
+  // 的を手で合わせている元の写真の URL。合わせていなければ null
+  const [aligningSrc, setAligningSrc] = useState<string | null>(null);
   const { lensZoom, aimDivisor, lensSizePercent, alwaysShowSight } = props.aimSettings;
 
   useEffect(() => {
@@ -97,20 +99,28 @@ export default function TargetCircleInput(props: ScoreInputProps) {
 
   // エンドが満ちたら新しい矢は入れず、押した近くの矢を掴んで動かす
   const isLocked = props.isEndFull || props.disabled;
-  // 補正のときは、エンドの写真を的に重ねる(補正できた写真)か、隅に小さく出す(まだ補正できない写真)
-  const photoView = props.photo?.phase === "review" ? props.photo.view : null;
+  // 写真モードでは、エンドの写真を的に重ねる(補正できた写真)か、隅に小さく出す(的を見つけられなかった写真)
+  const photoView = props.photo?.view ?? null;
+  // 撮影では、推測し終えたエンドを的で直しながら、撮り直す・次のエンドを撮る
+  const recording = props.photo?.phase === "record";
   const photoUrl = photoView?.imageUrl ?? null;
   const photoExtent = photoView?.result?.rectified ? photoView.result.displayExtent : null;
-  // 送り終えて処理の済んだ写真なら、元の写真で的を手で合わせ直せる
-  const alignable = photoView?.photo?.status === "processed" ? photoView.photo : null;
+  // 推測し終えた写真なら、元の写真で的を手で合わせ直せる
+  const alignable = photoView?.result != null;
+
+  /** 元の写真を開いて、的を手で合わせ始める */
+  async function startAlignment() {
+    const src = await props.photo?.openOriginal();
+    if (src) setAligningSrc(src);
+  }
 
   /** 手で合わせた 4 点で補正し直す。矢が入っていれば、推測し直した矢で置き換えるかを聞く */
   async function saveAlignment(points: Array<Point>): Promise<boolean> {
-    if (!alignable || !props.photo) return false;
+    if (!props.photo) return false;
     const replace =
       props.points.length === 0 || window.confirm(T.game.entry.photo.replaceConfirm);
-    const ok = await props.photo.align(alignable, points, replace);
-    if (ok) setAligning(false);
+    const ok = await props.photo.align(points, replace);
+    if (ok) setAligningSrc(null);
     return ok;
   }
   const { sizeCm } = resolveTargetType(props.targetType);
@@ -203,10 +213,9 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (props.disabled || press) return;
     const finger = fingerPoint(event);
-    // 満ちたエンドでは、押した近くの矢を掴む。近くに無ければ何もしない。写真モードの補正では、
+    // 満ちたエンドでは、押した近くの矢を掴む。近くに無ければ何もしない。写真モードでは、
     // 推測した矢を直せるよう、満ちていなくても近くの矢を掴む
-    const reviewing = props.photo?.phase === "review";
-    const moving = props.isEndFull || reviewing ? nearestPoint(finger) : null;
+    const moving = props.isEndFull || props.photo ? nearestPoint(finger) : null;
     if (props.isEndFull && moving === null) return;
     const origin = moving === null ? finger : markPosition(props.points[moving]) ?? finger;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -425,6 +434,23 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   return (
     <div className="TargetCircleInput target-input">
       {props.commentBar}
+      {recording && props.photo && photoView && (
+        <div className="PhotoCaptureBar photo-capture-bar">
+          <p className="PhotoStatus photo-status">
+            <PhotoStatusText
+              view={photoView}
+              endSize={props.endSize}
+            />
+          </p>
+          {props.photo.captureError && (
+            <p className="status error">{T.game.entry.photo[props.photo.captureError]}</p>
+          )}
+          <PhotoCaptureButtons
+            input={props}
+            large={false}
+          />
+        </div>
+      )}
       <div
         ref={containerRef}
         className={`TargetFace target-face ${press ? "pressing" : ""} ${photoExtent != null ? "with-photo" : ""}`}
@@ -474,7 +500,7 @@ export default function TargetCircleInput(props: ScoreInputProps) {
             type="button"
             className="TargetAlignButton target-align-button"
             onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => setAligning(true)}
+            onClick={() => void startAlignment()}
           >
             {T.game.entry.photo.align}
           </button>
@@ -489,12 +515,12 @@ export default function TargetCircleInput(props: ScoreInputProps) {
         {maxDiameter > 0 && lens(press)}
       </div>
       <ScoreEntryActions {...props} />
-      {aligning && alignable && (
+      {aligningSrc && photoView && (
         <PhotoAlignment
-          src={photoFileUrl(alignable.original_url)}
-          initial={(alignable.alignment_points as Array<Point> | null) ?? null}
+          src={aligningSrc}
+          initial={photoView.alignment}
           onSave={saveAlignment}
-          onClose={() => setAligning(false)}
+          onClose={() => setAligningSrc(null)}
         />
       )}
       {viewingPhoto && photoUrl && (

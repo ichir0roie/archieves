@@ -17,7 +17,10 @@ import {
 import { analyzePhoto, type AnalyzeOptions, type PhotoAnalysisResult } from "./photoAnalysis";
 
 /** 処理の結果を、API に書く形にする(表示の画像は送ったキーで指す) */
-export function toAnalysisWrite(result: Omit<PhotoAnalysisResult, "display">, displayKey: string): PhotoAnalysisWrite {
+export function toAnalysisWrite(
+  result: Omit<PhotoAnalysisResult, "display" | "preview">,
+  displayKey: string,
+): PhotoAnalysisWrite {
   return {
     display_key: displayKey,
     analyzer_version: result.analyzerVersion,
