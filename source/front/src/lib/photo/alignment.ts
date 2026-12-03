@@ -5,6 +5,8 @@
  * 写真の上の位置は、向きを直した元の写真の幅・高さに対する割合で持つ(API の PhotoAnalysisWrite の alignment_points)。
  */
 
+import { invert, multiply, multiplyAll, project, type Mat3 } from "./vision/matrix";
+
 export type Point = [number, number];
 
 /** 赤の帯の外の線の半径(的に対する割合。的の縁は 0.5) */
@@ -75,4 +77,249 @@ export function defaultAlignment(width: number, height: number): Array<Point> {
     [0.5, 0.5 + ry],
     [0.5 - rx, 0.5],
   ];
+}
+
+
+/**
+ * 手で合わせる的の形。4 点を別々に動かすと、輪が斜めから見た形(射影)に崩れて、一辺を合わせるとほかの辺が
+ * 伸びたり飛び出したりする。そこで、次の二つに分けて持つ。
+ *
+ * - 的の縁(1 点の外)の楕円: 中心 center と、楕円の上の右の点・下の点への向き right・down(right と down は
+ *   共役な半径)。上・右・下・左の点は center ∓ down・center ± right。一番大きい輪で合わせるので、手のぶれが
+ *   内の輪では小さくなる
+ * - 印刷の的の中心 middle: 楕円を単位円にした座標で持つ。斜めに撮ると、輪の中心は楕円の中心からずれる。
+ *   楕円と本当の中心で、射影が一つに決まる(lib/photo/vision/target.ts の homographyFrom と同じ考え)
+ *
+ * 位置は元の写真の px。保存する 4 点は、API と同じ 7 点の外の上・右・下・左(ALIGNMENT_TARGET_POINTS)。
+ */
+/** 形の楕円の半径(的に対する割合)。的の縁 */
+export const SHAPE_RADIUS = 0.5;
+
+export type AlignmentShape = {
+  center: Point;
+  right: Point;
+  down: Point;
+  middle: Point;
+};
+
+/**
+ * 中心を楕円の中心から離せる上限(楕円を単位円にした座標)。60° 傾けて 80cm から撮っても 0.56 ほど。
+ * 描く輪はどれも縁の内側なので、1 未満なら輪が双曲線に崩れることは無い
+ */
+export const MAX_MIDDLE_OFFSET = 0.6;
+
+/** 楕円を単位円にした座標 → 写真の px */
+function ellipseFrame({ center, right, down }: AlignmentShape): Mat3 {
+  return [
+    right[0],
+    down[0],
+    center[0],
+    right[1],
+    down[1],
+    center[1],
+    0,
+    0,
+    1,
+  ];
+}
+
+/** 単位円を保つ射影(ローレンツ変換)のうち、0 を k へ写すもの */
+function boostFromOrigin([kx, ky]: Point): Mat3 {
+  const s = Math.hypot(kx, ky);
+  if (s < 1e-9) return [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const gamma = 1 / Math.sqrt(1 - s * s);
+  const nx = kx / s;
+  const ny = ky / s;
+  return [
+    1 + (gamma - 1) * nx * nx,
+    (gamma - 1) * nx * ny,
+    gamma * kx,
+    (gamma - 1) * ny * nx,
+    1 + (gamma - 1) * ny * ny,
+    gamma * ky,
+    gamma * kx,
+    gamma * ky,
+    gamma,
+  ];
+}
+
+/** 写真の px で、印刷の中心の位置 */
+export function middleOf(shape: AlignmentShape): Point {
+  const { center, right, down, middle } = shape;
+  return [
+    center[0] + middle[0] * right[0] + middle[1] * down[0],
+    center[1] + middle[0] * right[1] + middle[1] * down[1],
+  ];
+}
+
+/** 上・右・下・左の点(写真の px) */
+export function handlesOf({ center, right, down }: AlignmentShape): Array<Point> {
+  return [
+    [center[0] - down[0], center[1] - down[1]],
+    [center[0] + right[0], center[1] + right[1]],
+    [center[0] + down[0], center[1] + down[1]],
+    [center[0] - right[0], center[1] - right[1]],
+  ];
+}
+
+/**
+ * 的(的に対する割合)→ 写真の px の射影。楕円を的の縁に、middle を的の中心に写し、
+ * 写真で中心の真上が的でも真上になるよう回す(自動の補正と同じ向きの決め方)
+ */
+export function shapeHomography(shape: AlignmentShape): Homography | null {
+  const toImage = multiply(ellipseFrame(shape), boostFromOrigin(shape.middle));
+  const toDisk = invert(toImage);
+  if (!toDisk) return null;
+  const [mx, my] = middleOf(shape);
+  const scale = Math.hypot(...shape.right) + Math.hypot(...shape.down);
+  const above = project(toDisk, mx, my - scale * 0.01);
+  const angle = -Math.PI / 2 - Math.atan2(above[1], above[0]);
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  // 的 → 回した単位円 → 単位円 → 写真
+  const fromTarget: Mat3 = [
+    1 / SHAPE_RADIUS,
+    0,
+    -0.5 / SHAPE_RADIUS,
+    0,
+    1 / SHAPE_RADIUS,
+    -0.5 / SHAPE_RADIUS,
+    0,
+    0,
+    1,
+  ];
+  const unrotate: Mat3 = [
+    c,
+    s,
+    0,
+    -s,
+    c,
+    0,
+    0,
+    0,
+    1,
+  ];
+  const h = multiplyAll(toImage, unrotate, fromTarget);
+  return h.map((value) => value / h[8]);
+}
+
+/** 保存する 4 点(元の写真の幅・高さに対する割合) */
+export function shapeToPoints(shape: AlignmentShape, width: number, height: number): Array<Point> | null {
+  const h = shapeHomography(shape);
+  if (!h) return null;
+  return ALIGNMENT_TARGET_POINTS.map((point) => {
+    const [x, y] = applyHomography(h, point);
+    return [x / width, y / height];
+  });
+}
+
+/** 2x2 の対称な正定値行列 [a b; b c] の平方根 */
+function sqrtSymmetric(a: number, b: number, c: number): [number, number, number] {
+  const root = Math.sqrt(a * c - b * b);
+  const t = Math.sqrt(a + c + 2 * root);
+  return [(a + root) / t, b / t, (c + root) / t];
+}
+
+/** 4 点(元の写真の幅・高さに対する割合)から形を作る。決まらなければ null */
+export function shapeFromPoints(points: ReadonlyArray<Point>, width: number, height: number): AlignmentShape | null {
+  if (!isUsableAlignment(points)) return null;
+  const px = points.map(([x, y]): Point => [x * width, y * height]);
+  const h = solveHomography(ALIGNMENT_TARGET_POINTS, px);
+  const inverse = h && invert(h);
+  if (!h || !inverse) return null;
+  // 的の縁 (x-0.5)²+(y-0.5)²=r² を、写真の上の二次曲線にする(C' = H⁻ᵀ C H⁻¹)
+  const r = SHAPE_RADIUS;
+  const circle: Mat3 = [
+    1,
+    0,
+    -0.5,
+    0,
+    1,
+    -0.5,
+    -0.5,
+    -0.5,
+    0.5 - r * r,
+  ];
+  const transposed: Mat3 = [
+    inverse[0],
+    inverse[3],
+    inverse[6],
+    inverse[1],
+    inverse[4],
+    inverse[7],
+    inverse[2],
+    inverse[5],
+    inverse[8],
+  ];
+  const conic = multiplyAll(transposed, circle, inverse);
+  const [a, b, d, , c, e, , , f] = conic;
+  const det = a * c - b * b;
+  if (det <= 0) return null;
+  const cx = (b * e - c * d) / det;
+  const cy = (b * d - a * e) / det;
+  const k = a * cx * cx + 2 * b * cx * cy + c * cy * cy - f;
+  if (!(k / a > 0)) return null;
+  // 楕円 (x-c)ᵀ Q (x-c) = 1 の Q = conic / k。right・down は Q^(-1/2) の列(回さない向き)
+  const qa = a / k;
+  const qb = b / k;
+  const qc = c / k;
+  const qdet = qa * qc - qb * qb;
+  const [sa, sb, sc] = sqrtSymmetric(qc / qdet, -qb / qdet, qa / qdet);
+  const right: Point = [sa, sb];
+  const down: Point = [sb, sc];
+  const [mx, my] = applyHomography(h, [0.5, 0.5]);
+  // middle = [right down]⁻¹ (印刷の中心 - 楕円の中心)
+  const frameDet = sa * sc - sb * sb;
+  const dx = mx - cx;
+  const dy = my - cy;
+  const middle: Point = [(sc * dx - sb * dy) / frameDet, (sa * dy - sb * dx) / frameDet];
+  return { center: [cx, cy], right, down, middle: clampMiddle(middle) };
+}
+
+function clampMiddle([x, y]: Point): Point {
+  const length = Math.hypot(x, y);
+  return length <= MAX_MIDDLE_OFFSET ? [x, y] : [(x / length) * MAX_MIDDLE_OFFSET, (y / length) * MAX_MIDDLE_OFFSET];
+}
+
+/**
+ * 上・右・下・左の一つを delta だけ動かす。向かいの点はその場に残し、楕円の中心を半分だけずらす。
+ * 向かいの点も鏡写しに動かすと、斜めに撮った写真(楕円の中心と印刷の中心がずれる)では、片方を線に乗せると
+ * もう片方が外れて合わせきれない。印刷の中心は写真の上で動かさない
+ */
+export function stretchShape(shape: AlignmentShape, index: number, [dx, dy]: Point): AlignmentShape {
+  const pinned = middleOf(shape);
+  // 上・左は center から引く向きなので、向きを逆にして足す
+  const sign = index === 0 || index === 3 ? -1 : 1;
+  const hx = dx / 2;
+  const hy = dy / 2;
+  const horizontal = index === 1 || index === 3;
+  const next: AlignmentShape = {
+    ...shape,
+    center: [shape.center[0] + hx, shape.center[1] + hy],
+    right: horizontal ? [shape.right[0] + sign * hx, shape.right[1] + sign * hy] : shape.right,
+    down: horizontal ? shape.down : [shape.down[0] + sign * hx, shape.down[1] + sign * hy],
+  };
+  return moveMiddle(next, pinned);
+}
+
+/** 全体を delta だけ動かす */
+export function translateShape(shape: AlignmentShape, [dx, dy]: Point): AlignmentShape {
+  return { ...shape, center: [shape.center[0] + dx, shape.center[1] + dy] };
+}
+
+/** 印刷の中心を、写真の px の [x, y] へ動かす。楕円は動かさない */
+export function moveMiddle(shape: AlignmentShape, [x, y]: Point): AlignmentShape {
+  const [sa, sb] = shape.right;
+  const [sc, sd] = shape.down;
+  const det = sa * sd - sc * sb;
+  if (Math.abs(det) < 1e-9) return shape;
+  const dx = x - shape.center[0];
+  const dy = y - shape.center[1];
+  return { ...shape, middle: clampMiddle([(sd * dx - sc * dy) / det, (sa * dy - sb * dx) / det]) };
+}
+
+/** 楕円がつぶれていない(右と下の向きが時計回りに開いている) */
+export function isUsableShape({ right, down }: AlignmentShape): boolean {
+  const cross = right[0] * down[1] - right[1] * down[0];
+  return cross > 1e-6 * (Math.hypot(...right) * Math.hypot(...down));
 }

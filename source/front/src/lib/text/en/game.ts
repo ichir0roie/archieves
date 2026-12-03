@@ -145,7 +145,11 @@ export const game: typeof ja = {
       convertFailed: "Could not load the photo",
       align: "Align target",
       alignTitle: "Align the target",
-      alignHint: "Place the four points on the top, right, bottom and left of the line between red and blue (outside the 7). The target edge, the 7 line and the center are redrawn as you move them. Save once they sit on the printed lines and center.",
+      alignSteps: [
+        "Drag anywhere off the points to bring the crossing of the crosshair onto the center of the target",
+        "Move the top, right, bottom and left points onto the outermost line of the target (outside the white). Only the side you move stretches and the center stays put. This also lines up the red and gold rings on a photo taken at an angle",
+        "If the center is off, drag the center circle alone back onto it",
+      ],
       alignHandles: ["Top", "Right", "Bottom", "Left"],
       alignSave: "Save and realign",
       alignCancel: "Cancel",
