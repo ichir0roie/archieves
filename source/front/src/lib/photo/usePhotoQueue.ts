@@ -17,6 +17,7 @@ import {
   type QueuedPhoto,
 } from "./photoStore";
 import { analyzeQueuedPhoto } from "./queuedAnalysis";
+import { alignmentPointsOf } from "./vision/target";
 import { reanalyzeStoredPhoto } from "./storedPhoto";
 
 /** 写真の処理の結果のうち、画面に要るもの。端末で処理したものと、API から読んだもののどちらでも同じ形 */
@@ -207,6 +208,18 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
     return photo?.status === "processed" ? photo : null;
   }
 
+  /**
+   * 手元の写真の、合わせる 4 点。手で合わせていなければ、自動の補正の行列から求める
+   * (API の services/photos.py の _alignment_points と同じ)。無いと、的を合わせる画面が写真の中央から始まる
+   */
+  function localAlignment(local: QueuedPhoto): Array<Point> | null {
+    const analysis = local.analysis;
+    if (!analysis) return null;
+    if (analysis.alignmentPoints) return analysis.alignmentPoints;
+    if (!analysis.homography) return null;
+    return alignmentPointsOf(analysis.homography.flat(), analysis.width, analysis.height);
+  }
+
   function currentView(): EndPhotoView | null {
     if (!enabled) return null;
     const local = currentLocal();
@@ -215,7 +228,7 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
         imageUrl: previewUrl(local),
         result: local.analysis,
         unreadable: local.unreadable,
-        alignment: local.analysis?.alignmentPoints ?? null,
+        alignment: localAlignment(local),
       };
     }
     const server = currentServer();

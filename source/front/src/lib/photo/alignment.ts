@@ -76,3 +76,23 @@ export function defaultAlignment(width: number, height: number): Array<Point> {
     [0.5 - rx, 0.5],
   ];
 }
+
+/**
+ * 一つの点を delta だけ動かし、向かいの点を逆へ同じだけ動かす。
+ * 4 点を別々に動かすと、輪が斜めから見た形(射影)に崩れて、ほかの辺が伸びたり飛び出したりする。
+ * 向かいの点を鏡写しにすれば、輪は中心のまわりでその向きに伸び縮みするだけになる。
+ * はじめの 4 点の形(自動で見つけた傾き)は崩さない
+ */
+export function stretchAlignment(start: ReadonlyArray<Point>, index: number, [dx, dy]: Point): Array<Point> {
+  const opposite = (index + 2) % 4;
+  return start.map(([x, y], i): Point => {
+    if (i === index) return [x + dx, y + dy];
+    if (i === opposite) return [x - dx, y - dy];
+    return [x, y];
+  });
+}
+
+/** 4 点をまとめて delta だけ動かす */
+export function translateAlignment(start: ReadonlyArray<Point>, [dx, dy]: Point): Array<Point> {
+  return start.map(([x, y]): Point => [x + dx, y + dy]);
+}

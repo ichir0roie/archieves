@@ -145,7 +145,7 @@ export const game: typeof ja = {
       convertFailed: "Could not load the photo",
       align: "Align target",
       alignTitle: "Align the target",
-      alignHint: "Place the four points on the top, right, bottom and left of the line between red and blue (outside the 7). The target edge, the 7 line and the center are redrawn as you move them. Save once they sit on the printed lines and center.",
+      alignHint: "Drag anywhere off the points to move the whole ring. Dragging a point moves the opposite point with it, changing the ring's width or height. Save once the ring sits on the line between red and blue (outside the 7) and the center.",
       alignHandles: ["Top", "Right", "Bottom", "Left"],
       alignSave: "Save and realign",
       alignCancel: "Cancel",

@@ -9,6 +9,8 @@ import {
   defaultAlignment,
   isUsableAlignment,
   solveHomography,
+  stretchAlignment,
+  translateAlignment,
   type Point,
 } from "@/lib/photo/alignment";
 import { useT } from "@/lib/text";
@@ -23,9 +25,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** 指の動きに対する点の動き。指で隠れる小さな線に合わせるので、指より小さく動かす */
-const DRAG_RATIO = 0.5;
-/** 点を掴める、指からの距離(px) */
+/** 点を掴める、指からの距離(px)。これより遠くを押すと、4 点をまとめて動かす */
 const GRAB_PX = 44;
 /** 動かしている点の周りを出す拡大鏡の倍率と大きさ(px) */
 const LENS_ZOOM = 3;
@@ -42,15 +42,17 @@ type Rect = { left: number; top: number; width: number; height: number };
 
 type Drag = {
   pointerId: number;
-  index: number;
+  /** 掴んだ点。null なら 4 点をまとめて動かす */
+  index: number | null;
   fingerX: number;
   fingerY: number;
-  start: Point;
+  start: Array<Point>;
 };
 
 /**
  * 写真の的を手で合わせる。元の写真の上に、赤の帯の外の線(7 点の外)の上・右・下・左の 4 点を置き、
- * 4 点から求めた的の輪を重ねて描く。輪が印刷の線に重なるまで点を動かして、保存すると補正し直す。
+ * 4 点から求めた的の輪を重ねて描く。点の無い所をなぞると 4 点をまとめて動かし、点を動かすと向かいの点が
+ * 鏡写しに動く。輪が印刷の線に重なったら、保存すると補正し直す。
  */
 export default function PhotoAlignment({ src, initial, onSave, onClose }: Props) {
   const T = useT();
@@ -130,19 +132,25 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
         nearestDistance = distance;
       }
     }
-    if (nearest < 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({ pointerId: event.pointerId, index: nearest, fingerX: fx, fingerY: fy, start: points[nearest] });
+    setDrag({
+      pointerId: event.pointerId,
+      index: nearest < 0 ? null : nearest,
+      fingerX: fx,
+      fingerY: fy,
+      start: points,
+    });
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (!drag || drag.pointerId !== event.pointerId || !rect || !points) return;
+    if (!drag || drag.pointerId !== event.pointerId || !rect) return;
     const [fx, fy] = fingerPoint(event);
-    const moved: Point = [
-      drag.start[0] + ((fx - drag.fingerX) * DRAG_RATIO) / rect.width,
-      drag.start[1] + ((fy - drag.fingerY) * DRAG_RATIO) / rect.height,
-    ];
-    setPoints(points.map((point, index) => (index === drag.index ? moved : point)));
+    const delta: Point = [(fx - drag.fingerX) / rect.width, (fy - drag.fingerY) / rect.height];
+    setPoints(
+      drag.index === null
+        ? translateAlignment(drag.start, delta)
+        : stretchAlignment(drag.start, drag.index, delta),
+    );
   }
 
   function handlePointerEnd(event: React.PointerEvent<HTMLDivElement>) {
@@ -158,7 +166,7 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
     if (!ok) setFailed(true);
   }
 
-  const active = drag && points ? toScreen(points[drag.index]) : null;
+  const active = drag && drag.index !== null && points ? toScreen(points[drag.index]) : null;
 
   return createPortal(
     <div
