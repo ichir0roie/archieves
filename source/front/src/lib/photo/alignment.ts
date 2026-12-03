@@ -84,13 +84,17 @@ export function defaultAlignment(width: number, height: number): Array<Point> {
  * 手で合わせる的の形。4 点を別々に動かすと、輪が斜めから見た形(射影)に崩れて、一辺を合わせるとほかの辺が
  * 伸びたり飛び出したりする。そこで、次の二つに分けて持つ。
  *
- * - 7 点の外の線の楕円: 中心 center と、楕円の上の右の点・下の点への向き right・down(right と down は共役な半径)。
- *   上・右・下・左の点は center ∓ down・center ± right で、向かいの点は鏡写しに動く
- * - 印刷の的の中心 middle: 楕円を単位円にした座標で持つ(-1〜1)。斜めに撮ると、輪の中心は楕円の中心からずれる。
+ * - 的の縁(1 点の外)の楕円: 中心 center と、楕円の上の右の点・下の点への向き right・down(right と down は
+ *   共役な半径)。上・右・下・左の点は center ∓ down・center ± right。一番大きい輪で合わせるので、手のぶれが
+ *   内の輪では小さくなる
+ * - 印刷の的の中心 middle: 楕円を単位円にした座標で持つ。斜めに撮ると、輪の中心は楕円の中心からずれる。
  *   楕円と本当の中心で、射影が一つに決まる(lib/photo/vision/target.ts の homographyFrom と同じ考え)
  *
- * 位置は元の写真の px。
+ * 位置は元の写真の px。保存する 4 点は、API と同じ 7 点の外の上・右・下・左(ALIGNMENT_TARGET_POINTS)。
  */
+/** 形の楕円の半径(的に対する割合)。的の縁 */
+export const SHAPE_RADIUS = 0.5;
+
 export type AlignmentShape = {
   center: Point;
   right: Point;
@@ -99,10 +103,10 @@ export type AlignmentShape = {
 };
 
 /**
- * 中心を楕円の中心から離せる上限(楕円を単位円にした座標)。60° 傾けて 80cm から撮っても 0.23 ほど。
- * 的の縁は 7 点の外の 2.5 倍の所にあり、1 / 2.5 = 0.4 を越えると縁がカメラの後ろへ回って、描く輪が双曲線になる
+ * 中心を楕円の中心から離せる上限(楕円を単位円にした座標)。60° 傾けて 80cm から撮っても 0.56 ほど。
+ * 描く輪はどれも縁の内側なので、1 未満なら輪が双曲線に崩れることは無い
  */
-export const MAX_MIDDLE_OFFSET = 0.25;
+export const MAX_MIDDLE_OFFSET = 0.6;
 
 /** 楕円を単位円にした座標 → 写真の px */
 function ellipseFrame({ center, right, down }: AlignmentShape): Mat3 {
@@ -159,7 +163,7 @@ export function handlesOf({ center, right, down }: AlignmentShape): Array<Point>
 }
 
 /**
- * 的(的に対する割合)→ 写真の px の射影。楕円を 7 点の外の線に、middle を的の中心に写し、
+ * 的(的に対する割合)→ 写真の px の射影。楕円を的の縁に、middle を的の中心に写し、
  * 写真で中心の真上が的でも真上になるよう回す(自動の補正と同じ向きの決め方)
  */
 export function shapeHomography(shape: AlignmentShape): Homography | null {
@@ -174,12 +178,12 @@ export function shapeHomography(shape: AlignmentShape): Homography | null {
   const s = Math.sin(angle);
   // 的 → 回した単位円 → 単位円 → 写真
   const fromTarget: Mat3 = [
-    1 / ALIGNMENT_RADIUS,
+    1 / SHAPE_RADIUS,
     0,
-    -0.5 / ALIGNMENT_RADIUS,
+    -0.5 / SHAPE_RADIUS,
     0,
-    1 / ALIGNMENT_RADIUS,
-    -0.5 / ALIGNMENT_RADIUS,
+    1 / SHAPE_RADIUS,
+    -0.5 / SHAPE_RADIUS,
     0,
     0,
     1,
@@ -223,8 +227,8 @@ export function shapeFromPoints(points: ReadonlyArray<Point>, width: number, hei
   const h = solveHomography(ALIGNMENT_TARGET_POINTS, px);
   const inverse = h && invert(h);
   if (!h || !inverse) return null;
-  // 7 点の外の円 (x-0.5)²+(y-0.5)²=r² を、写真の上の二次曲線にする(C' = H⁻ᵀ C H⁻¹)
-  const r = ALIGNMENT_RADIUS;
+  // 的の縁 (x-0.5)²+(y-0.5)²=r² を、写真の上の二次曲線にする(C' = H⁻ᵀ C H⁻¹)
+  const r = SHAPE_RADIUS;
   const circle: Mat3 = [
     1,
     0,

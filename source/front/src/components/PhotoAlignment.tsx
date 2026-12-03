@@ -38,8 +38,8 @@ const LENS_PX = 140;
 /** 輪を描くときの、円の分け方 */
 const RING_STEPS = 96;
 /**
- * ガイドに描く線: 1 点の外(的の縁)・7 点の外(上・右・下・左の点を置く線)・9 点の外(金の外。中心を合わせたか
- * 見比べる)。全部の輪を描くと細かすぎて印刷の線と見比べにくい
+ * ガイドに描く線: 1 点の外(的の縁。上・右・下・左の点を置く線)・7 点の外(赤の外)・9 点の外(金の外)。
+ * 全部の輪を描くと細かすぎて印刷の線と見比べにくい
  */
 const GUIDE_SCORES = [1, 7, 9];
 /** 掴める点のうち、印刷の中心の番号(0〜3 は上・右・下・左) */
@@ -57,13 +57,13 @@ type Drag = {
 };
 
 /**
- * 写真の的を手で合わせる。元の写真の上に、赤の帯の外の線(7 点の外)の楕円と、印刷の中心を置き、
+ * 写真の的を手で合わせる。元の写真の上に、的の縁(1 点の外)の楕円と、印刷の中心を置き、
  * そこから求めた的の輪を重ねて描く(形の持ち方は lib/photo/alignment.ts の AlignmentShape)。
  *
- * 1. 点の無い所をなぞると、全体を動かす(十字を印刷の中心へ運ぶ)
- * 2. 上・右・下・左の点を動かすと、その側だけ楕円が伸び縮みする(向かいの点と十字は残る)。十字が残るので、
- *    楕円を線に合わせるだけで斜めも直る
- * 3. 中心の十字を動かすと、7 点の外の輪はそのままで、ほかの輪が寄る
+ * 1. 点の無い所をなぞると、全体を動かす(十字線の交わる所を印刷の中心へ運ぶ)
+ * 2. 上・右・下・左の点を動かすと、その側だけ楕円が伸び縮みする(向かいの点と中心は残る)。中心が残るので、
+ *    楕円を縁に合わせるだけで斜めも直る
+ * 3. 中心の丸を動かすと、縁の輪はそのままで、内の輪と十字線が寄る
  *
  * 輪が印刷の線に重なったら、保存すると補正し直す。
  */
@@ -112,6 +112,28 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
   const usable = homography !== null;
   const handles = shape ? [...handlesOf(shape), middleOf(shape)] : [];
   const center = handles.length ? toScreen(handles[MIDDLE]) : null;
+
+  /** 的の縦と横の直径(縁から縁まで)。射影でも直線のまま写る */
+  function crosshairPath(): string {
+    if (!homography) return "";
+    const diameters: Array<[Point, Point]> = [
+      [
+        [0.5, 0],
+        [0.5, 1],
+      ],
+      [
+        [0, 0.5],
+        [1, 0.5],
+      ],
+    ];
+    return diameters
+      .map(([from, to]) => {
+        const [x1, y1] = toScreen(applyHomography(homography, from));
+        const [x2, y2] = toScreen(applyHomography(homography, to));
+        return `M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}`;
+      })
+      .join(" ");
+  }
 
   /** 的の割合で半径 r の円を、写真の上の折れ線にする */
   function ringPath(radius: number): string {
@@ -239,6 +261,10 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
             height={frame.height}
             aria-hidden="true"
           >
+            <path
+              d={crosshairPath()}
+              className="alignment-crosshair"
+            />
             {GUIDE_SCORES.map((score) => (
               <path
                 key={score}
@@ -273,12 +299,6 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
                   cy={center[1]}
                   r={drag?.index === MIDDLE ? 7 : 10}
                   className="alignment-center-handle"
-                />
-                <path
-                  d={[
-                    `M${center[0] - 14},${center[1]} H${center[0] + 14}`,
-                    `M${center[0]},${center[1] - 14} V${center[1] + 14}`,
-                  ].join(" ")}
                 />
               </g>
             )}
