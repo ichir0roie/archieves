@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { ensureRegistered } from "./ensureRegistered";
 import { registerNockColor } from "./nockColor";
-import { finishSheet, recordedArrows, shoot } from "./scoreEntry";
+import { finishSheet, recordedArrows, ringButton } from "./scoreEntry";
 
 // 写真モード: エンドごとに写真を撮ると、その場でブラウザが処理して(的の補正と矢の推測)推測した矢を入れて
 // 点数を出す。写真を重ねた的の上で直して、次のエンドを撮る。写真は端末に置き、ゲームを終了したあとに
@@ -15,6 +15,32 @@ const PROCESS_TIMEOUT = 30_000;
 test.beforeEach(async ({ page }) => {
   await ensureRegistered(page);
 });
+
+/**
+ * 帯ごとに一本ずつ、向きを変えて矢を入れる。写真モードでは矢の近くを押すとその矢を掴む(タップなら外す)ので、
+ * 同じ所に重ねて入れられない。入れた矢どうしが掴める距離より離れるよう、帯を一つおきの向きに散らす
+ */
+async function shootSpread(page: Page, labels: Array<string>) {
+  const angles = [0, Math.PI, Math.PI / 2, -Math.PI / 2, Math.PI / 4, (Math.PI * 5) / 4];
+  for (const [index, label] of labels.entries()) {
+    const point = Number(label);
+    const button = ringButton(page, label);
+    await expect(button).toBeEnabled();
+    const face = await ringButton(page, "1").boundingBox();
+    const outer = await button.boundingBox();
+    const inner = await ringButton(page, point === 10 ? "X" : String(point + 1)).boundingBox();
+    if (!face || !outer || !inner) throw new Error("ring not laid out");
+    // 帯の幅の真ん中
+    const radius = (outer.width + inner.width) / 4;
+    const angle = angles[index % angles.length];
+    const before = await recordedArrows(page).count();
+    await page.mouse.click(
+      face.x + face.width / 2 + radius * Math.cos(angle),
+      face.y + face.height / 2 + radius * Math.sin(angle),
+    );
+    await expect(recordedArrows(page)).toHaveCount(before + 1, { timeout: 10_000 });
+  }
+}
 
 /** ブラウザで描いた的の JPEG(矢は無い) */
 async function targetJpeg(page: Page): Promise<Buffer> {
@@ -154,12 +180,12 @@ test("the arrows are entered on the target right after the photo, fixed there an
   await page.locator(".PhotoAlignmentSave").click();
   await expect(page.locator(".PhotoAlignment")).toHaveCount(0, { timeout: PROCESS_TIMEOUT });
 
-  await shoot(page, "10", 6);
+  await shootSpread(page, ["10", "9", "8", "7", "6", "5"]);
   await expect(recordedArrows(page).first()).toHaveText("10");
 
   // 満ちたエンドでは、矢の近くを押して引きずると、その矢を動かす(外へ動かして点を下げる)。
-  // 6 本は同じ所に重なっているので、上に描いた最後の矢を掴む
-  const mark = await page.locator(".TargetFace .arrow-mark").last().boundingBox();
+  // いちばん高い 10 の矢が最初の印
+  const mark = await page.locator(".TargetFace .arrow-mark").first().boundingBox();
   if (!mark) throw new Error("arrow mark not laid out");
   const x = mark.x + mark.width / 2;
   const y = mark.y + mark.height / 2;
@@ -168,8 +194,7 @@ test("the arrows are entered on the target right after the photo, fixed there an
   await page.mouse.move(x + 150, y + 150, { steps: 6 });
   await page.mouse.up();
   await expect(recordedArrows(page)).toHaveCount(6);
-  await expect(recordedArrows(page).last()).not.toHaveText("10");
-  await expect(recordedArrows(page).first()).toHaveText("10");
+  await expect(recordedArrows(page).filter({ hasText: "10" })).toHaveCount(0);
 
   expect(sentWhileShooting).toEqual([]);
   page.off("request", onRequest);
