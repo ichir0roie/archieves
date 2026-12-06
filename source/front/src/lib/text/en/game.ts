@@ -92,7 +92,7 @@ export const game: typeof ja = {
     inputModeHints: {
       target: "Tap the target to record each arrow's position and score.",
       numberPad: "Enter scores with number buttons instead of tapping the target (arrow positions are not recorded).",
-      photo: "Take a photo of the target after each end and the arrows are estimated and scored on the spot. If an estimate is off, move, add or remove arrows on the target with the photo laid over it. Shoot from a slight angle so that where each arrow went in stays visible.",
+      photo: "Take a photo of the target after each end and the arrows are estimated and scored on the spot. If an estimate is off, move or add arrows on the target with the photo laid over it, or tap an arrow to remove it. Shoot from a slight angle so that where each arrow went in stays visible.",
     },
     inputModeNote: "Your choice is kept for the next game. You cannot switch during a game.",
     padSpread: "Button distance (%)",

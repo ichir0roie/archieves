@@ -370,11 +370,15 @@ test("the estimated arrows are scored right after the photo, ordered by score an
   );
   expect(values).toEqual([...values].sort((a, b) => b - a));
 
-  // 矢の上を押して動かさずに離すと、そこへ新しい矢を足す(推測した矢のすぐ近くに刺さった矢)
-  const next = await marks.first().boundingBox();
-  if (!next) throw new Error("arrow mark not laid out");
-  await page.mouse.click(next.x + next.width / 2, next.y + next.height / 2);
-  await expect(recordedArrows(page)).toHaveCount(5);
+  // 的の上の矢をタップすると(動かさずに離す)、その矢を外す。外した矢は「1矢進む」で戻せる
+  const before = await recordedArrows(page).allTextContents();
+  const tapped = await marks.first().boundingBox();
+  if (!tapped) throw new Error("arrow mark not laid out");
+  await page.mouse.click(tapped.x + tapped.width / 2, tapped.y + tapped.height / 2);
+  await expect(recordedArrows(page)).toHaveCount(3);
+  await expect(marks).toHaveCount(3);
+  await page.getByRole("button", { name: "1矢進む" }).click();
+  await expect(recordedArrows(page)).toHaveText(before);
 });
 
 test("retaking the photo replaces the arrows with the new estimates", async ({ page }) => {

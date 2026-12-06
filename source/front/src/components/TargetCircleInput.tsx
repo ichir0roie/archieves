@@ -34,8 +34,8 @@ const MIN_ARROW_MARK_PX = 8;
 const GRAB_RADIUS_PX = 28;
 
 /**
- * 写真モードで矢を掴んだあと、指がこれより動かずに離れたら(px)、掴んだ矢を動かさずに、押した所へ
- * 新しい矢を入れる(推測した矢のすぐ近くに刺さった矢を足すため)
+ * 写真モードで矢を掴んだあと、指がこれより動かずに離れたら(px)、タップとみなして掴んだ矢を外す
+ * (推測が拾った、矢でないもの)
  */
 const TAP_SLOP_PX = 6;
 
@@ -214,7 +214,7 @@ export default function TargetCircleInput(props: ScoreInputProps) {
     if (props.disabled || press) return;
     const finger = fingerPoint(event);
     // 満ちたエンドでは、押した近くの矢を掴む。近くに無ければ何もしない。写真モードでは、
-    // 推測した矢を直せるよう、満ちていなくても近くの矢を掴む
+    // 推測した矢を直せる(動かす・タップで外す)よう、満ちていなくても近くの矢を掴む
     const moving = props.isEndFull || props.photo ? nearestPoint(finger) : null;
     if (props.isEndFull && moving === null) return;
     const origin = moving === null ? finger : markPosition(props.points[moving]) ?? finger;
@@ -245,10 +245,9 @@ export default function TargetCircleInput(props: ScoreInputProps) {
     if (press.moving !== null) {
       const finger = fingerPoint(event);
       const tapped = Math.hypot(finger.x - press.fingerX, finger.y - press.fingerY) < TAP_SLOP_PX;
-      if (tapped && !isLocked) {
-        // 満ちていないエンドで、掴んだ矢を動かさずに離した: 押した所に新しい矢を入れる
-        const added = toTargetCoordinates(press.fingerX, press.fingerY);
-        props.next(scoreAt(press.fingerX, press.fingerY), added.relativeX, added.relativeY);
+      if (tapped && props.photo) {
+        // 写真モードで、掴んだ矢を動かさずに離した: その矢を外す。外した矢は「1矢進む」で戻せる
+        props.removePoint(press.moving);
         return;
       }
       props.movePoint(press.moving, score, coordinates.relativeX, coordinates.relativeY);
