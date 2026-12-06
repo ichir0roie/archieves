@@ -7,9 +7,7 @@ import type { EndPhotoView } from "@/lib/photo/usePhotoQueue";
 import { useT } from "@/lib/text";
 
 /**
- * 写真モードの撮影で、推測し終える前のエンド(写真がまだ無い・端末で処理している・読めなかった)。
- * 処理している間は、ぐるぐるだけを出す(元の写真は重いので出さない)。推測し終えたら、推測した矢を的に
- * 入れて点数を出す画面(TargetCircleInput)に替わる
+ * 写真モードの撮影で、写真がまだ無い・読めなかったエンド。撮ると、的の画面(TargetCircleInput)に替わる
  */
 export default function PhotoCaptureInput(props: ScoreInputProps) {
   const T = useT();
@@ -20,22 +18,10 @@ export default function PhotoCaptureInput(props: ScoreInputProps) {
     <div className="PhotoCaptureInput target-input">
       {props.commentBar}
       <div className="photo-capture-area">
-        {!view ? (
-          <p className="PhotoEmpty photo-empty muted">{T.game.entry.photo.noPhoto}</p>
-        ) : view.unreadable ? (
+        {view?.unreadable ? (
           <p className="PhotoStatus photo-status failed">{T.game.entry.photo.failed}</p>
         ) : (
-          <div
-            className="PhotoWaiting photo-waiting"
-            role="status"
-            aria-live="polite"
-          >
-            <div className="busy-card">
-              <div className="spinner" />
-              <span>{T.game.entry.photo.analyzing}</span>
-              <span className="photo-waiting-hint">{T.game.entry.photo.analyzingHint}</span>
-            </div>
-          </div>
+          <p className="PhotoEmpty photo-empty muted">{T.game.entry.photo.noPhoto}</p>
         )}
         {photo?.captureError && <p className="status error">{T.game.entry.photo[photo.captureError]}</p>}
         <PhotoCaptureButtons

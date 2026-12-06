@@ -34,8 +34,8 @@ const MIN_ARROW_MARK_PX = 8;
 const GRAB_RADIUS_PX = 28;
 
 /**
- * 写真モードで矢を掴んだあと、指がこれより動かずに離れたら(px)、掴んだ矢を動かさずに、押した所へ
- * 新しい矢を入れる(推測した矢のすぐ近くに刺さった矢を足すため)
+ * 写真モードで矢を掴んだあと、指がこれより動かずに離れたら(px)、タップとみなして掴んだ矢を外す
+ * (推測が拾った、矢でないもの)
  */
 const TAP_SLOP_PX = 6;
 
@@ -97,10 +97,13 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   const centerY = height - TARGET_FACE_PADDING - maxDiameter / 2;
   const targetTop = centerY - maxDiameter / 2;
 
-  // エンドが満ちたら新しい矢は入れず、押した近くの矢を掴んで動かす
-  const isLocked = props.isEndFull || props.disabled;
   // 写真モードでは、エンドの写真を的に重ねる(補正できた写真)か、隅に小さく出す(的を見つけられなかった写真)
   const photoView = props.photo?.view ?? null;
+  // 写真を端末で処理している。推測した矢は矢の無いエンドにだけ入る(ScoreManager.applyEstimates)ので、
+  // 処理し終えるまで的には矢を入れさせない。コメント・撮り直し・エンドの行き来などはできる
+  const processing = photoView != null && photoView.result == null && !photoView.unreadable;
+  // エンドが満ちたら新しい矢は入れず、押した近くの矢を掴んで動かす
+  const isLocked = props.isEndFull || props.disabled || processing;
   // 撮影では、推測し終えたエンドを的で直しながら、撮り直す・次のエンドを撮る
   const recording = props.photo?.phase === "record";
   const photoUrl = photoView?.imageUrl ?? null;
@@ -211,10 +214,10 @@ export default function TargetCircleInput(props: ScoreInputProps) {
    * 帯のボタンは点数の読み上げ・テストで指すために残し、記録そのものは枠が pointer events で受ける。
    */
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (props.disabled || press) return;
+    if (props.disabled || processing || press) return;
     const finger = fingerPoint(event);
     // 満ちたエンドでは、押した近くの矢を掴む。近くに無ければ何もしない。写真モードでは、
-    // 推測した矢を直せるよう、満ちていなくても近くの矢を掴む
+    // 推測した矢を直せる(動かす・タップで外す)よう、満ちていなくても近くの矢を掴む
     const moving = props.isEndFull || props.photo ? nearestPoint(finger) : null;
     if (props.isEndFull && moving === null) return;
     const origin = moving === null ? finger : markPosition(props.points[moving]) ?? finger;
@@ -245,10 +248,9 @@ export default function TargetCircleInput(props: ScoreInputProps) {
     if (press.moving !== null) {
       const finger = fingerPoint(event);
       const tapped = Math.hypot(finger.x - press.fingerX, finger.y - press.fingerY) < TAP_SLOP_PX;
-      if (tapped && !isLocked) {
-        // 満ちていないエンドで、掴んだ矢を動かさずに離した: 押した所に新しい矢を入れる
-        const added = toTargetCoordinates(press.fingerX, press.fingerY);
-        props.next(scoreAt(press.fingerX, press.fingerY), added.relativeX, added.relativeY);
+      if (tapped && props.photo) {
+        // 写真モードで、掴んだ矢を動かさずに離した: その矢を外す。外した矢は「1矢進む」で戻せる
+        props.removePoint(press.moving);
         return;
       }
       props.movePoint(press.moving, score, coordinates.relativeX, coordinates.relativeY);
@@ -436,12 +438,14 @@ export default function TargetCircleInput(props: ScoreInputProps) {
       {props.commentBar}
       {recording && props.photo && photoView && (
         <div className="PhotoCaptureBar photo-capture-bar">
-          <p className="PhotoStatus photo-status">
-            <PhotoStatusText
-              view={photoView}
-              endSize={props.endSize}
-            />
-          </p>
+          {photoView.result && (
+            <p className="PhotoStatus photo-status">
+              <PhotoStatusText
+                view={photoView}
+                endSize={props.endSize}
+              />
+            </p>
+          )}
           {props.photo.captureError && (
             <p className="status error">{T.game.entry.photo[props.photo.captureError]}</p>
           )}
@@ -494,6 +498,16 @@ export default function TargetCircleInput(props: ScoreInputProps) {
               alt=""
             />
           </button>
+        )}
+        {processing && (
+          <div
+            className="PhotoWaiting target-photo-thumb target-photo-waiting"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="spinner small" />
+            <span>{T.game.entry.photo.processing}</span>
+          </div>
         )}
         {alignable && (
           <button

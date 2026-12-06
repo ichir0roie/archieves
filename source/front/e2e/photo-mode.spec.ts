@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { ensureRegistered } from "./ensureRegistered";
 import { registerNockColor } from "./nockColor";
-import { finishSheet, recordedArrows, shoot } from "./scoreEntry";
+import { finishSheet, recordedArrows, ringButton } from "./scoreEntry";
 
 // 写真モード: エンドごとに写真を撮ると、その場でブラウザが処理して(的の補正と矢の推測)推測した矢を入れて
 // 点数を出す。写真を重ねた的の上で直して、次のエンドを撮る。写真は端末に置き、ゲームを終了したあとに
@@ -15,6 +15,32 @@ const PROCESS_TIMEOUT = 30_000;
 test.beforeEach(async ({ page }) => {
   await ensureRegistered(page);
 });
+
+/**
+ * 帯ごとに一本ずつ、向きを変えて矢を入れる。写真モードでは矢の近くを押すとその矢を掴む(タップなら外す)ので、
+ * 同じ所に重ねて入れられない。入れた矢どうしが掴める距離より離れるよう、帯を一つおきの向きに散らす
+ */
+async function shootSpread(page: Page, labels: Array<string>) {
+  const angles = [0, Math.PI, Math.PI / 2, -Math.PI / 2, Math.PI / 4, (Math.PI * 5) / 4];
+  for (const [index, label] of labels.entries()) {
+    const point = Number(label);
+    const button = ringButton(page, label);
+    await expect(button).toBeEnabled();
+    const face = await ringButton(page, "1").boundingBox();
+    const outer = await button.boundingBox();
+    const inner = await ringButton(page, point === 10 ? "X" : String(point + 1)).boundingBox();
+    if (!face || !outer || !inner) throw new Error("ring not laid out");
+    // 帯の幅の真ん中
+    const radius = (outer.width + inner.width) / 4;
+    const angle = angles[index % angles.length];
+    const before = await recordedArrows(page).count();
+    await page.mouse.click(
+      face.x + face.width / 2 + radius * Math.cos(angle),
+      face.y + face.height / 2 + radius * Math.sin(angle),
+    );
+    await expect(recordedArrows(page)).toHaveCount(before + 1, { timeout: 10_000 });
+  }
+}
 
 /** ブラウザで描いた的の JPEG(矢は無い) */
 async function targetJpeg(page: Page): Promise<Buffer> {
@@ -154,12 +180,12 @@ test("the arrows are entered on the target right after the photo, fixed there an
   await page.locator(".PhotoAlignmentSave").click();
   await expect(page.locator(".PhotoAlignment")).toHaveCount(0, { timeout: PROCESS_TIMEOUT });
 
-  await shoot(page, "10", 6);
+  await shootSpread(page, ["10", "9", "8", "7", "6", "5"]);
   await expect(recordedArrows(page).first()).toHaveText("10");
 
   // 満ちたエンドでは、矢の近くを押して引きずると、その矢を動かす(外へ動かして点を下げる)。
-  // 6 本は同じ所に重なっているので、上に描いた最後の矢を掴む
-  const mark = await page.locator(".TargetFace .arrow-mark").last().boundingBox();
+  // いちばん高い 10 の矢が最初の印
+  const mark = await page.locator(".TargetFace .arrow-mark").first().boundingBox();
   if (!mark) throw new Error("arrow mark not laid out");
   const x = mark.x + mark.width / 2;
   const y = mark.y + mark.height / 2;
@@ -168,8 +194,7 @@ test("the arrows are entered on the target right after the photo, fixed there an
   await page.mouse.move(x + 150, y + 150, { steps: 6 });
   await page.mouse.up();
   await expect(recordedArrows(page)).toHaveCount(6);
-  await expect(recordedArrows(page).last()).not.toHaveText("10");
-  await expect(recordedArrows(page).first()).toHaveText("10");
+  await expect(recordedArrows(page).filter({ hasText: "10" })).toHaveCount(0);
 
   expect(sentWhileShooting).toEqual([]);
   page.off("request", onRequest);
@@ -224,13 +249,15 @@ test("shooting moves on to the next end with the camera and highlights finish af
   await expect(page.locator(".ScoreEntryActions .finish")).toHaveClass(/success/);
 });
 
-test("while the photo is processed, a spinner is shown and the screen may be closed", async ({ page }) => {
+test("while the photo is processed, the target screen stays usable and its photo window shows the processing", async ({
+  page,
+}) => {
   // 端末の処理(Worker)の返事を遅らせて、待っているあいだを見る
   await page.addInitScript(() => {
     const Original = window.Worker;
     window.Worker = class extends Original {
       set onmessage(handler: ((event: MessageEvent) => void) | null) {
-        super.onmessage = handler && ((event: MessageEvent) => window.setTimeout(() => handler(event), 3000));
+        super.onmessage = handler && ((event: MessageEvent) => window.setTimeout(() => handler(event), 8000));
       }
       get onmessage() {
         return super.onmessage;
@@ -240,15 +267,32 @@ test("while the photo is processed, a spinner is shown and the screen may be clo
   await startPhotoGame(page);
 
   await takeFourArrowsPhoto(page);
-  const waiting = page.locator(".PhotoWaiting");
+  // 画面を覆わず、的を出したまま、的の左上の写真の窓に処理中を出す
+  const waiting = page.locator(".TargetFace .PhotoWaiting");
   await expect(waiting).toBeVisible();
   await expect(waiting.locator(".spinner")).toBeVisible();
-  await expect(waiting).toContainText("画面を閉じてもかまいません");
+  await expect(waiting).toContainText("処理中");
+  await expect(page.locator(".PhotoCaptureInput")).toHaveCount(0);
   await expect(recordedArrows(page)).toHaveCount(0);
 
-  // 推測し終えたら、ぐるぐるを消して矢を入れる
+  // 処理している間も、コメントを書ける
+  await page.getByRole("button", { name: "エンド 1のコメントを入力" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("コメント").fill("風が強い");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".CommentBar")).toContainText("風が強い");
+
+  // 推測し終えるまでは、的を押しても矢は入らない(推測した矢は矢の無いエンドにだけ入るため)
+  const face = await page.locator(".TargetCircleInput .TargetFace").boundingBox();
+  if (!face) throw new Error("target not laid out");
+  await page.mouse.click(face.x + face.width / 2, face.y + face.height - 60);
+  await expect(recordedArrows(page)).toHaveCount(0);
+
+  // 推測し終えたら、処理中を消して矢を入れる
   await expect(recordedArrows(page)).toHaveCount(4, { timeout: PROCESS_TIMEOUT });
   await expect(page.locator(".PhotoWaiting")).toHaveCount(0);
+  await expect(page.locator(".TargetPhotoThumb")).toBeVisible();
 });
 
 test("a photo left in the middle of processing is processed when the screen is opened again", async ({ page }) => {
@@ -370,11 +414,15 @@ test("the estimated arrows are scored right after the photo, ordered by score an
   );
   expect(values).toEqual([...values].sort((a, b) => b - a));
 
-  // 矢の上を押して動かさずに離すと、そこへ新しい矢を足す(推測した矢のすぐ近くに刺さった矢)
-  const next = await marks.first().boundingBox();
-  if (!next) throw new Error("arrow mark not laid out");
-  await page.mouse.click(next.x + next.width / 2, next.y + next.height / 2);
-  await expect(recordedArrows(page)).toHaveCount(5);
+  // 的の上の矢をタップすると(動かさずに離す)、その矢を外す。外した矢は「1矢進む」で戻せる
+  const before = await recordedArrows(page).allTextContents();
+  const tapped = await marks.first().boundingBox();
+  if (!tapped) throw new Error("arrow mark not laid out");
+  await page.mouse.click(tapped.x + tapped.width / 2, tapped.y + tapped.height / 2);
+  await expect(recordedArrows(page)).toHaveCount(3);
+  await expect(marks).toHaveCount(3);
+  await page.getByRole("button", { name: "1矢進む" }).click();
+  await expect(recordedArrows(page)).toHaveText(before);
 });
 
 test("retaking the photo replaces the arrows with the new estimates", async ({ page }) => {

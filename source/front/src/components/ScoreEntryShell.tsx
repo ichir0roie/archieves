@@ -53,6 +53,8 @@ export type ScoreInputProps = {
   next: (point: number, x: number | null, y: number | null) => void;
   /** エンドが満ちたあとに、index 番目の矢を動かす */
   movePoint: (index: number, point: number, x: number, y: number) => void;
+  /** 今のエンドの index 番目の矢を外す。写真モードで、的の上の矢をタップしたとき */
+  removePoint: (index: number) => void;
   /** 写真モードのゲームなら、その写真と操作。写真モードでなければ null */
   photo: PhotoInputProps | null;
   /** 今のエンドの最後の矢を消す / 消した矢を入れ直す */
@@ -330,6 +332,7 @@ export default function ScoreEntryShell({ renderInput }: Props) {
               ),
               next,
               movePoint,
+              removePoint: removePointAt,
               photo: manager.photoPhase
                 ? {
                     phase: manager.photoPhase,
