@@ -97,10 +97,13 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   const centerY = height - TARGET_FACE_PADDING - maxDiameter / 2;
   const targetTop = centerY - maxDiameter / 2;
 
-  // エンドが満ちたら新しい矢は入れず、押した近くの矢を掴んで動かす
-  const isLocked = props.isEndFull || props.disabled;
   // 写真モードでは、エンドの写真を的に重ねる(補正できた写真)か、隅に小さく出す(的を見つけられなかった写真)
   const photoView = props.photo?.view ?? null;
+  // 写真を端末で処理している。推測した矢は矢の無いエンドにだけ入る(ScoreManager.applyEstimates)ので、
+  // 処理し終えるまで的には矢を入れさせない。コメント・撮り直し・エンドの行き来などはできる
+  const processing = photoView != null && photoView.result == null && !photoView.unreadable;
+  // エンドが満ちたら新しい矢は入れず、押した近くの矢を掴んで動かす
+  const isLocked = props.isEndFull || props.disabled || processing;
   // 撮影では、推測し終えたエンドを的で直しながら、撮り直す・次のエンドを撮る
   const recording = props.photo?.phase === "record";
   const photoUrl = photoView?.imageUrl ?? null;
@@ -211,7 +214,7 @@ export default function TargetCircleInput(props: ScoreInputProps) {
    * 帯のボタンは点数の読み上げ・テストで指すために残し、記録そのものは枠が pointer events で受ける。
    */
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (props.disabled || press) return;
+    if (props.disabled || processing || press) return;
     const finger = fingerPoint(event);
     // 満ちたエンドでは、押した近くの矢を掴む。近くに無ければ何もしない。写真モードでは、
     // 推測した矢を直せる(動かす・タップで外す)よう、満ちていなくても近くの矢を掴む
@@ -435,12 +438,14 @@ export default function TargetCircleInput(props: ScoreInputProps) {
       {props.commentBar}
       {recording && props.photo && photoView && (
         <div className="PhotoCaptureBar photo-capture-bar">
-          <p className="PhotoStatus photo-status">
-            <PhotoStatusText
-              view={photoView}
-              endSize={props.endSize}
-            />
-          </p>
+          {photoView.result && (
+            <p className="PhotoStatus photo-status">
+              <PhotoStatusText
+                view={photoView}
+                endSize={props.endSize}
+              />
+            </p>
+          )}
           {props.photo.captureError && (
             <p className="status error">{T.game.entry.photo[props.photo.captureError]}</p>
           )}
@@ -493,6 +498,16 @@ export default function TargetCircleInput(props: ScoreInputProps) {
               alt=""
             />
           </button>
+        )}
+        {processing && (
+          <div
+            className="PhotoWaiting target-photo-thumb target-photo-waiting"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="spinner small" />
+            <span>{T.game.entry.photo.processing}</span>
+          </div>
         )}
         {alignable && (
           <button

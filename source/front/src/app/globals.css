@@ -354,6 +354,8 @@ body:has(.score-entry) { background: var(--panel); }
 .target-face .target-lens .lens-photo { position: absolute; max-width: none; }
 /* 写真を大きく見るボタン。矢の印より上、ズームより下 */
 .target-face .target-photo-thumb { position: absolute; left: 8px; top: 8px; z-index: 150; width: 64px; height: 64px; padding: 0; border-radius: 10px; overflow: hidden; border: 2px solid var(--line); background: var(--panel); }
+/* 写真を処理している間、写真の窓の所に出す */
+.target-face .target-photo-waiting { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem; font-size: 0.7rem; font-weight: 600; color: var(--muted); }
 .target-face .target-photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* 矢のノック・羽根の色(ArrowColorField)。蛍光のノックに寄せた色の丸 */
@@ -420,12 +422,9 @@ body:has(.score-entry) { background: var(--panel); }
 .nock-color-row { display: flex; align-items: center; gap: 0.75rem; }
 .nock-color-row .nock-swatch { border-color: var(--line); }
 
-/* 写真モードの撮影。推測し終えるまでは写真(PhotoCaptureInput)、推測し終えたら的の上のバー(TargetCircleInput) */
+/* 写真モードの撮影。写真が無い・読めなかったときは撮るボタン(PhotoCaptureInput)、撮ったら的の上のバー(TargetCircleInput) */
 .photo-capture-area { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.5rem; padding: 8px 16px; }
 .photo-capture-buttons { display: grid; grid-template-columns: 1fr 2fr; gap: 0.5rem; }
-.photo-waiting { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 16px; border-radius: 12px; background: var(--chip); }
-.photo-waiting .busy-card { text-align: center; }
-.photo-waiting .photo-waiting-hint { font-size: 0.8rem; font-weight: 500; color: var(--muted); }
 .photo-capture-bar { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.35rem; padding: 6px 16px; }
 .photo-capture-bar .photo-status { margin: 0; }
 /* 終了したゲームの写真を送っている間の知らせ(PhotoUploadStatus)。下のメニューのボタンと重ならないよう、上に浮かべる。押すのは下へ通す */
