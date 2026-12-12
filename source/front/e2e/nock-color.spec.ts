@@ -47,6 +47,12 @@ test("the nock color is measured from the tapped spots of the arrow photo", asyn
   await dialog.getByRole("button", { name: "拡大する" }).click();
   await dialog.getByRole("button", { name: "拡大する" }).click();
   await frame.click();
+  await expect(dialog.locator(".NockSample")).toHaveCount(1);
+  // 印をもう一度押すと消え、また押すと足す
+  await frame.click();
+  await expect(dialog.locator(".NockSample")).toHaveCount(0);
+  await frame.click();
+  await expect(dialog.locator(".NockSample")).toHaveCount(1);
   // 軸(黒)を押した所は、一覧から消せる
   const box = await frame.boundingBox();
   if (!box) throw new Error("no frame");

@@ -53,7 +53,7 @@ export const game = {
     nockRegistration: {
       title: `${t.arrow}の色登録`,
       takeHint: `自分の${t.arrow}のノックが写るように、${t.arrow}の写真を撮ってください`,
-      pickHint: `拡大して、ノックを押してください。何本かの${t.arrow}のノックを押すと、日なたと日陰の違いをならします。押した所は下の一覧から消せます`,
+      pickHint: `拡大して、ノックを押してください。何本かの${t.arrow}のノックを押すと、日なたと日陰の違いをならします。押した所の印をもう一度押すと消せます`,
       take: `${t.arrow}を撮る`,
       retake: "撮り直す",
       loadFailed: "写真を読めませんでした。撮り直してください",

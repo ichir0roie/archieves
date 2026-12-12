@@ -39,6 +39,8 @@ const MAX_ZOOM = 12;
 const ZOOM_STEP = 1.5;
 /** これより動かしたら、押したのでなく動かしたとみなす(px) */
 const TAP_SLOP_PX = 8;
+/** 押した所がこれより印に近ければ、その印(押した所)を消す(px。印の大きさより少し広く) */
+const REMOVE_RADIUS_PX = 20;
 
 function clampZoom(zoom: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
@@ -204,6 +206,17 @@ export default function NockColorRegistration({ onSave, onClose }: Props) {
     }
     gesture.current = null;
     if (active.moved || !point || !image || event.type === "pointercancel") return;
+    // 印の近くを押したら、その印を消す(押し間違えた所を、拡大したまま消せる)
+    const nearest = samples
+      .map((sample, index) => {
+        const [sx, sy] = toFrame(sample.x, sample.y);
+        return { index, distance: Math.hypot(sx - point[0], sy - point[1]) };
+      })
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (nearest && nearest.distance <= REMOVE_RADIUS_PX) {
+      setSamples((list) => list.filter((_, i) => i !== nearest.index));
+      return;
+    }
     const at = toImage(point);
     const color = at ? sampleColor(image, at[0], at[1]) : null;
     if (at && color) {

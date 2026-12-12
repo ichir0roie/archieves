@@ -54,7 +54,7 @@ export const game: typeof ja = {
       title: "Register arrow color",
       takeHint: "Take a photo of your arrows with the nocks in view.",
       pickHint:
-        "Zoom in and tap the nocks. Tapping the nocks of a few arrows evens out sun and shade. Remove a tap from the list below.",
+        "Zoom in and tap the nocks. Tapping the nocks of a few arrows evens out sun and shade. Tap a mark again to remove it.",
       take: "Take a photo",
       retake: "Retake",
       loadFailed: "Couldn't read the photo. Please take it again.",
