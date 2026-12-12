@@ -91,7 +91,7 @@ export const game = {
     inputModeHints: {
       target: `的を押して、${t.arrow}の位置と点数を入れます`,
       numberPad: `的を押さず、数字のボタンで点数だけを入れます(${t.arrow}の位置は記録しません)`,
-      photo: `${t.end}ごとに的の写真を撮ると、その場で${t.arrow}を推測して点数を出します。推測が違っていれば、写真を重ねた的の上で${t.arrow}を動かす・足すか、${t.arrow}をタップして外して直します。${t.arrow}の刺さった所がなるべく写るよう、少し斜めから撮ってください`,
+      photo: `${t.end}ごとに的の写真を撮ると、その場で${t.arrow}を推測して点数を出します。推測が違っていれば、的を押すモードと同じ操作で直します(足りない${t.arrow}は的を押して足し、${t.end}が満ちたら${t.arrow}を動かすかタップして外す。上の枠を押しても外せます)。${t.arrow}の刺さった所がなるべく写るよう、少し斜めから撮ってください`,
     },
     inputModeNote: `次の${t.game}も同じ入れ方で始めます。${t.game}の途中では変えられません`,
     padSpread: "ボタンの距離 (%)",
@@ -121,6 +121,7 @@ export const game = {
     gameSettingsHint: `変えた項目は、この${t.game}のすべての${t.round}に当てます。${t.arrow}・${t.end}・${t.round}の数は、記録した数より少なくできません。的を変えても、記録済みの${t.arrow}の点数は変わりません`,
     ringLabel: (point: number) => `${point}${t.unit.point}`,
     miss: "外れ",
+    removeArrow: (number: number) => `${number}本目の${t.arrow}を外す`,
     photo: {
       take: "写真を撮る",
       retake: "撮り直す",
@@ -132,7 +133,6 @@ export const game = {
       tooLarge: "写真が大きすぎます。撮り直してください",
       estimates: (count: number, endSize: number) =>
         count < endSize ? `推測した${t.arrow} ${count}/${endSize} 本` : `推測した${t.arrow} ${count} 本`,
-      removeArrow: (number: number) => `${number}本目の${t.arrow}を外す`,
       noEstimates: `${t.arrow}を見つけられませんでした。的を押して入れてください`,
       uploadingCount: (count: number) => `写真を送っています(残り ${count} 枚)。画面を閉じたら、次に開いたときに続きを送ります`,
       uploadFailed: (count: number) => `写真を送れませんでした(残り ${count} 枚)。次に開いたときに送り直します`,

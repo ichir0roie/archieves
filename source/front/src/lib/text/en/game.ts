@@ -92,7 +92,7 @@ export const game: typeof ja = {
     inputModeHints: {
       target: "Tap the target to record each arrow's position and score.",
       numberPad: "Enter scores with number buttons instead of tapping the target (arrow positions are not recorded).",
-      photo: "Take a photo of the target after each end and the arrows are estimated and scored on the spot. If an estimate is off, move or add arrows on the target with the photo laid over it, or tap an arrow to remove it. Shoot from a slight angle so that where each arrow went in stays visible.",
+      photo: "Take a photo of the target after each end and the arrows are estimated and scored on the spot. If an estimate is off, fix it the same way as in target mode: tap the target to add missing arrows, and once the end is full, drag an arrow to move it or tap it to remove it. You can also tap a box above to remove that arrow. Shoot from a slight angle so that where each arrow went in stays visible.",
     },
     inputModeNote: "Your choice is kept for the next game. You cannot switch during a game.",
     padSpread: "Button distance (%)",
@@ -122,6 +122,7 @@ export const game: typeof ja = {
     gameSettingsHint: "Changes apply to every round of this game. The numbers of arrows, ends and rounds cannot be lower than what is already recorded. Changing the target face does not rescore arrows already recorded.",
     ringLabel: (point: number) => `${point}${t.unit.point}`,
     miss: "Miss",
+    removeArrow: (number: number) => `Remove arrow ${number}`,
     photo: {
       take: "Take a photo",
       retake: "Retake",
@@ -133,7 +134,6 @@ export const game: typeof ja = {
       tooLarge: "The photo is too large. Please retake it",
       estimates: (count: number, endSize: number) =>
         count < endSize ? `${count}/${endSize} arrows estimated` : `${count} arrows estimated`,
-      removeArrow: (number: number) => `Remove arrow ${number}`,
       noEstimates: "No arrows found. Tap the target to enter them",
       uploadingCount: (count: number) => `Sending photos (${count} left). If you close the app, the rest is sent the next time you open it`,
       uploadFailed: (count: number) => `Could not send the photos (${count} left). They will be sent again the next time you open the app`,
