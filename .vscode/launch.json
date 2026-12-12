@@ -1,8 +1,21 @@
 {
-  // F5 の既定は一番上。起きている画面(:3100)を Brave で開く。画面と API は tasks.json のタスクか tools.dev で先に起こす
+  // F5 の既定は一番上。「dev」は手元の画面を develop 環境に繋いで起こして開く。
+  // 2 番目からは、起きている画面(:3100)を Brave で開く。画面と API は tasks.json のタスクか tools.dev で先に起こす
   // Brave profile (userDataDir) lives in .vscode/chrome-user-data (gitignored)
   "version": "0.2.0",
   "configurations": [
+    {
+      // 手元の画面を AWS の develop 環境(API・Cognito)に繋いで :3200 で起こし、Brave で開く。
+      // 手元の API・db は起こさない。サインインは develop の user pool のアカウントで
+      "name": "dev",
+      "type": "chrome",
+      "request": "launch",
+      "runtimeExecutable": "/usr/bin/brave-browser",
+      "url": "http://localhost:3200",
+      "webRoot": "${workspaceFolder}/source/front",
+      "userDataDir": "${workspaceFolder}/.vscode/chrome-user-data",
+      "preLaunchTask": "front: dev environment (develop API, :3200)"
+    },
     {
       "name": "Brave: attach to running web (:3100)",
       "type": "chrome",

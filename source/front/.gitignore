@@ -14,6 +14,7 @@ blob-report/
 playwright/.cache/
 .next/
 .next-test/
+.next-remote/
 out/
 build
 *.tsbuildinfo

@@ -34,6 +34,58 @@
       "problemMatcher": []
     },
     {
+      "label": "free port: 3200",
+      "type": "shell",
+      "command": ".venv/bin/python",
+      "args": [
+        "-m",
+        "tools.free_port",
+        "3200"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/source/back"
+      },
+      "problemMatcher": []
+    },
+    {
+      // 手元の画面(:3200)を AWS の develop 環境の API と Cognito に繋いで起こす(source/front/scripts/dev-remote.mjs)。
+      // 関数 URL・合言葉・amplify_outputs.json を、admin のプロファイルで起こすたびに引く。SSO が切れていたら
+      // aws sso login --profile admin。手元の db・API は使わない
+      "label": "front: dev environment (develop API, :3200)",
+      "type": "shell",
+      "command": "npm",
+      "args": [
+        "run",
+        "dev:remote"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/source/front"
+      },
+      "dependsOn": [
+        "free port: 3200"
+      ],
+      "isBackground": true,
+      "presentation": {
+        "panel": "dedicated",
+        "group": "dev"
+      },
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^(.*):(\\d+):(\\d+)\\s+-\\s+(error|warning)\\s+(.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "\\[dev:remote\\]",
+          "endsPattern": "Ready in|Local:\\s+http"
+        }
+      }
+    },
+    {
       "label": "api: prepare (postgres + free :8000)",
       "dependsOn": [
         "postgres: start",

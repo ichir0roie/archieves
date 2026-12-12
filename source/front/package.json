@@ -5,6 +5,7 @@
   "scripts": {
     "predev": "node scripts/ensure-amplify-outputs.mjs",
     "dev": "next dev --turbopack --port 3100",
+    "dev:remote": "node scripts/dev-remote.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
