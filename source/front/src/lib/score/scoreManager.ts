@@ -9,6 +9,8 @@ import {
   DEFAULT_GAME_SIZE,
   DEFAULT_ROUND_SIZE,
   DEFAULT_TARGET_TYPE_ID,
+  resolveTargetType,
+  type InputMode,
   type RoundSetup,
 } from "./scoreConfig";
 import {
@@ -17,13 +19,14 @@ import {
   saveScoreSheetCache,
 } from "@/lib/storage";
 import {
+  type PhotoPhase,
   type ScoreSheetCache,
   type Sheet,
   type SheetEnd,
   type SheetPoint,
   type SheetRound,
 } from "./scoreSheetCache";
-import { totalScore } from "./scoreFunctions";
+import { isInnerTenBow, scoreAtPosition, totalScore } from "./scoreFunctions";
 
 /** 入力の画面の帯に出す、今の位置とボタンの可否 */
 export interface ScoreProgress {
@@ -64,8 +67,18 @@ function hasComment(entity: { comment: string | null }): boolean {
   return entity.comment !== null && entity.comment.trim() !== "";
 }
 
+/** 矢もコメントも写真も無い(開けただけの)エンド */
 function isBlankEnd(end: SheetEnd): boolean {
-  return end.points.length === 0 && !hasComment(end);
+  return end.points.length === 0 && !hasComment(end) && !end.has_photo;
+}
+
+/**
+ * 写真モードで撮ったゲーム。写真があり、矢の入ったエンドはどれも写真を撮ってある(写真を撮らずに
+ * 矢を入れたエンドが無い)。入れ方は記録に持たないので、保存したゲームを開き直すときは記録の形から決める
+ */
+function isPhotoRecording(sheet: Sheet): boolean {
+  const ends = sheet.rounds.flatMap((round) => round.ends);
+  return ends.some((end) => end.has_photo) && ends.every((end) => end.has_photo || end.points.length === 0);
 }
 
 /** API の応答を、手元の形にする(読むだけの欄を落とす) */
@@ -78,6 +91,8 @@ function fromSheetRead(read: GameSheetRead): Sheet {
     bow_type: read.bow_type,
     arrow_diameter_mm: read.arrow_diameter_mm,
     all_in: read.all_in,
+    nock_color: read.nock_color,
+    fletch_color: read.fletch_color,
     backfilled: read.backfilled,
     match_id: read.match_id,
     comment: read.comment,
@@ -95,6 +110,8 @@ function fromSheetRead(read: GameSheetRead): Sheet {
         number: end.number,
         recorded_at: end.recorded_at,
         comment: end.comment,
+        has_photo: end.has_photo,
+        estimates_applied: false,
         points: end.points.map((point) => ({
           id: point.id,
           number: point.number,
@@ -127,6 +144,8 @@ export class ScoreManager {
   private dirty: boolean;
   /** 点だけ入力のゲーム。始めるときに決め、途中では変えない */
   readonly numberPad: boolean;
+  /** 写真モードのゲームの段階。写真モードでなければ null */
+  private _photoPhase: PhotoPhase | null;
 
   /**
    * 「1矢戻る」で外した矢の控え。キーは `ラウンドの位置:エンドの位置`。キャッシュには持たない
@@ -142,6 +161,7 @@ export class ScoreManager {
     this.endIndex = cache.endIndex;
     this.dirty = cache.dirty;
     this.numberPad = cache.numberPad;
+    this._photoPhase = cache.photoPhase;
     if (this.sheet.rounds.length === 0) this.openNextRound();
     this.clampPosition();
   }
@@ -157,7 +177,7 @@ export class ScoreManager {
     sub: string,
     setup: RoundSetup,
     backfillDate: string | null = null,
-    numberPad: boolean = false,
+    inputMode: InputMode = "target",
     match: { id: string; recordedAt: string } | null = null,
   ): ScoreManager {
     const manager = new ScoreManager({
@@ -170,6 +190,8 @@ export class ScoreManager {
         bow_type: setup.bowType,
         arrow_diameter_mm: setup.arrowDiameterMm,
         all_in: setup.allIn,
+        nock_color: setup.nockColor,
+        fletch_color: setup.fletchColor,
         backfilled: backfillDate !== null,
         match_id: match?.id ?? null,
         comment: null,
@@ -179,30 +201,49 @@ export class ScoreManager {
       roundIndex: 0,
       endIndex: 0,
       dirty: false,
-      numberPad,
+      numberPad: inputMode === "numberPad",
+      photoPhase: inputMode === "photo" ? "record" : null,
     });
     manager.persist();
     return manager;
   }
 
-  /** 保存したゲームの編集を始める。API から丸ごと読んでキャッシュを作り直し、いちばん後ろのエンドを開く */
-  static async startEditing(sub: string, gameId: number): Promise<ScoreManager> {
+  /**
+   * 保存したゲームの編集を始める。API から丸ごと読んでキャッシュを作り直し、いちばん後ろのエンドを開く。
+   * photoReview なら、写真モードの補正として最初のエンドを開く(写真を撮ったゲームを、あとから補正する)。
+   * 写真モードで撮っている途中のゲームは、撮影に戻して、最後に撮ったエンドの次を開く
+   */
+  static async startEditing(
+    sub: string,
+    gameId: number,
+    photoReview: boolean = false,
+  ): Promise<ScoreManager> {
     const sheet = fromSheetRead(await getGameSheet(gameId));
-    const roundIndex = Math.max(sheet.rounds.length - 1, 0);
+    const photoRecording = !photoReview && isPhotoRecording(sheet);
+    const roundIndex = photoReview ? 0 : Math.max(sheet.rounds.length - 1, 0);
     const manager = new ScoreManager({
       sub,
       sheet,
       setup: null,
       roundIndex,
-      endIndex: Math.max((sheet.rounds[roundIndex]?.ends.length ?? 0) - 1, 0),
+      endIndex: photoReview ? 0 : Math.max((sheet.rounds[roundIndex]?.ends.length ?? 0) - 1, 0),
       dirty: false,
       // 保存したゲームの編集は的で入れる(記録に入れ方を持たないため)
       numberPad: false,
+      photoPhase: photoReview ? "review" : photoRecording ? "record" : null,
     });
+    if (photoReview) {
+      manager.persist();
+      return manager;
+    }
     if (manager.ends.length === 0) {
       manager.pushEnd();
-    } else if (manager.isEndFull && manager.canForwardEnd) {
-      // 満ちたエンドで終わっているので、次に撃つエンドを開けておく。ゲームの最後のエンドは開けない
+    } else if (
+      (photoRecording ? manager.currentEnd?.has_photo : manager.isEndFull) &&
+      manager.canForwardEnd
+    ) {
+      // 満ちたエンド(撮影では写真を撮ったエンド)で終わっているので、次のエンドを開けておく。
+      // ゲームの最後のエンドは開けない
       manager.openNextEnd();
     }
     manager.persist();
@@ -229,6 +270,7 @@ export class ScoreManager {
       endIndex: this.endIndex,
       dirty: this.dirty,
       numberPad: this.numberPad,
+      photoPhase: this._photoPhase,
     });
   }
 
@@ -247,6 +289,34 @@ export class ScoreManager {
 
   get gameId(): number | null {
     return this.sheet.id;
+  }
+
+  get photoPhase(): PhotoPhase | null {
+    return this._photoPhase;
+  }
+
+  /** 端末に置く写真(lib/photo/photoStore.ts)を、ゲームごとに分けるキー */
+  get photoQueueKey(): string {
+    return this.sheet.client_key ?? `game:${this.sheet.id}`;
+  }
+
+  /** 今のラウンド・エンドの位置。写真を撮ったエンドを、保存のあとに id で引くために使う */
+  get position(): { roundIndex: number; endIndex: number } {
+    return { roundIndex: this.roundIndex, endIndex: this.endIndex };
+  }
+
+  /** その位置のエンドの id。まだ保存していなければ null */
+  endIdAt(roundIndex: number, endIndex: number): number | null {
+    return this.sheet.rounds[roundIndex]?.ends[endIndex]?.id ?? null;
+  }
+
+  /** 今のエンドの id。まだ保存していなければ null */
+  get currentEndId(): number | null {
+    return this.currentEnd?.id ?? null;
+  }
+
+  get currentEndHasPhoto(): boolean {
+    return this.currentEnd?.has_photo ?? false;
   }
 
   get hasUnsavedChanges(): boolean {
@@ -360,6 +430,8 @@ export class ScoreManager {
       gameSize: this.gameSize,
       arrowDiameterMm: this.arrowDiameterMm,
       allIn: this.allIn,
+      nockColor: this.sheet.nock_color,
+      fletchColor: this.sheet.fletch_color,
     };
   }
 
@@ -404,6 +476,8 @@ export class ScoreManager {
       this.sheet.arrow_diameter_mm = next.arrowDiameterMm;
     }
     if (next.allIn !== current.allIn) this.sheet.all_in = next.allIn;
+    if (next.nockColor !== current.nockColor) this.sheet.nock_color = next.nockColor;
+    if (next.fletchColor !== current.fletchColor) this.sheet.fletch_color = next.fletchColor;
     if (next.gameSize !== current.gameSize) this.sheet.game_size = next.gameSize;
     for (const round of this.sheet.rounds) {
       if (next.distanceM !== current.distanceM) round.distance_m = next.distanceM;
@@ -555,6 +629,8 @@ export class ScoreManager {
       recorded_at: this.recordDate,
       comment: null,
       points: [],
+      has_photo: false,
+      estimates_applied: false,
     });
     this.endIndex = round.ends.length - 1;
   }
@@ -569,6 +645,19 @@ export class ScoreManager {
   private pushPoint(point: UndonePoint) {
     const points = this.currentPoints;
     points.push({ id: null, number: points.length + 1, ...point });
+  }
+
+  /**
+   * 写真モードでは、エンドの矢を高い点数から並べる。写真からは撃った順が分からないので、
+   * 点数を高い方から記録する慣わしに合わせる。同じ点数どうしは今の順のまま
+   */
+  private orderReviewedPoints() {
+    if (this._photoPhase === null) return;
+    const points = this.currentPoints;
+    points.sort((a, b) => b.score - a.score);
+    points.forEach((point, index) => {
+      point.number = index + 1;
+    });
   }
 
   /**
@@ -589,6 +678,67 @@ export class ScoreManager {
       recorded_at: toDateOnly(shotAt),
       shot_at: shotAt.toISOString(),
     });
+    this.orderReviewedPoints();
+    this.changed();
+  }
+
+  /**
+   * 今のエンドの index 番目の矢を、別の位置・点数に動かす(エンドが満ちたあとに、近くを押して直す)。
+   * 記録した時刻はそのまま
+   */
+  movePoint(index: number, score: number, x: number, y: number) {
+    const point = this.currentPoints[index];
+    if (!point) return;
+    point.score = score;
+    point.x = x;
+    point.y = y;
+    this.orderReviewedPoints();
+    this.changed();
+  }
+
+  // ---- 写真モード ----
+
+  /** 今のエンドに写真を撮った印を付ける。矢が無くても、保存で空のエンドとして捨てなくなる */
+  markPhoto() {
+    if (!this.currentEnd) return;
+    this.currentEnd.has_photo = true;
+    this.changed();
+  }
+
+  /**
+   * 写真の推測(x・y は的に対する割合。確からしい順)を、今のエンドの矢として点数を付けて入れる。
+   * 矢の無いエンドに一度だけ入れ、そのあとは人が直す。全部の矢を外しても入れ直さない
+   */
+  applyEstimates(estimates: Array<{ x: number; y: number }>) {
+    const end = this.currentEnd;
+    if (!end || end.estimates_applied || end.points.length > 0 || estimates.length === 0) return;
+    end.estimates_applied = true;
+    const rules = {
+      arrowRatio: this.arrowDiameterMm / (resolveTargetType(this.targetType).sizeCm * 10),
+      allIn: this.allIn,
+      innerTen: isInnerTenBow(this.bowType),
+    };
+    const shotAt = new Date().toISOString();
+    for (const { x, y } of estimates.slice(0, this.endSize)) {
+      this.pushPoint({
+        score: scoreAtPosition(x, y, rules),
+        x,
+        y,
+        recorded_at: end.recorded_at,
+        shot_at: shotAt,
+      });
+    }
+    this.orderReviewedPoints();
+    this.changed();
+  }
+
+  /** 今のエンドの矢を外し、写真の推測を入れ直せるようにする(的を合わせ直した・撮り直したあと) */
+  resetEstimates() {
+    const end = this.currentEnd;
+    if (!end) return;
+    end.points.splice(0);
+    end.estimates_applied = false;
+    this.undonePoints.delete(this.undoneKey);
     this.changed();
   }
 
@@ -596,6 +746,22 @@ export class ScoreManager {
   removePoint() {
     const point = this.currentPoints.pop();
     if (!point) return;
+    const { score, x, y, recorded_at, shot_at } = point;
+    this.undonePoints.set(this.undoneKey, [
+      ...this.currentUndone,
+      { score, x, y, recorded_at, shot_at },
+    ]);
+    this.changed();
+  }
+
+  /** 今のエンドの index 番目の矢を外す(矢の枠や、満ちたエンドの的の上の矢をタップしたとき)。restorePoint() で入れ直せる */
+  removePointAt(index: number) {
+    const points = this.currentPoints;
+    const [point] = points.splice(index, 1);
+    if (!point) return;
+    points.forEach((rest, order) => {
+      rest.number = order + 1;
+    });
     const { score, x, y, recorded_at, shot_at } = point;
     this.undonePoints.set(this.undoneKey, [
       ...this.currentUndone,
@@ -612,6 +778,7 @@ export class ScoreManager {
     if (!point) return;
     this.undonePoints.set(this.undoneKey, undone);
     this.pushPoint(point);
+    this.orderReviewedPoints();
     this.changed();
   }
 
@@ -657,7 +824,7 @@ export class ScoreManager {
     while (rounds.length > 0) {
       const round = rounds[rounds.length - 1];
       const end = round.ends[round.ends.length - 1];
-      if (end && end.points.length === 0 && !hasComment(end)) {
+      if (end && isBlankEnd(end)) {
         round.ends.pop();
         continue;
       }

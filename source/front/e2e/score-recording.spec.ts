@@ -107,7 +107,7 @@ test("1エンド戻る・進む moves between ends and keeps every arrow", async
   await expect(recordedArrows(page)).toHaveText(["9", "9", "9"]);
 });
 
-test("1矢戻る is the only thing that erases an arrow", async ({ page }) => {
+test("moving between ends keeps the arrows and the ones 1矢戻る put aside", async ({ page }) => {
   await startGame(page, { endSize: 3, roundSize: 2, gameSize: 2 });
   const progress = page.locator(".ScoreProgress");
   const forward = page.getByRole("button", { name: "1エンド進む", exact: true });
@@ -190,6 +190,40 @@ test("scores stay on this device until 終了, which writes the whole game at on
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1).getByText("8", { exact: true })).toHaveCount(1);
   await expect(rows.nth(1).getByText("7", { exact: true })).toHaveCount(1);
+});
+
+test("arrows are fixed the same way as in photo mode: tap a box, or grab one on a full end", async ({ page }) => {
+  await startGame(page, { endSize: 3, roundSize: 2, gameSize: 1 });
+  const marks = page.locator(".TargetFace .arrow-mark");
+
+  // 矢の枠を押すと、その矢を外す。外した矢は「1矢進む」で戻せる
+  await shoot(page, "9", 1);
+  await shoot(page, "7", 1);
+  await page.getByRole("button", { name: "1本目の矢を外す" }).click();
+  await expect(recordedArrows(page)).toHaveText(["7"]);
+  await page.getByRole("button", { name: "1矢進む", exact: true }).click();
+  await expect(recordedArrows(page)).toHaveText(["7", "9"]);
+
+  // 満ちるまでは、矢の上を押しても掴まず重ねて入れる
+  const seven = await marks.first().boundingBox();
+  if (!seven) throw new Error("arrow mark not laid out");
+  const x = seven.x + seven.width / 2;
+  const y = seven.y + seven.height / 2;
+  await page.mouse.click(x, y);
+  await expect(recordedArrows(page)).toHaveText(["7", "9", "7"]);
+
+  // 満ちたら、矢を引きずると動かし、タップすると外す
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 200, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(recordedArrows(page)).toHaveCount(3);
+  await expect(recordedArrows(page).filter({ hasText: "7" })).toHaveCount(1);
+  await page.mouse.click(x, y);
+  await expect(recordedArrows(page)).toHaveCount(2);
+  await expect(marks).toHaveCount(2);
+  await page.getByRole("button", { name: "1矢進む", exact: true }).click();
+  await expect(recordedArrows(page)).toHaveCount(3);
 });
 
 test("progress follows the arrow, end and round through a whole game", async ({ page }) => {

@@ -18,6 +18,7 @@ import type {
   DiaryRead,
   DiaryUpdate,
   EndCommentRead,
+  EndPhotoRead,
   EndRead,
   EndScoreSummary,
   ErrorReportCreate,
@@ -38,6 +39,10 @@ import type {
   OrganizationRead,
   OrganizationSummary,
   OrganizationUpdate,
+  PhotoUploadCreate,
+  PhotoUploadRead,
+  DisplayUploadRead,
+  PhotoAnalysisWrite,
   PointRead,
   RankingMetric,
   RoundCommentRead,
@@ -357,6 +362,102 @@ export function saveGameSheet(sheet: GameSheetWrite): Promise<GameSheetRead> {
 /** ゲームの記録(ラウンド・エンド・矢・コメント)を丸ごと読む。 */
 export function getGameSheet(gameId: number): Promise<GameSheetRead> {
   return request(`/games/${gameId}/sheet`);
+}
+
+/**
+ * 写真の置き場の URL を、ブラウザが開ける形にする。S3 の署名付き URL(http で始まる)はそのまま、
+ * 手元の置き場の API の道は、この画面の route handler(クッキーのログインを付けて流す)を指す
+ */
+export function photoFileUrl(url: string): string {
+  return /^https?:\/\//.test(url) ? url : `${API_BASE_URL}${url}`;
+}
+
+/**
+ * 写真の送りと処理は、入力の画面の裏で流す。API が落ちていても入力の画面から離さず(集積には送る)、
+ * 画面に戻ったときに送り直す
+ */
+const PHOTO_QUEUE_HANDLING: ErrorHandling = { stayOnPageStatuses: [500, 502, 503, 504] };
+
+/**
+ * エンドの写真を受け付けてもらい、元の写真と表示の画像を送る先を受け取る。撮り直しなら前の写真と置き換わる。
+ * 送る先(S3 の署名付き URL)は、渡した大きさと同じ大きさの本文だけを通す
+ */
+export function startPhotoUpload(
+  endId: number,
+  contentType: PhotoUploadCreate['content_type'],
+  contentLength: PhotoUploadCreate['content_length'],
+  displayContentLength: PhotoUploadCreate['display_content_length'],
+): Promise<PhotoUploadRead> {
+  return request(
+    `/ends/${endId}/photo`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        content_type: contentType,
+        content_length: contentLength,
+        display_content_length: displayContentLength,
+      }),
+    },
+    PHOTO_QUEUE_HANDLING,
+  );
+}
+
+/** 表示の画像を作り直して送る先を受け取る(手で的を合わせ直したときなど) */
+export function startDisplayUpload(photoId: number, contentLength: number): Promise<DisplayUploadRead> {
+  return request(
+    `/photos/${photoId}/display`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ content_length: contentLength }),
+    },
+    PHOTO_QUEUE_HANDLING,
+  );
+}
+
+/**
+ * 元の写真・表示の画像を置き場へ送る。失敗しても集積に送らず、ホームへも戻さない(電波の無い所で撮ることがあり、
+ * 画面に戻ったときに送り直す)。S3 の署名付き URL へは、ログインを付けずに直に送る
+ */
+export async function uploadPhotoFile(
+  url: string,
+  headers: Record<string, string>,
+  file: Blob,
+): Promise<void> {
+  if (!/^https?:\/\//.test(url)) await refreshSession();
+  const response = await fetch(photoFileUrl(url), { method: 'PUT', headers, body: file });
+  if (!response.ok) {
+    throw new ApiError(response.status, response.statusText, 'PUT', url);
+  }
+}
+
+/** 置き場の写真を読む(手で的を合わせ直すときに、元の写真を処理し直す) */
+export async function downloadPhotoFile(url: string): Promise<Blob> {
+  if (!/^https?:\/\//.test(url)) await refreshSession();
+  const response = await fetch(photoFileUrl(url));
+  if (!response.ok) {
+    throw new ApiError(response.status, response.statusText, 'GET', url);
+  }
+  return response.blob();
+}
+
+/**
+ * ブラウザで処理した結果を書いてもらう。元の写真と表示の画像は先に送っておく。
+ * 409 は送り終える前に書いたもので、送り直してから書き直す
+ */
+export function savePhotoAnalysis(photoId: number, analysis: PhotoAnalysisWrite): Promise<EndPhotoRead> {
+  return request(
+    `/photos/${photoId}/analysis`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(analysis),
+    },
+    { ...PHOTO_QUEUE_HANDLING, expectedStatuses: [409] },
+  );
+}
+
+/** ゲームのエンドの写真を、ラウンド・エンドの順に */
+export function listGamePhotos(gameId: number): Promise<EndPhotoRead[]> {
+  return request(`/games/${gameId}/photos`);
 }
 
 /** 試合を作る。参加する人は、返った id で同じ設定のゲームを始める */

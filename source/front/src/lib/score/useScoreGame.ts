@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth/currentUser";
 import { type CommentTarget } from "@/lib/comment";
 import { type RoundSetup } from "@/lib/score/scoreConfig";
 import { matchPath } from "@/lib/score/match";
+import { usePhotoQueue } from "@/lib/photo/usePhotoQueue";
 
 /** The notes shown on the entry screen: the game's, and the round/end in progress. */
 export interface ScoreComments {
@@ -27,6 +28,8 @@ export interface ScoreComments {
 export function useScoreGame(beforeLeave: () => void) {
   const router = useRouter();
   const [manager, setManager] = useState<ScoreManager | null>(null);
+  // 写真を端末に置くときの持ち主(ログインの sub)
+  const [sub, setSub] = useState<string | null>(null);
   const [mirrorPoints, setMirrorPoints] = useState<Array<SheetPoint>>([]);
   const [progress, setProgress] = useState<ScoreProgress | null>(null);
   const [comments, setComments] = useState<ScoreComments>({
@@ -65,6 +68,7 @@ export function useScoreGame(beforeLeave: () => void) {
           router.replace("/");
           return;
         }
+        setSub(userId);
         setManager(scoreManager);
         syncFrom(scoreManager);
       },
@@ -109,12 +113,54 @@ export function useScoreGame(beforeLeave: () => void) {
     }
   }
 
+  // 写真モード: 撮った写真は端末で処理し、終了したあとに送る
+  const photos = usePhotoQueue(manager, sub, () => manager && syncFrom(manager));
+
+  // 写真の推測を、今のエンドの矢として入れる(人が直す下書き)。矢の無いエンドに一度だけ入れる
+  // (ScoreManager.applyEstimates)ので、推測し終えたとき・エンドを開いたときのどちらでもここで入れる
+  const estimates = photos.current?.result?.estimates;
+  useEffect(() => {
+    if (!manager || manager.photoPhase === null || !estimates || estimates.length === 0) return;
+    if (inFlight.current) return;
+    manager.applyEstimates(estimates);
+    syncFrom(manager);
+  }, [manager, estimates, progress?.roundNumber, progress?.endNumber]);
+
   function next(point: number, x: number | null, y: number | null) {
     act((scoreManager) => scoreManager.addPoint(point, x, y));
   }
 
+  function movePoint(index: number, point: number, x: number, y: number) {
+    act((scoreManager) => scoreManager.movePoint(index, point, x, y));
+  }
+
+  /**
+   * 写真モード: 今のエンドの写真の的を、手で合わせた 4 点で補正し直す。replace なら、このエンドの矢を
+   * 外して、補正し直した推測を入れ直す。できたら true
+   */
+  async function alignPhoto(points: Array<[number, number]>, replace: boolean) {
+    let estimates: Array<{ x: number; y: number }>;
+    try {
+      estimates = await photos.realign(points);
+    } catch {
+      return false;
+    }
+    if (replace) {
+      act((scoreManager) => {
+        scoreManager.resetEstimates();
+        scoreManager.applyEstimates(estimates);
+      });
+    }
+    return true;
+  }
+
   function backPoint() {
     act((scoreManager) => scoreManager.removePoint());
+  }
+
+  /** 今のエンドの index 番目の矢を外す(写真モードで、推測が拾った矢でないものを外す) */
+  function removePointAt(index: number) {
+    act((scoreManager) => scoreManager.removePointAt(index));
   }
 
   function forwardPoint() {
@@ -148,6 +194,8 @@ export function useScoreGame(beforeLeave: () => void) {
     setIsFinishing(true);
     const sent = await sendToApi(async (scoreManager) => {
       const gameId = await scoreManager.finish();
+      // 写真モード: 保存したエンドの id を写真に付け、送り始める(送るのは画面を移ったあとも続く)
+      if (scoreManager.photoPhase !== null) await photos.releaseForUpload(gameId !== null);
       beforeLeave();
       if (gameId === null) {
         router.replace("/");
@@ -174,12 +222,16 @@ export function useScoreGame(beforeLeave: () => void) {
     saveComment,
     next,
     backPoint,
+    removePointAt,
     forwardPoint,
     backEnd,
     forwardEnd,
     applySetup,
     save,
     finish,
+    movePoint,
+    alignPhoto,
+    photos,
     error,
     isSaving,
     isFinishing,

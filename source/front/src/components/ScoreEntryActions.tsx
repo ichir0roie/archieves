@@ -74,11 +74,15 @@ function FinishIcon() {
  */
 export default function ScoreEntryActions(props: ScoreInputProps) {
   const T = useT();
+  const recording = props.photo?.phase === "record";
+  // 撮影は推測した矢がエンドの本数に足りないこともあるので、最後のエンドの写真を推測し終えたら、撮り終えたと
+  // みなして終了を目立たせる
+  const recordComplete = recording && !props.canForwardEnd && props.photo?.view?.result != null;
   return (
     <div className="ScoreEntryActions score-actions">
       <button
         type="button"
-        className={props.isGameComplete ? "step finish success" : "step finish"}
+        className={props.isGameComplete || recordComplete ? "step finish success" : "step finish"}
         onClick={props.finish}
         disabled={props.disabled}
       >
@@ -126,7 +130,8 @@ export default function ScoreEntryActions(props: ScoreInputProps) {
       </button>
       <button
         type="button"
-        className={props.isEndFull && !props.isGameComplete ? "step primary" : "step"}
+        // 撮影では、撮影のバーの「次のエンドを撮る」が進む操作の主になる
+        className={!recording && props.isEndFull && !props.isGameComplete ? "step primary" : "step"}
         onClick={props.forwardEnd}
         disabled={props.disabled || !props.canForwardEnd}
         aria-label={T.game.entry.forwardEnd}

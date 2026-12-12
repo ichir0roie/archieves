@@ -59,6 +59,7 @@ Next.js(App Router)・React 19。スマホで使う前提の画面が多い。
 | コマンド | 中身 |
 | --- | --- |
 | `npm run dev` | `next dev --turbopack`(:3100)。API と一緒に起こすなら `source/back` の `python -m tools.dev` |
+| `npm run dev:remote` | 手元の画面(:3200、ビルド先 `.next-remote`)を AWS の develop 環境の API・Cognito に繋いで起こす(`scripts/dev-remote.mjs`。VS Code の F5 の「dev」)。関数 URL・合言葉・`amplify_outputs.json` を、`admin`(`ARCHIEVES_DEV_AWS_PROFILE` で変えられる)のプロファイルで起こすたびに引き、合言葉はファイルに残さない。`amplify_outputs.json` は develop のものに上書きされる |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | `eslint .` |
 | `npm run types` | `../back/openapi.json` から `src/lib/api/openapi.d.ts` を作る |

@@ -12,6 +12,9 @@ export interface DeployConfig {
   db: { instanceIdentifier: string; name: string };
   // Lambda を置くサブネット。省けば RDS の DB サブネットグループのもの
   functionSubnetIds?: string[];
+  // 写真の置き場(S3)へ、ブラウザが直に送り・読むのを許すサイトの origin(https://<ドメイン>)。
+  // 省けばどこからでも許す(署名付き URL が無ければ読み書きできないので、漏れはしない)
+  webOrigins?: Partial<Record<Stage, string[]>>;
 }
 
 export function loadDeployConfig(): DeployConfig {
@@ -76,7 +79,8 @@ export interface StageConfig {
   api: {
     functionName: string;
     imageTag: string;
-    // 一人〜数人で使う前提の大きさ。足りなければここを上げる
+    // 写真モードの写真の処理を API でしていたころに、12MP の写真一枚の 450MB ほどを見込んで上げた。今は処理を
+    // ブラウザで行い、API は写真の中身を読まない。CPU もメモリに比例して付くので、下げるときは応答の速さも見て決める
     memorySize: number;
     // 呼ぶ側が暴れても、費用と db の接続数がこれ以上に膨らまないようにする(接続は関数ごとに DB_POOL_SIZE まで)
     reservedConcurrentExecutions: number;
@@ -94,6 +98,8 @@ export interface StageConfig {
   appDatabaseUser: string;
   // マイグレーションを流す db のロール。表の持ち主(infra/sql/archieves_roles.sql)
   migrationDatabaseUser: string;
+  // 写真の置き場へ、ブラウザが直に届くのを許す origin
+  webOrigins: string[];
 }
 
 export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
@@ -108,7 +114,7 @@ export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
       api: {
         functionName: "archieves-api",
         imageTag: "main",
-        memorySize: 512,
+        memorySize: 2048,
         reservedConcurrentExecutions: 10,
         dbPoolSize: 2,
       },
@@ -116,6 +122,7 @@ export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
       amplifyComputeRole: "own",
       appDatabaseUser: "archieves_app",
       migrationDatabaseUser: "archieves_migrator",
+      webOrigins: config.webOrigins?.prod ?? ["*"],
     };
   }
   return {
@@ -127,7 +134,7 @@ export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
     api: {
       functionName: "archieves-api-dev",
       imageTag: "develop",
-      memorySize: 512,
+      memorySize: 2048,
       // 確かめに使うだけなので、db の接続を本番より食わせない
       reservedConcurrentExecutions: 3,
       dbPoolSize: 2,
@@ -137,5 +144,6 @@ export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
     amplifyComputeRole: { parameterName: "/archieves/amplify/compute-role-arn" },
     appDatabaseUser: "archieves_dev_app",
     migrationDatabaseUser: "archieves_dev_migrator",
+    webOrigins: config.webOrigins?.dev ?? ["*"],
   };
 }
