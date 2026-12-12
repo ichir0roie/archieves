@@ -754,7 +754,7 @@ export class ScoreManager {
     this.changed();
   }
 
-  /** 今のエンドの index 番目の矢を外す(写真の推測が拾った、矢でないもの)。restorePoint() で入れ直せる */
+  /** 今のエンドの index 番目の矢を外す(矢の枠や、満ちたエンドの的の上の矢をタップしたとき)。restorePoint() で入れ直せる */
   removePointAt(index: number) {
     const points = this.currentPoints;
     const [point] = points.splice(index, 1);

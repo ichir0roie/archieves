@@ -53,7 +53,7 @@ export type ScoreInputProps = {
   next: (point: number, x: number | null, y: number | null) => void;
   /** エンドが満ちたあとに、index 番目の矢を動かす */
   movePoint: (index: number, point: number, x: number, y: number) => void;
-  /** 今のエンドの index 番目の矢を外す。写真モードで、的の上の矢をタップしたとき */
+  /** 今のエンドの index 番目の矢を外す。満ちたエンドで的の上の矢をタップしたとき(arrowPress.ts) */
   removePoint: (index: number) => void;
   /** 写真モードのゲームなら、その写真と操作。写真モードでなければ null */
   photo: PhotoInputProps | null;
@@ -314,8 +314,8 @@ export default function ScoreEntryShell({ renderInput }: Props) {
           <EndView
             points={mirrorPoints}
             endSize={endSize}
-            // 写真モードでは、推測が拾った矢でないものを、枠を押して外せる
-            onRemove={manager?.photoPhase && !isFinishing ? removePointAt : undefined}
+            // どのモードでも、枠を押してその矢を外せる(写真モードなら、推測が拾った矢でないもの)
+            onRemove={!isFinishing && !isSaving ? removePointAt : undefined}
           />
           <div className="grow">
             {renderInput({

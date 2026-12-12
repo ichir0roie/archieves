@@ -17,8 +17,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 /**
- * 帯ごとに一本ずつ、向きを変えて矢を入れる。写真モードでは矢の近くを押すとその矢を掴む(タップなら外す)ので、
- * 同じ所に重ねて入れられない。入れた矢どうしが掴める距離より離れるよう、帯を一つおきの向きに散らす
+ * 帯ごとに一本ずつ、向きを変えて矢を入れる。エンドが満ちたあとは矢の近くを押すといちばん近い矢を掴むので、
+ * あとで狙った矢を掴めるよう、入れた矢どうしが掴める距離より離れるように帯を一つおきの向きに散らす
  */
 async function shootSpread(page: Page, labels: Array<string>) {
   const angles = [0, Math.PI, Math.PI / 2, -Math.PI / 2, Math.PI / 4, (Math.PI * 5) / 4];
@@ -397,17 +397,31 @@ test("the estimated arrows are scored right after the photo, ordered by score an
   await page.getByRole("button", { name: "1矢進む" }).click();
   await expect(recordedArrows(page)).toHaveText(["X", "8", "8", "6"]);
 
-  // エンドが満ちていなくても、推測した矢を掴んで動かせる。動かすと並び直す
+  // 操作は的を押すモードと同じ。エンドが満ちるまでは、推測した矢の上を押しても掴まず、新しい矢を足す
   const marks = page.locator(".TargetFace .arrow-mark");
   const first = await marks.first().boundingBox();
   if (!first) throw new Error("arrow mark not laid out");
   const x = first.x + first.width / 2;
   const y = first.y + first.height / 2;
+  await page.mouse.click(x, y);
+  await expect(recordedArrows(page)).toHaveText(["X", "X", "8", "8", "6"]);
+  // 同じ点数どうしは入れた順のままなので、足した矢は 2 本目
+  await page.getByRole("button", { name: "2本目の矢を外す" }).click();
+  await expect(recordedArrows(page)).toHaveText(["X", "8", "8", "6"]);
+  // 足りない矢を外へ足して満たす(推測した矢から離れた所)
+  const face = await ringButton(page, "1").boundingBox();
+  if (!face) throw new Error("target not laid out");
+  for (const dy of [-0.45, 0.45]) {
+    await page.mouse.click(face.x + face.width / 2, face.y + face.height / 2 + face.height * dy);
+  }
+  await expect(recordedArrows(page)).toHaveCount(6);
+
+  // 満ちたら、矢を掴んで動かせる。動かすと並び直す(いちばん高い X の矢が最初の印)
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 150, y + 150, { steps: 6 });
   await page.mouse.up();
-  await expect(recordedArrows(page)).toHaveCount(4);
+  await expect(recordedArrows(page)).toHaveCount(6);
   await expect(recordedArrows(page).filter({ hasText: "X" })).toHaveCount(0);
   const values = (await recordedArrows(page).allTextContents()).map((text) =>
     text === "X" ? 11 : text === "M" ? 0 : Number(text),
@@ -419,8 +433,8 @@ test("the estimated arrows are scored right after the photo, ordered by score an
   const tapped = await marks.first().boundingBox();
   if (!tapped) throw new Error("arrow mark not laid out");
   await page.mouse.click(tapped.x + tapped.width / 2, tapped.y + tapped.height / 2);
-  await expect(recordedArrows(page)).toHaveCount(3);
-  await expect(marks).toHaveCount(3);
+  await expect(recordedArrows(page)).toHaveCount(5);
+  await expect(marks).toHaveCount(5);
   await page.getByRole("button", { name: "1矢進む" }).click();
   await expect(recordedArrows(page)).toHaveText(before);
 });

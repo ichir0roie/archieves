@@ -7,6 +7,7 @@ import PhotoCaptureButtons from "@/components/PhotoCaptureButtons";
 import { PhotoStatusText } from "@/components/PhotoCaptureInput";
 import PhotoViewer from "@/components/PhotoViewer";
 import type { Point } from "@/lib/photo/alignment";
+import { grabRelease, pressStart } from "@/lib/score/arrowPress";
 import ScoreEntryActions from "@/components/ScoreEntryActions";
 import type { ScoreInputProps } from "@/components/ScoreEntryShell";
 import { ringClass, scoreAtPosition, scoreToStr, zoneRadiusRatio } from "@/lib/score/scoreFunctions";
@@ -32,12 +33,6 @@ const MIN_ARROW_MARK_PX = 8;
  * 印の大きさでなく指で押せる広さにする
  */
 const GRAB_RADIUS_PX = 28;
-
-/**
- * 写真モードで矢を掴んだあと、指がこれより動かずに離れたら(px)、タップとみなして掴んだ矢を外す
- * (推測が拾った、矢でないもの)
- */
-const TAP_SLOP_PX = 6;
 
 type Press = {
   pointerId: number;
@@ -216,10 +211,14 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (props.disabled || processing || press) return;
     const finger = fingerPoint(event);
-    // 満ちたエンドでは、押した近くの矢を掴む。近くに無ければ何もしない。写真モードでは、
-    // 推測した矢を直せる(動かす・タップで外す)よう、満ちていなくても近くの矢を掴む
-    const moving = props.isEndFull || props.photo ? nearestPoint(finger) : null;
-    if (props.isEndFull && moving === null) return;
+    // 足すか掴むかの決まりは、モードに依らず arrowPress.ts にまとめる
+    const start = pressStart({
+      isEndFull: props.isEndFull,
+      locked: isLocked,
+      nearest: props.isEndFull ? nearestPoint(finger) : null,
+    });
+    if (start.kind === "none") return;
+    const moving = start.kind === "grab" ? start.index : null;
     const origin = moving === null ? finger : markPosition(props.points[moving]) ?? finger;
     event.currentTarget.setPointerCapture(event.pointerId);
     setPress({
@@ -247,9 +246,7 @@ export default function TargetCircleInput(props: ScoreInputProps) {
     const score = scoreAt(point.x, point.y);
     if (press.moving !== null) {
       const finger = fingerPoint(event);
-      const tapped = Math.hypot(finger.x - press.fingerX, finger.y - press.fingerY) < TAP_SLOP_PX;
-      if (tapped && props.photo) {
-        // 写真モードで、掴んだ矢を動かさずに離した: その矢を外す。外した矢は「1矢進む」で戻せる
+      if (grabRelease(Math.hypot(finger.x - press.fingerX, finger.y - press.fingerY)) === "remove") {
         props.removePoint(press.moving);
         return;
       }

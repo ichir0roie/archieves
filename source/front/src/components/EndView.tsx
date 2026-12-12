@@ -9,7 +9,7 @@ type Props = {
   points?: Array<Pick<PointRead, "score">>;
   /** 1エンドが満ちたときの矢の数。矢が入るあいだも帯の高さを変えないため */
   endSize?: number;
-  /** 渡せば、矢の枠を押してその矢を外せる(写真モード) */
+  /** 渡せば、矢の枠を押してその矢を外せる(記入画面。モードに依らない) */
   onRemove?: (index: number) => void;
 };
 
@@ -36,7 +36,7 @@ export default function EndView(props: Props) {
               key={index}
               type="button"
               className="ArrowSlotRemove arrow-slot-remove"
-              aria-label={T.game.entry.photo.removeArrow(index + 1)}
+              aria-label={T.game.entry.removeArrow(index + 1)}
               onClick={() => onRemove(index)}
             >
               <RoundPointValue value={point.score} />
