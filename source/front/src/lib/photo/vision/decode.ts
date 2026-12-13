@@ -6,8 +6,20 @@ import type { Point } from "../alignment";
 import { analyzePixels, ANALYZER_VERSION, DISPLAY_EXTENT, DISPLAY_MAX_PX, type AnalyzeOptions } from "./analyze";
 import type { RgbImage } from "./image";
 
-/** 写真として読めない(壊れたファイル・画像でないファイル) */
+/**
+ * 写真として読めない(壊れたファイル・画像でないファイル)。撮り直すしかない失敗だけに使う。
+ * canvas が取れないなどメモリが一時的に足りないだけの失敗は、ふつうの Error で投げ、あとでやり直させる
+ */
 export class PhotoUnreadableError extends Error {}
+
+/**
+ * createImageBitmap の失敗が、ファイルそのものを読めないためか。仕様では、デコードできない画像は
+ * InvalidStateError で reject する(EncodingError を返すブラウザもある)。それ以外(メモリの確保の失敗など)は
+ * 一時的な失敗とみなす
+ */
+function isUndecodable(e: unknown): boolean {
+  return e instanceof DOMException && (e.name === "InvalidStateError" || e.name === "EncodingError");
+}
 
 export type EstimatedArrow = { x: number; y: number; confidence: number };
 
@@ -123,7 +135,8 @@ function context2d(canvas: OffscreenCanvas | HTMLCanvasElement) {
     | OffscreenCanvasRenderingContext2D
     | CanvasRenderingContext2D
     | null;
-  if (!context) throw new PhotoUnreadableError("no 2d context");
+  // iOS などで canvas のメモリの上限に当たると null になる。写真のせいではない
+  if (!context) throw new Error("no 2d context");
   return context;
 }
 
@@ -137,7 +150,7 @@ async function toJpeg(
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", quality),
   );
-  if (!blob) throw new PhotoUnreadableError("could not encode the display image");
+  if (!blob) throw new Error("could not encode the display image");
   return blob;
 }
 
@@ -183,6 +196,7 @@ async function decode(blob: Blob): Promise<Decoded> {
     const bitmap = await createImageBitmap(blob, { imageOrientation: "from-image" });
     return { bitmap, width: bitmap.width, height: bitmap.height };
   } catch (e) {
+    if (!isUndecodable(e)) throw e;
     throw new PhotoUnreadableError(e instanceof Error ? e.message : String(e));
   }
 }
@@ -205,7 +219,7 @@ function pixelsOf(bitmap: ImageBitmap): RgbImage {
   return { width, height, data };
 }
 
-/** 写真を処理する。読めなければ PhotoUnreadableError */
+/** 写真を処理する。読めなければ PhotoUnreadableError。一時的な失敗は、そのほかの Error で投げる */
 export async function analyzePhotoBlob(blob: Blob, options: AnalyzeOptions): Promise<PhotoAnalysisResult> {
   const { bitmap, width, height } = await decode(blob);
   try {

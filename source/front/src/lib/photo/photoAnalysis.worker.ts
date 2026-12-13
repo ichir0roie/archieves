@@ -16,6 +16,8 @@ scope.onmessage = async (event: MessageEvent<AnalysisRequest>) => {
     response = {
       ok: false,
       unreadable: e instanceof PhotoUnreadableError,
+      // OffscreenCanvas の無いブラウザ(Safari 16.3 まで など)では、Worker の中で document の canvas に落ちて失敗する
+      retryOnMain: typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined",
       message: e instanceof Error ? e.message : String(e),
     };
   }

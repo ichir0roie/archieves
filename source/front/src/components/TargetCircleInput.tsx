@@ -101,8 +101,11 @@ export default function TargetCircleInput(props: ScoreInputProps) {
   const isLocked = props.isEndFull || props.disabled || processing;
   // 撮影では、推測し終えたエンドを的で直しながら、撮り直す・次のエンドを撮る
   const recording = props.photo?.phase === "record";
-  const photoUrl = photoView?.imageUrl ?? null;
-  const photoExtent = photoView?.result?.rectified ? photoView.result.displayExtent : null;
+  // 写真モードでない編集では、保存した写真の補正した画像を敷くだけ(撮る・合わせる操作は出さない)
+  const photoUrl = photoView?.imageUrl ?? props.background?.url ?? null;
+  const photoExtent = photoView?.result?.rectified
+    ? photoView.result.displayExtent
+    : (props.background?.extent ?? null);
   // 推測し終えた写真なら、元の写真で的を手で合わせ直せる
   const alignable = photoView?.result != null;
 
@@ -514,6 +517,17 @@ export default function TargetCircleInput(props: ScoreInputProps) {
             onClick={() => void startAlignment()}
           >
             {T.game.entry.photo.align}
+          </button>
+        )}
+        {props.photo?.fillEstimates && (
+          <button
+            type="button"
+            className="TargetFillButton target-fill-button"
+            disabled={props.disabled}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={props.photo.fillEstimates}
+          >
+            {T.game.entry.photo.fillEstimates}
           </button>
         )}
         <button

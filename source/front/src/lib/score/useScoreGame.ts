@@ -10,12 +10,30 @@ import { type CommentTarget } from "@/lib/comment";
 import { type RoundSetup } from "@/lib/score/scoreConfig";
 import { matchPath } from "@/lib/score/match";
 import { usePhotoQueue } from "@/lib/photo/usePhotoQueue";
+import { listQueuedPhotos } from "@/lib/photo/photoStore";
+import { analyzeQueuedPhoto } from "@/lib/photo/queuedAnalysis";
 
 /** The notes shown on the entry screen: the game's, and the round/end in progress. */
 export interface ScoreComments {
   game: string | null;
   round: string | null;
   end: string | null;
+}
+
+/**
+ * 端末の写真の推測を、まだ推測を入れていないエンドに入れる。処理の途中の写真は、処理し終えるまで待つ。
+ * 推測は今開いているエンドにしか入らないので、処理の途中に ▶▶ や終了を押したエンドを、終了の保存の
+ * 前にここで埋める(保存したゲームを開き直すと、保存したエンドには推測を入れ直さない。scoreManager.ts の
+ * fromSheetRead)
+ */
+async function applyPendingEstimates(scoreManager: ScoreManager, sub: string) {
+  for (const photo of await listQueuedPhotos(sub, scoreManager.photoQueueKey)) {
+    if (photo.unreadable || !scoreManager.needsEstimatesAt(photo.roundIndex, photo.endIndex)) continue;
+    // 処理できなかった写真は飛ばす(矢 0 本のまま保存し、補正の画面の「推測を入れる」で入る)
+    const analyzed = await analyzeQueuedPhoto(photo).catch(() => null);
+    const estimates = analyzed?.analysis?.estimates;
+    if (estimates) scoreManager.applyEstimatesAt(photo.roundIndex, photo.endIndex, estimates);
+  }
 }
 
 /**
@@ -117,14 +135,35 @@ export function useScoreGame(beforeLeave: () => void) {
   const photos = usePhotoQueue(manager, sub, () => manager && syncFrom(manager));
 
   // 写真の推測を、今のエンドの矢として入れる(人が直す下書き)。矢の無いエンドに一度だけ入れる
-  // (ScoreManager.applyEstimates)ので、推測し終えたとき・エンドを開いたときのどちらでもここで入れる
+  // (ScoreManager.applyEstimates)ので、推測し終えたとき・エンドを開いたときのどちらでもここで入れる。
+  // 保存の途中に推測し終えたら、保存が済んで isSaving が戻ったときに入れる
   const estimates = photos.current?.result?.estimates;
   useEffect(() => {
     if (!manager || manager.photoPhase === null || !estimates || estimates.length === 0) return;
     if (inFlight.current) return;
     manager.applyEstimates(estimates);
     syncFrom(manager);
-  }, [manager, estimates, progress?.roundNumber, progress?.endNumber]);
+  }, [manager, estimates, progress?.roundNumber, progress?.endNumber, isSaving]);
+
+  // 推測を入れた扱いで矢の無いエンド。読み込んだエンドは全部入れた扱い(scoreManager.ts の fromSheetRead)なので、
+  // 前のバージョンで処理の途中に離れたエンドや、終了のときに処理できなかったエンドもこうなる。人が全部外した
+  // エンドと見分けられないので、自動では入れず、押して入れてもらう
+  const canFillEstimates =
+    manager !== null &&
+    manager.photoPhase !== null &&
+    estimates !== undefined &&
+    estimates.length > 0 &&
+    mirrorPoints.length === 0 &&
+    !manager.needsEstimatesAt(manager.position.roundIndex, manager.position.endIndex);
+
+  /** 写真モード: 今のエンドに写真の推測を入れる(canFillEstimates のとき) */
+  function fillEstimates() {
+    if (!estimates) return;
+    act((scoreManager) => {
+      scoreManager.resetEstimates();
+      scoreManager.applyEstimates(estimates);
+    });
+  }
 
   function next(point: number, x: number | null, y: number | null) {
     act((scoreManager) => scoreManager.addPoint(point, x, y));
@@ -193,6 +232,9 @@ export function useScoreGame(beforeLeave: () => void) {
     if (!manager || inFlight.current) return;
     setIsFinishing(true);
     const sent = await sendToApi(async (scoreManager) => {
+      // 端末の写真が読めなくても(IndexedDB の失敗)、記録の保存は止めない
+      if (scoreManager.photoPhase !== null && sub !== null)
+        await applyPendingEstimates(scoreManager, sub).catch(() => undefined);
       const gameId = await scoreManager.finish();
       // 写真モード: 保存したエンドの id を写真に付け、送り始める(送るのは画面を移ったあとも続く)
       if (scoreManager.photoPhase !== null) await photos.releaseForUpload(gameId !== null);
@@ -231,6 +273,7 @@ export function useScoreGame(beforeLeave: () => void) {
     finish,
     movePoint,
     alignPhoto,
+    fillEstimates: canFillEstimates ? fillEstimates : null,
     photos,
     error,
     isSaving,

@@ -218,7 +218,8 @@ export default function NockColorRegistration({ onSave, onClose }: Props) {
       return;
     }
     const at = toImage(point);
-    const color = at ? sampleColor(image, at[0], at[1]) : null;
+    const imagePxPerScreenPx = rect ? image.width / (rect.width * view.zoom) : undefined;
+    const color = at ? sampleColor(image, at[0], at[1], imagePxPerScreenPx) : null;
     if (at && color) {
       setSamples((list) => [
         ...list,

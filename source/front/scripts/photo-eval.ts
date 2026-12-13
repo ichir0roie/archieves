@@ -10,12 +10,16 @@
  * - 正解は、的に対する割合(左上が 0、中心が 0.5)。補正した正面の画像に格子を描いて読んだもので、
  *   読み取りの誤差はおよそ 0.007
  * - 組み方は、距離の近い組から順に決める(本数が少ないので、最適な割り当てとの差は小さい)
- * - 点数は中心からの距離だけで決める(1 点の帯は 0.05)。矢の太さ・インサイドアウトは見ない
+ * - 点数は画面と同じ scoreAtPosition で付ける(線の上は高い方)。正解に矢の太さが無いので、矢の太さは 0、
+ *   インサイドアウトは無しとする
  * - 写真は持たない(利用者の写真なのでリポジトリに置かない)。フォルダを引数で渡す
  * - 写真は、撮るときの決まり(的の全体が写る・矢がなるべく重ならない)を守ったものだけにする。
  *   矢が重なって刺さった点が隠れた写真は、正解を読み切れないので入れない
  * - 写真モードはノックの色の登録が要るので、写真ごとのノックの色(nock_colors。拾えたノックの鮮やかな
  *   画素から測った値で、登録の画面で何本か押すのに近い)を渡して処理する
+ * - 写真のノックはどれも緑で、赤の帯・金・畳と色が重ならない。赤・オレンジのノックで効く数字(明度の段・
+ *   色相・彩度の幅)は、ここでは上がりも下がりもしない。変えたら、赤・オレンジのノックの写真でも確かめる
+ * - 的は見た目で 80cm なので、的の大きさは渡さない(80cm とみなす)
  * - tune は数字を決めるのに使った写真、check は決めるのに使っていない確かめ用の写真。
  *   数字を変えたら、check でも上がるかを見る(tune だけで上がるのは、写真に合わせ込んだだけ)
  * - 写真の読み込み(向きを直す・大きな JPEG を縮めて読む)は、ブラウザの代わりに sharp で行う。
@@ -27,11 +31,16 @@ import path from "node:path";
 import sharp from "sharp";
 import { analyzePixels, DISPLAY_EXTENT, DISPLAY_MAX_PX } from "../src/lib/photo/vision/analyze";
 import { decodeScale } from "../src/lib/photo/vision/decode";
+import { scoreAtPosition } from "../src/lib/score/scoreFunctions";
 
 type Point = [number, number];
 
 const LABELS_PATH = path.join(__dirname, "photo-eval-labels.json");
-const RING_WIDTH = 0.05;
+const SCORING = {
+  arrowRatio: 0,
+  allIn: false,
+  innerTen: false,
+};
 /** 正解に近いとみなす距離。半分の帯と 1 つの帯 */
 const NEAR = 0.025;
 const WITHIN_RING = 0.05;
@@ -42,8 +51,9 @@ function distance(a: Point, b: Point): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
+/** X(11)も 10 点に数える */
 function ring([x, y]: Point): number {
-  return Math.max(0, 10 - Math.floor(distance([x, y], [0.5, 0.5]) / RING_WIDTH));
+  return Math.min(10, scoreAtPosition(x, y, SCORING));
 }
 
 /** 正解ごとに、組んだ推測の番号。組めなかった正解は null */

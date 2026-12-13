@@ -376,6 +376,7 @@ body:has(.score-entry) { background: var(--panel); }
 
 /* 写真の的を合わせるボタン(写真の小窓の下) */
 .target-face .target-align-button { position: absolute; left: 8px; top: 80px; z-index: 150; padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+.target-face .target-fill-button { position: absolute; left: 8px; top: 116px; z-index: 150; padding: 0.3rem 0.6rem; font-size: 0.8rem; }
 
 /* 写真の的を手で合わせる(PhotoAlignment)。元の写真に、4 点から求めた輪を重ねる */
 .photo-alignment { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; background: #111; color: #fff; }

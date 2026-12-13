@@ -22,8 +22,22 @@ export type PhotoContentType = "image/jpeg" | "image/png" | "image/webp";
 /** 端末で処理した結果(画像は分けて置く) */
 export type QueuedAnalysis = Omit<PhotoAnalysisResult, "display" | "preview">;
 
-/** 置いた写真の軽い方 */
-export interface QueuedPhoto {
+/** 写真を処理するときに渡す、ゲームの設定 */
+export interface AnalysisSettings {
+  /** ほかの人の矢と見分ける、ゲームの矢の色 */
+  nockColor: string | null;
+  fletchColor: ArrowColor | null;
+  /** 的の直径(cm)。分からなければ null */
+  targetDiameterCm: number | null;
+}
+
+/**
+ * 置いた写真の軽い方。
+ *
+ * AnalysisSettings(ノックの色・的の大きさ)は、この写真を処理するときに使うゲームの設定。撮ったときの値を
+ * 入れ、記入画面がゲームの今の設定に合わせ直す(usePhotoQueue.ts)。終了したあとに送り係が処理するときにも使う
+ */
+export interface QueuedPhoto extends AnalysisSettings {
   id: string;
   /** 撮った人(ログインの sub) */
   sub: string;
@@ -36,11 +50,10 @@ export interface QueuedPhoto {
   endId: number | null;
   contentType: PhotoContentType;
   takenAt: string;
-  /** ほかの人の矢と見分ける、ゲームの矢の色。終了したあとに処理するときにも使う */
-  nockColor: string | null;
-  fletchColor: ArrowColor | null;
   /** 端末で処理した結果。処理を終えるまでは null */
   analysis: QueuedAnalysis | null;
+  /** analysis を出したときの設定。今の設定と違えば処理し直す(queuedAnalysis.ts) */
+  analyzedWith: AnalysisSettings | null;
   /** 記入画面で出す荒い画像。処理を終えるまでは null */
   preview: Blob | null;
   /** 写真を読めなかった(撮り直してもらう)。送らない */
@@ -84,6 +97,28 @@ function open(): Promise<IDBDatabase | null> {
   return opening;
 }
 
+/** 前のバージョンで置いた写真には、targetDiameterCm・analyzedWith が無い */
+type StoredQueuedPhoto = Omit<QueuedPhoto, "targetDiameterCm" | "analyzedWith"> &
+  Partial<Pick<QueuedPhoto, "targetDiameterCm" | "analyzedWith">>;
+
+function normalize(photo: StoredQueuedPhoto): QueuedPhoto {
+  return {
+    ...photo,
+    targetDiameterCm: photo.targetDiameterCm ?? null,
+    // 前のバージョンは、撮ったときの色で処理し、的の大きさは渡していなかった
+    analyzedWith:
+      photo.analyzedWith !== undefined
+        ? photo.analyzedWith
+        : photo.analysis
+          ? {
+              nockColor: photo.nockColor,
+              fletchColor: photo.fletchColor,
+              targetDiameterCm: null,
+            }
+          : null,
+  };
+}
+
 function request<T>(action: () => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     const req = action();
@@ -117,28 +152,33 @@ export async function addQueuedPhoto(photo: QueuedPhoto, original: Blob): Promis
 
 /**
  * 軽い方を書き換え、表示の画像を渡せば重い方にも置く。読んでから書くまでを一つのトランザクションにし、
- * その間に消えた(撮り直した・送り終えた)写真は書き戻さない。消えていれば null
+ * その間に消えた(撮り直した・送り終えた)写真は書き戻さない。消えていれば null。
+ * change が null を返せば何も書かず、今の写真を返す
  */
 export async function updateQueuedPhoto(
   id: string,
-  change: (photo: QueuedPhoto) => QueuedPhoto,
+  change: (photo: QueuedPhoto) => QueuedPhoto | null,
   display: Blob | null = null,
 ): Promise<QueuedPhoto | null> {
   const db = await open();
   if (db === null) {
-    const current = memoryPhotos.get(id);
+    const stored = memoryPhotos.get(id);
     const files = memoryFiles.get(id);
-    if (!current || !files) return null;
+    if (!stored || !files) return null;
+    const current = normalize(stored);
     const next = change(current);
+    if (!next) return current;
     memoryPhotos.set(id, next);
     if (display) memoryFiles.set(id, { ...files, display });
     return next;
   }
   const transaction = db.transaction([PHOTOS, FILES], "readwrite");
   const photos = transaction.objectStore(PHOTOS);
-  const current = await request<QueuedPhoto | undefined>(() => photos.get(id));
-  const next = current ? change(current) : null;
-  if (next) {
+  const stored = await request<StoredQueuedPhoto | undefined>(() => photos.get(id));
+  const current = stored ? normalize(stored) : null;
+  const changed = current ? change(current) : null;
+  const next = changed ?? current;
+  if (changed) {
     photos.put(next);
     if (display) {
       const files = transaction.objectStore(FILES);
@@ -178,8 +218,9 @@ export async function listQueuedPhotos(sub: string, gameKey: string | null = nul
   const all =
     db === null
       ? [...memoryPhotos.values()]
-      : await request<QueuedPhoto[]>(() => db.transaction(PHOTOS, "readonly").objectStore(PHOTOS).getAll());
+      : await request<StoredQueuedPhoto[]>(() => db.transaction(PHOTOS, "readonly").objectStore(PHOTOS).getAll());
   return all
+    .map(normalize)
     .filter((photo) => photo.sub === sub && (gameKey === null || photo.gameKey === gameKey))
     .sort((a, b) => a.takenAt.localeCompare(b.takenAt));
 }

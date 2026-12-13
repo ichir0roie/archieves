@@ -22,6 +22,7 @@ import {
 import { loadAimSettings } from "@/lib/storage";
 import type { PhotoPhase, SheetPoint } from "@/lib/score/scoreSheetCache";
 import type { CaptureError, EndPhotoView } from "@/lib/photo/usePhotoQueue";
+import { useEndPhotoBackgrounds, type EndPhotoBackground } from "@/lib/photo/endPhotoBackground";
 import { useT } from "@/lib/text";
 
 /** 写真モードの入力に渡すもの */
@@ -43,6 +44,8 @@ export type PhotoInputProps = {
    * 推測で置き換える。できたら true
    */
   align: (points: Array<[number, number]>, replace: boolean) => Promise<boolean>;
+  /** 推測を入れた扱いで矢の無いエンドに、写真の推測を入れる。入れられないエンドなら null */
+  fillEstimates: (() => void) | null;
 };
 
 export type ScoreInputProps = {
@@ -57,6 +60,8 @@ export type ScoreInputProps = {
   removePoint: (index: number) => void;
   /** 写真モードのゲームなら、その写真と操作。写真モードでなければ null */
   photo: PhotoInputProps | null;
+  /** 写真モードの補正でない編集で、今のエンドの的の後ろに敷く補正した写真。無ければ null */
+  background: EndPhotoBackground | null;
   /** 今のエンドの最後の矢を消す / 消した矢を入れ直す */
   backPoint: () => void;
   forwardPoint: () => void;
@@ -117,11 +122,17 @@ export default function ScoreEntryShell({ renderInput }: Props) {
     applySetup,
     movePoint,
     alignPhoto,
+    fillEstimates,
     photos,
     error,
     isSaving,
     isFinishing,
   } = useScoreGame(releaseGuard);
+  // 写真のある保存したゲームを、写真モードの補正でなく編集するときも、補正した荒い画像だけを読んで
+  // 的の後ろに敷く(元の写真は読まない)
+  const photoBackground = useEndPhotoBackgrounds(
+    manager !== null && manager.photoPhase === null && manager.hasPhotos ? manager.gameId : null,
+  );
   const [aimSettings, setAimSettings] = useState(DEFAULT_AIM_SETTINGS);
   const [aimSettingsOpen, setAimSettingsOpen] = useState(false);
   const [gameSettingsOpen, setGameSettingsOpen] = useState(false);
@@ -341,8 +352,10 @@ export default function ScoreEntryShell({ renderInput }: Props) {
                     openCamera: () => cameraInput.current?.click(),
                     openOriginal: photos.openOriginal,
                     align: alignPhoto,
+                    fillEstimates,
                   }
                 : null,
+              background: manager.photoPhase ? null : photoBackground(manager.currentEndId),
               backPoint,
               forwardPoint,
               backEnd,

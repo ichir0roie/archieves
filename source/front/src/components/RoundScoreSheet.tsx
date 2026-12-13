@@ -5,6 +5,7 @@ import ArrowMap, { hasPosition } from "@/components/ArrowMap";
 import CommentField from "@/components/CommentField";
 import Modal from "@/components/Modal";
 import type { RoundSheetRead } from "@/lib/api";
+import type { EndPhotoBackground } from "@/lib/photo/endPhotoBackground";
 import { DEFAULT_END_SIZE } from "@/lib/score/scoreConfig";
 import { ringClass, scoreToStr, totalScore } from "@/lib/score/scoreFunctions";
 import { useT } from "@/lib/text";
@@ -18,6 +19,8 @@ type Props = {
   onSaveEndComment?: (endId: number, body: string) => Promise<void>;
   /** 表の右に並べるもの(公開ページのラウンドの的中の図) */
   aside?: ReactNode;
+  /** エンドの的のモーダルで、的の後ろに敷く補正した写真(本人の score-view)。無ければ敷かない */
+  endPhoto?: (endId: number) => EndPhotoBackground | null;
 };
 
 /**
@@ -151,6 +154,7 @@ export default function RoundScoreSheet(props: Props) {
           <EndMap
             points={openRow.end.points}
             endTotal={openRow.endTotal}
+            photo={props.endPhoto?.(openRow.end.id) ?? null}
           />
         </Modal>
       )}
@@ -162,9 +166,11 @@ export default function RoundScoreSheet(props: Props) {
 function EndMap({
   points,
   endTotal,
+  photo,
 }: {
   points: RoundSheetRead["ends"][number]["points"];
   endTotal: number;
+  photo: EndPhotoBackground | null;
 }) {
   const T = useT();
   return (
@@ -182,10 +188,11 @@ function EndMap({
           {T.profile.scoreView.subtotal} <b>{endTotal}</b>
         </span>
       </div>
-      {points.some(hasPosition) ? (
+      {points.some(hasPosition) || photo ? (
         <ArrowMap
           points={points}
           label={T.profile.scoreView.endMapLabel}
+          photo={photo}
         />
       ) : (
         <p className="status info">{T.profile.scoreView.endMapNoPosition}</p>

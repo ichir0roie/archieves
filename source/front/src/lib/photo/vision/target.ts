@@ -44,6 +44,11 @@ type Ring = "yellow" | "red" | "blue";
 const RING_RADIUS: Record<Ring, number> = { yellow: 0.2, red: 0.4, blue: 0.6 };
 /** 楕円の大きさの比の、受ける幅。外れた当てはめ(帯が矢・影で切れた)を捨てる */
 const RING_RATIO_TOLERANCE: [number, number] = [0.75, 1.3];
+/**
+ * 金・赤の帯から出した二つの中心の差の上限(的に対する割合)。崩れていない写真では 0.016 以下で、
+ * 崩れた写真(赤の楕円が帯の上の矢で歪んだ)では 0.05 ほど離れる
+ */
+const MAX_CENTER_DISAGREEMENT = 0.02;
 
 export type TargetFit = {
   /** 画像の px を、的に対する割合へ写す 3x3 */
@@ -167,14 +172,30 @@ function homographyFrom(ellipses: Partial<Record<Ring, Ellipse>>, size: number):
   const outerEllipse = ellipses[outerKey] as Ellipse;
   const outer = conicOf(outerEllipse);
   const guess: Point = [outerEllipse.cx, outerEllipse.cy];
-  const centers = (["yellow", "red"] as const)
-    .filter((key) => key !== outerKey && ellipses[key])
-    .map((key) => trueCenter(outer, conicOf(ellipses[key] as Ellipse), guess));
+  const inners = (["yellow", "red"] as const).filter((key) => key !== outerKey && ellipses[key]);
+  const centers = inners.map((key) => trueCenter(outer, conicOf(ellipses[key] as Ellipse), guess));
   // 外れた中心(帯の当てはめが崩れた)は使わない
   const reach = 0.2 * 2 * Math.max(outerEllipse.a, outerEllipse.b);
-  const near = centers.filter((c) => Math.hypot(c[0] - guess[0], c[1] - guess[1]) < reach);
+  let near = inners
+    .map((key, i) => ({ key, center: centers[i] }))
+    .filter(({ center }) => Math.hypot(center[0] - guess[0], center[1] - guess[1]) < reach);
+  // 二つの中心が食い違うときは、どちらかの帯の当てはめが崩れている(穴だらけの帯・帯の上の矢)。平均すると
+  // 的全体がずれるので、楕円の縦横の比が外側の楕円に近い(崩れていない)方だけを使う
+  const targetPx = ((outerEllipse.a + outerEllipse.b) / 2 / RING_RADIUS[outerKey]) * 2;
+  if (near.length === 2) {
+    const [first, second] = near;
+    const gap = Math.hypot(first.center[0] - second.center[0], first.center[1] - second.center[1]) / targetPx;
+    if (gap > MAX_CENTER_DISAGREEMENT) {
+      const elongation = (e: Ellipse) => Math.max(e.a, e.b) / Math.min(e.a, e.b);
+      const skew = (key: Ring) => Math.abs(elongation(ellipses[key] as Ellipse) - elongation(outerEllipse));
+      near = [skew(first.key) <= skew(second.key) ? first : second];
+    }
+  }
   const center: Point = near.length
-    ? [near.reduce((sum, c) => sum + c[0], 0) / near.length, near.reduce((sum, c) => sum + c[1], 0) / near.length]
+    ? [
+        near.reduce((sum, { center: c }) => sum + c[0], 0) / near.length,
+        near.reduce((sum, { center: c }) => sum + c[1], 0) / near.length,
+      ]
     : guess;
 
   // 消失線(中心の極線)を無限遠へ送る。数値が安定するよう、画像の大きさで割ってから

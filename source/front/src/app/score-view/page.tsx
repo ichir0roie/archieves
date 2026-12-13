@@ -37,6 +37,7 @@ import { matchPath } from "@/lib/score/match";
 import { countRings, totalScore } from "@/lib/score/scoreFunctions";
 import { ScoreManager } from "@/lib/score/scoreManager";
 import { useLoad } from "@/hooks/useLoad";
+import { useEndPhotoBackgrounds } from "@/lib/photo/endPhotoBackground";
 import { useOnResume } from "@/hooks/useOnResume";
 import { useT } from "@/lib/text";
 
@@ -148,6 +149,8 @@ function ScoreViewContent() {
   const error = actionError ?? loaded.error;
   // 写真モードで撮ったゲーム。元の写真の一覧と、写真を見ての補正へ行ける
   const hasPhotos = rounds?.some((viewRound) => viewRound.ends.some((viewEnd) => viewEnd.end.has_photo)) ?? false;
+  // エンドの的のモーダルに敷く、補正した荒い画像。一覧は URL だけで、画像は開いたエンドの分だけ読む
+  const endPhoto = useEndPhotoBackgrounds(hasPhotos ? gameId : null);
 
   // コメントは押した時点で画面に出す(API には裏で書く)ので、読んだものとは別に持つ。読み直したら読んだものに戻す
   const [comments, setComments] = useState<CommentTexts>(NO_COMMENTS);
@@ -347,6 +350,7 @@ function ScoreViewContent() {
               endComment={endComment}
               onSaveRoundComment={onSaveRoundComment}
               onSaveEndComment={onSaveEndComment}
+              endPhoto={endPhoto}
             />
           ))}
           {rounds.length > 0 && (

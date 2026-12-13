@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { listGamePhotos, photoFileUrl, type EndPhotoRead } from "@/lib/api";
 import { useOnResume } from "@/hooks/useOnResume";
 import type { ScoreManager } from "@/lib/score/scoreManager";
+import {
+  currentTargetTypeId,
+  getTargetType,
+  isCustomTargetType,
+  resolveTargetType,
+} from "@/lib/score/scoreConfig";
 import type { Point } from "./alignment";
 import { PHOTO_SENT_EVENT, PHOTOS_RELEASED_EVENT } from "./photoUploader";
 import {
@@ -14,9 +20,16 @@ import {
   listQueuedPhotos,
   toUploadable,
   updateQueuedPhoto,
+  type AnalysisSettings,
   type QueuedPhoto,
 } from "./photoStore";
-import { analyzeQueuedPhoto } from "./queuedAnalysis";
+import {
+  analyzeQueuedPhoto,
+  isAnalysisCurrent,
+  realignQueuedPhoto,
+  sameSettings,
+  settingsOf,
+} from "./queuedAnalysis";
 import { alignmentPointsOf } from "./vision/target";
 import { reanalyzeStoredPhoto } from "./storedPhoto";
 
@@ -45,32 +58,84 @@ export interface EndPhotoView {
 /** 撮った写真を端末に置けなかったわけ。読み込めなかった・大きすぎた */
 export type CaptureError = "convertFailed" | "tooLarge";
 
+/** 的の種類の直径(cm)。読めない名前なら null(処理は 80cm とみなす) */
+function targetDiameterCmOf(targetType: string): number | null {
+  const id = currentTargetTypeId(targetType);
+  if (getTargetType(id) === undefined && !isCustomTargetType(id)) return null;
+  return resolveTargetType(id).sizeCm;
+}
+
+/**
+ * ゲームの今の、写真の処理に使う設定。ゲームの中のラウンドは同じ的にする(ScoreManager.applySetup が
+ * すべてのラウンドに当てる)ので、的の大きさは今のラウンドのものを、どのエンドの写真にも使う
+ */
+function analysisSettings(manager: ScoreManager): AnalysisSettings {
+  const { nockColor, fletchColor, targetType } = manager.gameSetup;
+  return {
+    nockColor,
+    fletchColor,
+    targetDiameterCm: targetDiameterCmOf(targetType),
+  };
+}
+
 /**
  * 写真モードの記入画面の写真。
  *
  * 撮ったら端末(photoStore.ts)に置き、端末で処理する(推測した矢は、useScoreGame が今のエンドに入れる)。
  * 処理の途中で画面を閉じたら、次に開いたときに続きを処理する。送るのはゲームを終了したあと
- * (releaseForUpload で送り係に渡す)。送り終えた写真は置き場から読む
+ * (releaseForUpload で送り係に渡す)。送り終えた写真は置き場から読む。
+ * ノックの色や的を設定で変えたら、端末の写真を新しい設定で処理し直す。推測を入れるのは矢の無いエンドに
+ * 一度だけ(ScoreManager.applyEstimates)なので、人が直したエンドの矢は変わらない
  */
 export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, onManagerChange: () => void) {
   const [queued, setQueued] = useState<QueuedPhoto[]>([]);
   const [serverPhotos, setServerPhotos] = useState<Record<number, EndPhotoRead>>({});
   const [captureError, setCaptureError] = useState<CaptureError | null>(null);
+  // 処理し直しが一時的な失敗(Worker の時間切れなど)で投げた写真。次の処理し直しが済むまで、処理中の形で出さない
+  const [failedIds, setFailedIds] = useState<ReadonlySet<string>>(new Set());
   // 荒い画像の URL。写真ごとに一つ作り、読み直しても作り直さない
   const previewUrls = useRef(new Map<string, { size: number; url: string }>());
   // 的を合わせるときに開いた元の写真の URL。次に開くときに返す
   const originalUrl = useRef<string | null>(null);
   const analyzing = useRef(false);
+  // 処理している間に、処理し直す写真が増えた(設定を変えた・撮った)
+  const analyzeAgain = useRef(false);
+  // reloadQueued の読み直しの番号。後から始めた読み直しの結果を、先に始めた読み直しの結果で上書きしない
+  const reloadSeq = useRef(0);
+  const appliedSeq = useRef(0);
+  // 撮り直している途中のエンドと、撮った写真の id。そのエンドのほかの写真(消す写真)は、読み直しても処理中の形で出す
+  const retaking = useRef<{ roundIndex: number; endIndex: number; id: string } | null>(null);
   const latest = useRef({ manager, sub });
   latest.current = { manager, sub };
 
   const enabled = manager !== null && manager.photoPhase !== null && sub !== null;
+  const settings = manager ? analysisSettings(manager) : null;
+  const settingsKey = JSON.stringify(settings);
+
+  /**
+   * 撮り直して消す写真なら、処理中の形にする(結果を出すとその推測が入り、的も押せる)。
+   * state から外すと、置き場の写真の結果が出てしまう
+   */
+  function hideRetaken(photo: QueuedPhoto): QueuedPhoto {
+    const r = retaking.current;
+    if (!r || photo.roundIndex !== r.roundIndex || photo.endIndex !== r.endIndex || photo.id === r.id) return photo;
+    return {
+      ...photo,
+      analysis: null,
+      preview: null,
+      unreadable: false,
+    };
+  }
 
   async function reloadQueued(): Promise<QueuedPhoto[]> {
     const { manager: m, sub: s } = latest.current;
     if (!m || !s) return [];
+    const seq = ++reloadSeq.current;
     const photos = await listQueuedPhotos(s, m.photoQueueKey);
-    setQueued(photos);
+    if (seq > appliedSeq.current) {
+      appliedSeq.current = seq;
+      setQueued(photos.map(hideRetaken));
+    }
     return photos;
   }
 
@@ -85,23 +150,58 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
     }
   }
 
-  /** 処理を終えていない写真を、撮った順に処理する。処理できなかった写真は、次に開いたときに処理し直す */
+  /**
+   * 処理を終えていない写真と、今と違う設定・バージョンで処理した写真を処理する。今のエンドの写真を先に、
+   * ほかは撮った順に。処理できなかった写真は、次に開いたときに処理し直す
+   */
   async function analyzePending() {
-    if (analyzing.current) return;
+    if (analyzing.current) {
+      analyzeAgain.current = true;
+      return;
+    }
     analyzing.current = true;
-    const tried = new Set<string>();
     try {
-      for (;;) {
-        // 処理している間に撮った写真も続けて処理する
-        const next = (await reloadQueued()).find(
-          (photo) => !photo.analysis && !photo.unreadable && !tried.has(photo.id),
-        );
-        if (!next) break;
-        tried.add(next.id);
-        await analyzeQueuedPhoto(next).catch(() => null);
-      }
+      do {
+        analyzeAgain.current = false;
+        const tried = new Set<string>();
+        for (;;) {
+          // 処理している間に撮った写真も続けて処理する
+          const pending = (await reloadQueued()).filter(
+            (photo) => !photo.unreadable && !isAnalysisCurrent(photo) && !tried.has(photo.id),
+          );
+          const position = latest.current.manager?.position;
+          const next =
+            pending.find(
+              (photo) => photo.roundIndex === position?.roundIndex && photo.endIndex === position?.endIndex,
+            ) ?? pending[0];
+          if (!next) break;
+          tried.add(next.id);
+          const failed = await analyzeQueuedPhoto(next).then(
+            () => false,
+            () => true,
+          );
+          setFailedIds((current) => {
+            if (current.has(next.id) === failed) return current;
+            const updated = new Set(current);
+            if (failed) updated.add(next.id);
+            else updated.delete(next.id);
+            return updated;
+          });
+        }
+      } while (analyzeAgain.current);
     } finally {
       analyzing.current = false;
+    }
+  }
+
+  /** 端末の写真に持たせた処理の設定を、ゲームの今の設定にする。変わった写真は analyzePending が処理し直す */
+  async function syncSettings() {
+    const { manager: m, sub: s } = latest.current;
+    if (!m || !s) return;
+    const next = analysisSettings(m);
+    for (const photo of await listQueuedPhotos(s, m.photoQueueKey)) {
+      if (sameSettings(settingsOf(photo), next)) continue;
+      await updateQueuedPhoto(photo.id, (current) => ({ ...current, ...next }));
     }
   }
 
@@ -116,29 +216,43 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
     }
     setCaptureError(null);
     const { roundIndex, endIndex } = m.position;
+    const id = crypto.randomUUID();
     if (m.currentEndHasPhoto) m.resetEstimates();
-    for (const photo of queued) {
-      if (photo.roundIndex === roundIndex && photo.endIndex === endIndex) await deleteQueuedPhoto(photo.id);
+    // 撮った写真を読み直すまでは、前に始まった読み直し(消す前の写真を読んでいる)の結果でも、
+    // 消す写真を処理中の形で出す
+    retaking.current = {
+      roundIndex,
+      endIndex,
+      id,
+    };
+    try {
+      setQueued((current) => current.map(hideRetaken));
+      for (const photo of await listQueuedPhotos(s, m.photoQueueKey)) {
+        if (photo.roundIndex === roundIndex && photo.endIndex === endIndex) await deleteQueuedPhoto(photo.id);
+      }
+      await addQueuedPhoto(
+        {
+          id,
+          sub: s,
+          gameKey: m.photoQueueKey,
+          roundIndex,
+          endIndex,
+          endId: null,
+          contentType: uploadable.contentType,
+          takenAt: new Date().toISOString(),
+          ...analysisSettings(m),
+          analysis: null,
+          analyzedWith: null,
+          preview: null,
+          unreadable: false,
+        },
+        uploadable.blob,
+      );
+      m.markPhoto();
+      await reloadQueued();
+    } finally {
+      retaking.current = null;
     }
-    await addQueuedPhoto(
-      {
-        id: crypto.randomUUID(),
-        sub: s,
-        gameKey: m.photoQueueKey,
-        roundIndex,
-        endIndex,
-        endId: null,
-        contentType: uploadable.contentType,
-        takenAt: new Date().toISOString(),
-        nockColor: m.gameSetup.nockColor,
-        fletchColor: m.gameSetup.fletchColor,
-        analysis: null,
-        preview: null,
-        unreadable: false,
-      },
-      uploadable.blob,
-    );
-    m.markPhoto();
     onManagerChange();
     await analyzePending();
   }
@@ -161,7 +275,6 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
   useEffect(() => {
     if (!enabled) return;
     void reloadServerPhotos();
-    void analyzePending();
     // 送り係が送り終えたら、端末の写真が消えて置き場の写真に替わる
     const onSent = () => {
       void reloadQueued();
@@ -172,6 +285,16 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
     // 開いたときに一度だけ
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
+
+  // 開いたとき・設定を変えたときに、端末の写真を今の設定で処理する
+  useEffect(() => {
+    if (!enabled) return;
+    void syncSettings()
+      .catch(() => undefined)
+      .then(analyzePending);
+    // settings は描くたびに作り直すので、中身(settingsKey)で見る
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, settingsKey]);
 
   useOnResume(() => {
     if (enabled) void analyzePending();
@@ -224,10 +347,20 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
     if (!enabled) return null;
     const local = currentLocal();
     if (local) {
+      const current = settings !== null && isAnalysisCurrent(local, settings);
+      // 処理し直しに失敗したまま処理中の形で出すと、エンドが的を押せないまま残る。前の結果があれば
+      // それを出し、無ければ読めなかった写真と同じに出して、撮り直すか手で入れてもらう
+      const failed = !current && failedIds.has(local.id);
+      // 推測がまだ入っていないエンドは、今の設定で処理し直すまで処理中として出す(前の設定の推測を入れない)。
+      // 入れ終えたエンドには推測が入り直らないので、前の結果を出したままにして、的を押せるようにする
+      const showResult =
+        current ||
+        failed ||
+        (manager !== null && !manager.needsEstimatesAt(local.roundIndex, local.endIndex));
       return {
         imageUrl: previewUrl(local),
-        result: local.analysis,
-        unreadable: local.unreadable,
+        result: showResult ? local.analysis : null,
+        unreadable: local.unreadable || (failed && local.analysis === null),
         alignment: localAlignment(local),
       };
     }
@@ -259,19 +392,19 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
     return originalUrl.current;
   }
 
-  /** 今のエンドの写真を、手で合わせた 4 点で処理し直し、推測し直した矢を返す。できなければ投げる */
+  /** 今のエンドの写真を、手で合わせた 4 点とゲームの今の設定で処理し直し、推測し直した矢を返す。できなければ投げる */
   async function realign(points: Array<Point>): Promise<PhotoResult["estimates"]> {
+    if (!settings) throw new Error("no photo");
     const local = currentLocal();
     if (local) {
-      const realigned = await analyzeQueuedPhoto(local, points);
+      const realigned = await realignQueuedPhoto(local, points, settings);
       if (!realigned?.analysis) throw new Error("photo is gone");
       await reloadQueued();
       return realigned.analysis.estimates;
     }
     const server = currentServer();
-    if (!server || !manager) throw new Error("no photo");
-    const { nockColor, fletchColor } = manager.gameSetup;
-    const processed = await reanalyzeStoredPhoto(server, { nockColor, fletchColor, alignment: points });
+    if (!server) throw new Error("no photo");
+    const processed = await reanalyzeStoredPhoto(server, { ...settings, alignment: points });
     setServerPhotos((current) => ({ ...current, [processed.end_id]: processed }));
     return processed.estimates;
   }

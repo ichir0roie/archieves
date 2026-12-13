@@ -111,7 +111,14 @@ function fromSheetRead(read: GameSheetRead): Sheet {
         recorded_at: end.recorded_at,
         comment: end.comment,
         has_photo: end.has_photo,
-        estimates_applied: false,
+        // 推測を入れた印は API に無い。写真のエンドは保存の前に推測を入れ終えている(useScoreGame の
+        // finish)ので、保存したエンドは全部入れた扱いにして、矢を全部外したエンドに推測を入れ直さない。
+        // has_photo では見分けない: 送り係が写真を送り終えるまで has_photo は false のままで、その間も
+        // 端末の写真は同じエンドの位置に残っている。新しく写真を撮ったエンドは markPhoto で戻す。
+        // 推測が一度も入らずに 0 本で保存されたエンド(前のバージョンで処理の途中に離れた・終了のときに
+        // 処理できなかった)も入れた扱いになるので、記入画面の「推測を入れる」で入れてもらう(useScoreGame の
+        // canFillEstimates)。見分けるには、推測を入れた印を API に持たせる要がある
+        estimates_applied: true,
         points: end.points.map((point) => ({
           id: point.id,
           number: point.number,
@@ -313,6 +320,11 @@ export class ScoreManager {
   /** 今のエンドの id。まだ保存していなければ null */
   get currentEndId(): number | null {
     return this.currentEnd?.id ?? null;
+  }
+
+  /** どれかのエンドに写真がある */
+  get hasPhotos(): boolean {
+    return this.sheet.rounds.some((round) => round.ends.some((end) => end.has_photo));
   }
 
   get currentEndHasPhoto(): boolean {
@@ -651,9 +663,8 @@ export class ScoreManager {
    * 写真モードでは、エンドの矢を高い点数から並べる。写真からは撃った順が分からないので、
    * 点数を高い方から記録する慣わしに合わせる。同じ点数どうしは今の順のまま
    */
-  private orderReviewedPoints() {
+  private orderReviewedPoints(points: Array<SheetPoint> = this.currentPoints) {
     if (this._photoPhase === null) return;
-    const points = this.currentPoints;
     points.sort((a, b) => b.score - a.score);
     points.forEach((point, index) => {
       point.number = index + 1;
@@ -701,8 +712,17 @@ export class ScoreManager {
   /** 今のエンドに写真を撮った印を付ける。矢が無くても、保存で空のエンドとして捨てなくなる */
   markPhoto() {
     if (!this.currentEnd) return;
+    // 読み込んだエンドは推測を入れた扱いなので、写真の無かったエンドに初めて撮ったら入れられるように戻す
+    // (撮り直しは capture が先に resetEstimates で戻している)
+    if (!this.currentEnd.has_photo) this.currentEnd.estimates_applied = false;
     this.currentEnd.has_photo = true;
     this.changed();
+  }
+
+  /** その位置のエンドに、写真の推測をまだ入れていない(矢も無い) */
+  needsEstimatesAt(roundIndex: number, endIndex: number): boolean {
+    const end = this.sheet.rounds[roundIndex]?.ends[endIndex];
+    return end !== undefined && !end.estimates_applied && end.points.length === 0;
   }
 
   /**
@@ -710,17 +730,29 @@ export class ScoreManager {
    * 矢の無いエンドに一度だけ入れ、そのあとは人が直す。全部の矢を外しても入れ直さない
    */
   applyEstimates(estimates: Array<{ x: number; y: number }>) {
-    const end = this.currentEnd;
-    if (!end || end.estimates_applied || end.points.length > 0 || estimates.length === 0) return;
+    this.applyEstimatesAt(this.roundIndex, this.endIndex, estimates);
+  }
+
+  /** applyEstimates を、写真を撮ったエンドの位置に入れる(今開いていないエンドの写真の推測) */
+  applyEstimatesAt(
+    roundIndex: number,
+    endIndex: number,
+    estimates: Array<{ x: number; y: number }>,
+  ) {
+    const round = this.sheet.rounds[roundIndex];
+    const end = round?.ends[endIndex];
+    if (!end || !this.needsEstimatesAt(roundIndex, endIndex) || estimates.length === 0) return;
     end.estimates_applied = true;
     const rules = {
-      arrowRatio: this.arrowDiameterMm / (resolveTargetType(this.targetType).sizeCm * 10),
+      arrowRatio: this.arrowDiameterMm / (resolveTargetType(round.target_type).sizeCm * 10),
       allIn: this.allIn,
       innerTen: isInnerTenBow(this.bowType),
     };
     const shotAt = new Date().toISOString();
-    for (const { x, y } of estimates.slice(0, this.endSize)) {
-      this.pushPoint({
+    for (const { x, y } of estimates.slice(0, round.end_size)) {
+      end.points.push({
+        id: null,
+        number: end.points.length + 1,
         score: scoreAtPosition(x, y, rules),
         x,
         y,
@@ -728,7 +760,7 @@ export class ScoreManager {
         shot_at: shotAt,
       });
     }
-    this.orderReviewedPoints();
+    this.orderReviewedPoints(end.points);
     this.changed();
   }
 
