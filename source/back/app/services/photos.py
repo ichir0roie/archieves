@@ -124,9 +124,20 @@ def save_analysis(
 ) -> list[str]:
     """ブラウザが処理した結果を行に書く。前の表示の画像のキーを返す(呼ぶ側がコミットのあとで消す)。
     表示の画像のキーがその写真のものでなければ DisplayKeyError、元の写真か表示の画像が
-    置き場に届いていなければ PhotoNotUploadedError"""
+    置き場に届いていなければ PhotoNotUploadedError。
+    手で合わせた行に手で合わせていない結果が来たら書かず、届いた表示の画像のキーを消すものとして返す"""
     if not is_display_key(photo, analysis.display_key):
         raise DisplayKeyError("Display key does not belong to the photo")
+    if (
+        photo.status == PhotoStatus.PROCESSED
+        and photo.alignment_points is not None
+        and analysis.alignment_points is None
+    ):
+        # 送り係が手で合わせた結果を書いた後に、写真の一覧の画面が同じ写真を自動で処理し直した結果が
+        # 届くことがある。どちらも同じ写真に何度呼ばれてもよい形なので、弾かずに今の行を返す
+        # (呼ぶ側は応答をそのまま今の行として使える)
+        logger.info("photo %s keeps the hand alignment over an automatic result", photo.id)
+        return [analysis.display_key] if analysis.display_key != photo.display_key else []
     if not storage.exists(photo.original_key) or not storage.exists(analysis.display_key):
         raise PhotoNotUploadedError()
 

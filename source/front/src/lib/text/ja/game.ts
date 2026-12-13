@@ -142,6 +142,7 @@ export const game = {
       close: "閉じる",
       convertFailed: "写真を読み込めませんでした",
       align: "的を合わせる",
+      fillEstimates: `推測した${t.arrow}を入れる`,
       alignTitle: "的を合わせる",
       alignSteps: [
         "点の無い所をなぞって、十字線の交わる所を的の中心へ運ぶ",

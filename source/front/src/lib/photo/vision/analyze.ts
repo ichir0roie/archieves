@@ -12,13 +12,13 @@
 
 import type { ArrowColor } from "@/lib/api/schemas";
 import type { Point } from "../alignment";
-import { detectArrows, findSegments, type DetectedArrow } from "./arrows";
+import { detectArrows, findSegments, targetSizeRatio, type DetectedArrow } from "./arrows";
 import { resizeArea, rgbToGray, rgbToHsv, warpPerspectiveRgba, type RgbImage } from "./image";
 import { diagonal, multiply, type Mat3 } from "./matrix";
 import { findTarget, fitFromPoints, scaleFit } from "./target";
 
 /** API に結果と一緒に残す、処理のバージョン */
-export const ANALYZER_VERSION = "web-1";
+export const ANALYZER_VERSION = "web-2";
 
 /**
  * 表示の画像の長辺(px)。スマホの写真で的が写る幅(2000〜2500px)に見合い、入力の画面のズームで
@@ -37,6 +37,11 @@ export type AnalyzeOptions = {
   fletchColor: ArrowColor | null;
   /** 人が合わせた 4 点(向きを直した元の写真の幅・高さに対する割合)。あれば的を探さずにこれで補正する */
   alignment: ReadonlyArray<Point> | null;
+  /**
+   * 的の直径(cm。ラウンドの的の種類から)。矢の写り方は的の半径に対する割合で決めているので、大きい的
+   * ほど実寸で長く・大きく見てしまう。分からなければ 80cm とみなす
+   */
+  targetDiameterCm?: number | null;
 };
 
 export type PixelAnalysis =
@@ -89,6 +94,7 @@ export function analyzePixels(decoded: RgbImage, originalWidth: number, options:
     scaleFit(fit, 1 / workScale),
     options.nockColor,
     options.fletchColor,
+    targetSizeRatio(options.targetDiameterCm),
   ).slice(0, MAX_ESTIMATES);
   return {
     rectified: true,

@@ -12,7 +12,10 @@ import {
   type ArrowColor,
   type EndPhotoRead,
 } from "@/lib/api";
+import { getCurrentUser } from "@/lib/auth/currentUser";
+import { listQueuedPhotos } from "@/lib/photo/photoStore";
 import { reanalyzeStoredPhoto } from "@/lib/photo/storedPhoto";
+import { resolveTargetType } from "@/lib/score/scoreConfig";
 import { useLoad } from "@/hooks/useLoad";
 import { useT } from "@/lib/text";
 
@@ -35,13 +38,16 @@ type PhotoItem = {
   photo: EndPhotoRead;
   roundNumber: number;
   endNumber: number;
+  targetDiameterCm: number;
+  /** 端末に控えがあり、送り係(PhotoUploadStatus)が送っている・これから送る */
+  queued: boolean;
 };
 
 /**
  * ゲームの元の写真の一覧(写真モードで撮ったもの)。並びはラウンド・エンドの順。
  * 一覧には表示の画像を出し、押すと元の写真を別のタブで開く。
  * 送り終えたのに結果の無い写真(撮った画面で結果を書けずに離れた・API が写真を処理していたころに送った)は、
- * ここでも元の写真を端末で処理して結果を書く
+ * ここでも元の写真を端末で処理して結果を書く。端末に控えのある写真は、送り係が手で合わせた結果ごと書くので触らない
  */
 function GamePhotosContent() {
   const T = useT();
@@ -49,19 +55,30 @@ function GamePhotosContent() {
 
   const loaded = useLoad(async (): Promise<{ items: PhotoItem[]; nockColor: string | null; fletchColor: ArrowColor | null }> => {
     if (!gameId) throw new Error(T.profile.scoreView.noGame);
+    // 写真の一覧より先に読む。後に読むと、一覧を読んだ後に送り終えて控えの消えた写真を、
+    // 結果の無い写真と取り違える
+    const { userId } = await getCurrentUser();
+    const queuedEndIds = new Set(
+      (await listQueuedPhotos(userId)).map((queued) => queued.endId),
+    );
     const [sheet, photos] = await Promise.all([
       getGameSheet(Number(gameId)),
       listGamePhotos(Number(gameId)),
     ]);
-    const numbers = new Map<number, { roundNumber: number; endNumber: number }>();
+    const numbers = new Map<number, { roundNumber: number; endNumber: number; targetDiameterCm: number }>();
     for (const round of sheet.rounds) {
+      const targetDiameterCm = resolveTargetType(round.target_type).sizeCm;
       for (const end of round.ends) {
-        numbers.set(end.id, { roundNumber: round.number, endNumber: end.number });
+        numbers.set(end.id, {
+          roundNumber: round.number,
+          endNumber: end.number,
+          targetDiameterCm,
+        });
       }
     }
     const items = photos.flatMap((photo) => {
       const position = numbers.get(photo.end_id);
-      return position ? [{ photo, ...position }] : [];
+      return position ? [{ photo, ...position, queued: queuedEndIds.has(photo.end_id) }] : [];
     });
     return { items, nockColor: sheet.nock_color, fletchColor: sheet.fletch_color };
   }, [gameId]);
@@ -72,10 +89,15 @@ function GamePhotosContent() {
   useEffect(() => {
     const data = loaded.data;
     if (!data) return;
-    for (const { photo } of data.items) {
-      if (photo.status !== "uploading" || requested.current.has(photo.id)) continue;
+    for (const { photo, targetDiameterCm, queued } of data.items) {
+      if (photo.status !== "uploading" || queued || requested.current.has(photo.id)) continue;
       requested.current.add(photo.id);
-      reanalyzeStoredPhoto(photo, { nockColor: data.nockColor, fletchColor: data.fletchColor, alignment: null }).then(
+      reanalyzeStoredPhoto(photo, {
+        nockColor: data.nockColor,
+        fletchColor: data.fletchColor,
+        alignment: null,
+        targetDiameterCm,
+      }).then(
         (result) => setProcessed((current) => ({ ...current, [result.id]: result })),
         () => {
           // 置き場に届いていない・読めない写真・電波が無い。次に開いたときにまた試す

@@ -285,6 +285,57 @@ def test_a_photo_is_aligned_by_hand_with_a_new_display_image(
     assert len(stored_files(photo_storage)) == 2
 
 
+def test_an_automatic_result_does_not_overwrite_a_hand_alignment(
+    client: TestClient, end, photo_storage: LocalPhotoStorage
+) -> None:
+    started = start(client, end.id)
+    upload(client, started["upload_url"], ORIGINAL)
+    upload(client, started["display"]["upload_url"], DISPLAY)
+    aligned = save(
+        client,
+        started["photo"]["id"],
+        analysis(
+            started["display"]["display_key"],
+            alignment_points=ALIGNMENT,
+            estimates=[{"x": 0.4, "y": 0.6, "confidence": 0.7}],
+        ),
+    ).json()
+    # 写真の一覧の画面が、同じ写真を自動の補正で処理し直した
+    target = client.post(
+        f"/api/v1/photos/{aligned['id']}/display", json={"content_length": len(DISPLAY)}
+    ).json()
+    upload(client, target["upload_url"], b"automatic display")
+
+    response = save(client, aligned["id"], analysis(target["display_key"]))
+
+    assert response.status_code == 200
+    kept = response.json()
+    assert kept["aligned_manually"] is True
+    assert kept["alignment_points"] == ALIGNMENT
+    assert kept["estimates"] == [{"x": 0.4, "y": 0.6, "confidence": 0.7}]
+    assert client.get(f"/api/v1{kept['display_url']}").content == DISPLAY
+    # 使わない表示の画像は消す
+    assert sorted(p.read_bytes() for p in stored_files(photo_storage)) == sorted(
+        [ORIGINAL, DISPLAY]
+    )
+
+
+def test_a_hand_alignment_overwrites_an_automatic_result_and_realigns_again(
+    client: TestClient, end
+) -> None:
+    photo = processed_photo(client, end)
+    for points in (ALIGNMENT, [[0.5, 0.1], [0.9, 0.5], [0.5, 0.9], [0.1, 0.5]]):
+        target = client.post(
+            f"/api/v1/photos/{photo['id']}/display", json={"content_length": len(DISPLAY)}
+        ).json()
+        upload(client, target["upload_url"], DISPLAY)
+        response = save(
+            client, photo["id"], analysis(target["display_key"], alignment_points=points)
+        )
+        assert response.status_code == 200
+        assert response.json()["alignment_points"] == points
+
+
 def test_alignment_points_are_derived_from_the_automatic_rectification(
     client: TestClient, s: Session, end
 ) -> None:

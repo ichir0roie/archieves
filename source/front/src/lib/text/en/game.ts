@@ -143,6 +143,7 @@ export const game: typeof ja = {
       close: "Close",
       convertFailed: "Could not load the photo",
       align: "Align target",
+      fillEstimates: "Enter estimated arrows",
       alignTitle: "Align the target",
       alignSteps: [
         "Drag anywhere off the points to bring the crossing of the crosshair onto the center of the target",

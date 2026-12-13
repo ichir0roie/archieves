@@ -3,9 +3,12 @@
  *
  * 矢は、色の目立つノックから軸(暗い直線)をたどって見つける。
  * 1. ノックの色の小さな塊を取る。色はゲームのノックの色(本人の矢の写真から測った色)の近く。
- *    決めていなければ(写真モードの前に始めた古いゲーム)、よくある蛍光の緑・オレンジ・ピンク
- * 2. 塊ごとに、ノックの延長線上に乗った線分(LSD)を集めて軸の向きを決める。刺さった点はノックより
- *    的の側にあるので、ノックから的の中心への向きに近いものだけを見る。
+ *    決めていなければ(写真モードの前に始めた古いゲーム)、よくある蛍光の緑・オレンジ・ピンク。
+ *    測った色のときは、明度の下限を何段か変えて探し、合わせる(日陰のノックと、赤の帯の上のノック)
+ * 2. 塊ごとに、ノックの延長線上に乗った線分(LSD)を集め、線分の向きの多数決で軸の向きの候補を決める。
+ *    刺さった点はノックより的の側にあるので、ノックから的の中心への向きに近いものだけを見る。
+ *    いちばん重い向きが軸とは限らない(ノックの方を向いていない短い線分の寄せ集め)ので、
+ *    重い順に何本かたどり、いちばん確からしいものを採る。
  *    たどれなかったノックは、たどれた軸の直線が集まる点(矢の向きの消失点)への向きでたどり直す。
  *    的の中心の近くのノックは、中心への向きが軸の向きと大きくずれるため
  * 3. 軸の向きは、乗った線分に直線を当て直して決める(粗い向きのままだと、遠くの軸が幅から外れて
@@ -14,12 +17,21 @@
  *    刺さった点とする。羽根・印字・黒の帯の上で途切れて見える軸を越え、的の面に出たら止まる。
  *    軸と向きの違う短い線分(穴の縁)は数えないので、穴だらけの金・赤の帯で先まで行き過ぎない
  * 5. 羽根の色が決まっていれば、ノックの近くに羽根の色があるものを確からしくする
- * 6. 確からしい順に並べ、先に選んだものとほぼ同じ所の推測(同じ矢)を除く
+ * 6. 刺さった点が 1 点の帯の内の縁より外のものは、1 点の帯を含めて捨てる。1 点の矢と M は本人が手で入れる
+ * 7. 確からしい順に並べ、先に選んだものとほぼ同じ所の推測(同じ矢)を除く
+ *
+ * 長さ・大きさは的の半径に対する割合で決めているが、矢の実寸は的の大きさによらない。大きい的
+ * (122cm)では、軸の長さの上限(票を取る範囲・たどれる最短もこれに連なる)とノックの大きさの下限だけを、
+ * 的の直径の比(80cm / 直径)で縮める。軸の幅・確からしさの基準(confidenceOf)・ノックをまとめる距離・
+ * 羽根を探す窓・ノックの大きさの上限は、的の半径に対する割合のまま。
  *
  * 刺さった点は的に対する割合(target.ts)に直して返す。人が直す下書きなので、
  * 見つけたものを確からしい順に並べて返し、本数で切るのは呼ぶ側(画面)に任せる。
  *
  * 数字は、手で付けた正解と比べて決めた(scripts/photo-eval.ts)。変えたらそれで確かめる。
+ * ただし photo-eval の写真はノックがどれも緑で、赤の帯・金・畳と色が重ならない。赤・オレンジの
+ * ノックの数字(明度の段・色相・彩度の幅)は photo-eval では確かめられないので、赤・オレンジの
+ * ノックの写真でも確かめる
  */
 
 import type { ArrowColor } from "@/lib/api/schemas";
@@ -53,14 +65,28 @@ const DEFAULT_NOCK_COLORS: ArrowColor[] = ["green", "orange", "pink"];
  */
 const NOCK_HUE_RANGE = 10;
 const NOCK_MIN_SATURATION_RATIO = 0.5;
-const NOCK_MIN_VALUE_RATIO = 0.45;
+/**
+ * 明度の下限(測った値の割合)。低い段だけでは、赤の帯の上のオレンジ・赤のノックが帯とつながり、
+ * 塊が大きすぎて捨てられる(曇りの日は影で切れないので起きやすい)。高い段でも探して合わせる。
+ *
+ * 帯とノックを分けるのは明度の絶対値(帯は曇りで 160〜195、晴れると 185〜237)なのに、下限は測った
+ * 色の明度の割合で決まる。測った色が暗い・晴れて帯が明るい日は 0.8 の段でも帯の中に入るので、
+ * 測った色より明るい段まで重ねる。帯が測った色よりも明るい写真では、どの段でも分かれない
+ */
+const NOCK_MIN_VALUE_RATIOS = [
+  0.45,
+  0.8,
+  1.0,
+  1.08,
+];
 /** これより彩度の低い色(白・黒・灰)は色相が決まらないので、明るさで探す */
 export const ACHROMATIC_SATURATION = 60;
 /**
- * 刺さった点が的の中心からこれより遠い(的に対する割合)ものは、矢でない(台・背景の色の塊から
- * たどった線)とみなす。的紙の外の畳に刺さった矢までは拾う
+ * 刺さった点が的の中心からこれより遠い(的に対する割合)ものは捨てる。0.45 は 1 点の帯の内の縁。
+ * 外周に刺さった推測は、ほとんどが矢でない(畳などノックに似た色の塊から、的紙の縁や外周の
+ * 円の線をたどったもの)。外周の矢と M は本人が手で入れる
  */
-const MAX_ENTRY_DISTANCE = 0.62;
+const MAX_ENTRY_DISTANCE = 0.45;
 /** 軸をたどるときの刻み(px)と、軸の見えない所 1 刻みの重み(見えている所は 1) */
 const TRACE_STEP_PX = 2.0;
 const SHAFT_GAP_COST = 0.4;
@@ -68,7 +94,10 @@ const SHAFT_GAP_COST = 0.4;
 const DUPLICATE_DISTANCE = 0.01;
 /** たどる向きと、ノックから的の中心への向きの差の上限(度) */
 const MAX_OUTWARD_ANGLE = 60;
-/** 写真の上の軸の長さの上限と、線分を軸に乗っているとみなす幅(的の半径に対する割合) */
+/**
+ * 写真の上の軸の長さの上限と、線分を軸に乗っているとみなす幅(的の半径に対する割合)。
+ * 長さは 80cm の的でのもの(大きい的では的の直径の比で縮める)
+ */
 const MAX_SHAFT_LENGTH = 1.3;
 const SHAFT_TOLERANCE = 0.012;
 /** 線分を軸の縁とみなす、軸の向きとの角の上限(度)。3〜8 度で結果はほとんど変わらない */
@@ -85,6 +114,19 @@ const SHAFT_REFIT_WIDENING = [1.5, 1.0];
 const VANISHING_MIN_SPREAD = 0.02;
 /** 消失点からこれより近い(的の半径に対する割合)ノックは、カメラの方を向いた矢で、軸の向きが決まらない */
 const VANISHING_NEAR = 0.1;
+/**
+ * 軸の向きの候補を、多数決の重い順にいくつたどるか。隣り合う向き(MIN_VOTE_PEAK_GAP 刻み以内)は
+ * 同じ山とみなして飛ばす
+ */
+const MAX_VOTE_PEAKS = 3;
+const MIN_VOTE_PEAK_GAP = 2;
+/** 向きの多数決の刻みの数(5 度刻みで一周) */
+const BUCKETS = 72;
+/** ノックの塊の面積の下限・上限(的の半径に対する割合の 2 乗)。下限は 80cm の的でのもの */
+const MIN_NOCK_SIZE = 0.012;
+const MAX_NOCK_SIZE = 0.12;
+/** 長さ・大きさの基準の的の直径(cm)。これより小さい的は確かめていないので、80cm の的と同じに見る */
+const REFERENCE_TARGET_CM = 80;
 /** LSD の線分のうち、これより短いものは軸に使わない(px) */
 const MIN_SEGMENT_PX = 12;
 
@@ -133,14 +175,14 @@ function hexToHsv(hex: string): [number, number, number] {
 }
 
 /** 測ったノックの色(#rrggbb)の近くの、HSV の範囲 */
-export function nockRanges(hex: string): HsvRange[] {
+export function nockRanges(hex: string, valueRatio: number = NOCK_MIN_VALUE_RATIOS[0]): HsvRange[] {
   const [h, s, v] = hexToHsv(hex);
   if (s < ACHROMATIC_SATURATION) {
     // 白は明るい所、黒は暗い所。間の灰は明るさの近くだけ
     return [[[0, 0, Math.max(0, v - 60)], [180, ACHROMATIC_SATURATION, Math.min(255, v + 60)]]];
   }
   const lowS = Math.max(70, Math.round(s * NOCK_MIN_SATURATION_RATIO));
-  const lowV = Math.max(70, Math.round(v * NOCK_MIN_VALUE_RATIO));
+  const lowV = Math.min(255, Math.max(70, Math.round(v * valueRatio)));
   const lowH = h - NOCK_HUE_RANGE;
   const highH = h + NOCK_HUE_RANGE;
   // 色相は 0 と 180 がつながっている(赤)
@@ -159,11 +201,14 @@ export function nockRanges(hex: string): HsvRange[] {
   return [[[lowH, lowS, lowV], [highH, 255, 255]]];
 }
 
-/** ノックらしい塊の中心。大きさは的の大きさとの比で絞り、光で割れた一つのノックはまとめる */
-export function findNocks(hsv: HsvImage, fit: TargetFit, ranges: HsvRange[]): Vec[] {
+/**
+ * ノックらしい塊の中心。大きさは的の大きさとの比で絞り、光で割れた一つのノックはまとめる。
+ * sizeRatio は的の直径の比(80cm / 直径)。大きい的ではノックが小さく写るので、下限を縮める
+ */
+export function findNocks(hsv: HsvImage, fit: TargetFit, ranges: HsvRange[], sizeRatio: number = 1): Vec[] {
   const components = connectedComponents(open2x2(rangeMask(hsv, ranges)));
-  const low = (fit.radius * 0.012) ** 2;
-  const high = (fit.radius * 0.12) ** 2;
+  const low = (fit.radius * MIN_NOCK_SIZE * sizeRatio) ** 2;
+  const high = (fit.radius * MAX_NOCK_SIZE) ** 2;
   const blobs: Array<[number, number, number]> = [];
   for (let label = 1; label < components.count; label++) {
     const area = components.area[label];
@@ -205,6 +250,15 @@ function angleGap(a: number, b: number): number {
   return Math.abs((((degrees + 180) % 360) + 360) % 360 - 180);
 }
 
+/** 軸の向きを決める線分の票 */
+type Vote = {
+  /** 線分そのものの向き(ノックから遠ざかる向き) */
+  angle: number;
+  /** ノックから線分の遠い端への向き */
+  towardFar: number;
+  length: number;
+};
+
 export type Trace = {
   /** 刺さった点(画像の px) */
   end: Vec;
@@ -214,18 +268,22 @@ export type Trace = {
   covered: number;
 };
 
-/** ノックから伸びる軸をたどる。たどれなければ null */
+/**
+ * ノックから伸びる軸をたどる。たどれなければ null。
+ * radius は、向きの候補ごとにたどった軸の確からしさ(confidenceOf)を比べる基準の的の半径(px)
+ */
 export function traceShaft(
   nock: Vec,
   segments: Segments,
   maxLength: number,
   tolerance: number,
   center: Vec,
+  radius: number = maxLength / MAX_SHAFT_LENGTH,
 ): Trace | null {
   const [nx, ny] = nock;
   // 刺さった点はノックより的の側にある。的から遠ざかる向き(畳の筋・台の縁)はたどらない
   const inward = Math.atan2(center[1] - ny, center[0] - nx);
-  const candidates: Array<[number, number]> = [];
+  const votes: Vote[] = [];
   for (let i = 0; i < segments.length; i += 4) {
     const x1 = segments[i];
     const y1 = segments[i + 1];
@@ -239,34 +297,93 @@ export function traceShaft(
     // 線分の近い端が、ノックから遠い端へ向かう直線の近くにある(ノックの延長線上の線分)
     const offset = Math.abs((nearX - nx) * Math.sin(angle) - (nearY - ny) * Math.cos(angle));
     if (offset > tolerance || angleGap(angle, inward) > MAX_OUTWARD_ANGLE) continue;
-    candidates.push([angle, Math.max(d1, d2) - Math.min(d1, d2)]);
+    // 投票は線分そのものの向きで行う。ノックから遠い端への角は、ノックの近くの線分ほど軸から振れ、
+    // 多数決の向きが数度ずれる
+    votes.push({
+      angle: Math.atan2(farY - nearY, farX - nearX),
+      towardFar: angle,
+      length: Math.max(d1, d2) - Math.min(d1, d2),
+    });
   }
-  if (candidates.length === 0) return null;
-  // 5 度刻みの向きごとに線分の長さを足し、いちばん重い向きを軸の向きとする
-  const bucket = (angle: number) => Math.round((angle * 180) / Math.PI / 5);
+  if (votes.length === 0) return null;
+  // 5 度刻みの向きごとに線分の長さを足し、隣の刻みの半分を足したものを重さとする。
+  // 刻みは ±180 度でつながっている(真左の向きが -36 と 36 の二つに割れないよう、-36 は 36 に寄せる)
+  const bucket = (angle: number) => {
+    const key = Math.round((angle * 180) / Math.PI / 5);
+    return key === -BUCKETS / 2 ? BUCKETS / 2 : key;
+  };
+  const wrap = (key: number) => (key > BUCKETS / 2 ? key - BUCKETS : key <= -BUCKETS / 2 ? key + BUCKETS : key);
+  const gap = (a: number, b: number) => Math.min(Math.abs(a - b), BUCKETS - Math.abs(a - b));
   const weights = new Map<number, number>();
-  for (const [angle, length] of candidates) {
+  for (const { angle, length } of votes) {
     const key = bucket(angle);
     weights.set(key, (weights.get(key) ?? 0) + length);
   }
-  let best = 0;
-  let bestWeight = -Infinity;
-  for (const [key, weight] of weights) {
-    const score = weight + ((weights.get(key - 1) ?? 0) + (weights.get(key + 1) ?? 0)) / 2;
-    if (score > bestWeight) {
-      best = key;
-      bestWeight = score;
+  // 安定なソートなので、同じ重さなら先に見つけた向き
+  const peaks = [...weights.keys()]
+    .map((key): [number, number] => [
+      key,
+      (weights.get(key) ?? 0) + ((weights.get(wrap(key - 1)) ?? 0) + (weights.get(wrap(key + 1)) ?? 0)) / 2,
+    ])
+    .sort((a, b) => b[1] - a[1]);
+  // いちばん重い向きが軸とは限らない(ノックの方を向いていない短い線分の寄せ集め)。重い順に
+  // いくつかたどり、いちばん確からしいものを採る
+  const tried: number[] = [];
+  let best: Trace | null = null;
+  let bestConfidence = -Infinity;
+  for (const [key] of peaks) {
+    if (tried.length >= MAX_VOTE_PEAKS) break;
+    if (tried.some((k) => gap(k, key) <= MIN_VOTE_PEAK_GAP)) continue;
+    tried.push(key);
+    const chosen = votes.filter(({ angle }) => gap(bucket(angle), key) <= 1);
+    // 線分の向きの直線はノックを通すので、ノックの塊の中心が軸から数 px ずれると、軸と平行に外れて
+    // 軸の線分を拾わない。そのときはノックから線分の遠い端への向きでたどり直す
+    const trace =
+      followShaft(
+        nock,
+        segments,
+        maxLength,
+        tolerance,
+        meanAngle(chosen, (vote) => vote.angle),
+      ) ??
+      followShaft(
+        nock,
+        segments,
+        maxLength,
+        tolerance,
+        meanAngle(chosen, (vote) => vote.towardFar),
+      );
+    if (trace === null) continue;
+    const confidence = confidenceOf(trace.length, trace.covered, radius);
+    if (confidence > bestConfidence) {
+      best = trace;
+      bestConfidence = confidence;
     }
   }
-  const chosen = candidates.filter(([angle]) => Math.abs(bucket(angle) - best) <= 1).map(([angle]) => angle);
-  const angle = Math.atan2(
-    chosen.reduce((sum, a) => sum + Math.sin(a), 0) / chosen.length,
-    chosen.reduce((sum, a) => sum + Math.cos(a), 0) / chosen.length,
+  return best;
+}
+
+/** 票の向きの平均。長い線分ほど向きが確かなので、長さで重み付けする */
+function meanAngle(votes: Vote[], angleOf: (vote: Vote) => number): number {
+  return Math.atan2(
+    votes.reduce((sum, vote) => sum + vote.length * Math.sin(angleOf(vote)), 0),
+    votes.reduce((sum, vote) => sum + vote.length * Math.cos(angleOf(vote)), 0),
   );
+}
+
+/** ノックから angle の向きに軸をたどる。たどれなければ null */
+function followShaft(
+  nock: Vec,
+  segments: Segments,
+  maxLength: number,
+  tolerance: number,
+  angle: number,
+): Trace | null {
+  const [nx, ny] = nock;
   let ux = Math.cos(angle);
   let uy = Math.sin(angle);
-  // 多数決の向きは 5 度刻みで粗く、遠くの軸が幅から外れて途中で止まる。直線に乗った線分の端へ
-  // 直線を当て直す(広めの幅で拾ってから、狭めの幅で)
+  // 多数決の向きは刻みの中の線分の平均で、軸から少しずれることがある。ずれたままだと遠くの軸が
+  // 幅から外れて途中で止まるので、直線に乗った線分の端へ直線を当て直す(広めの幅で拾ってから、狭めの幅で)
   let ox = nx;
   let oy = ny;
   for (const widen of SHAFT_REFIT_WIDENING) {
@@ -464,17 +581,47 @@ function unit(start: Vec, end: Vec): Vec {
   return [(end[0] - start[0]) / length, (end[1] - start[1]) / length];
 }
 
-/** 見つけた矢を、確からしい順に。nockColor は測ったノックの色(#rrggbb) */
+/**
+ * 的の直径から、長さ・大きさを縮める比(80cm / 直径)。80cm より小さい的は確かめていないので縮めも
+ * 伸ばしもしない。分からなければ 1
+ */
+export function targetSizeRatio(targetDiameterCm: number | null | undefined): number {
+  if (!targetDiameterCm || !(targetDiameterCm > 0)) return 1;
+  return Math.min(1, REFERENCE_TARGET_CM / targetDiameterCm);
+}
+
+/**
+ * 見つけた矢を、確からしい順に。nockColor は測ったノックの色(#rrggbb)。
+ * sizeRatio は的の直径の比(targetSizeRatio)
+ */
 export function detectArrows(
   hsv: HsvImage,
   segments: Segments,
   fit: TargetFit,
   nockColor: string | null,
   fletchColor: ArrowColor | null,
+  sizeRatio: number = 1,
 ): DetectedArrow[] {
-  const ranges = nockColor ? nockRanges(nockColor) : DEFAULT_NOCK_COLORS.flatMap((color) => COLOR_RANGES[color]);
-  const nocks = findNocks(hsv, fit, ranges);
-  const maxLength = fit.radius * MAX_SHAFT_LENGTH;
+  const nocks: Vec[] = [];
+  // 無彩色のノックは明度の段を使わず、明るいノックは上の段で明度の下限が 255 に揃うので、同じ範囲が並ぶ。
+  // 同じ範囲は同じノックしか出さないので、一度だけ回す
+  const rangeSets = nockColor
+    ? [
+        ...new Map(
+          NOCK_MIN_VALUE_RATIOS.map((ratio) => {
+            const ranges = nockRanges(nockColor, ratio);
+            return [JSON.stringify(ranges), ranges] as const;
+          }),
+        ).values(),
+      ]
+    : [DEFAULT_NOCK_COLORS.flatMap((color) => COLOR_RANGES[color])];
+  for (const ranges of rangeSets) {
+    for (const nock of findNocks(hsv, fit, ranges, sizeRatio)) {
+      // 低い段で拾えたノックは、高い段でもほぼ同じ所に出る。同じノックを二度たどらない
+      if (nocks.every((n) => Math.hypot(n[0] - nock[0], n[1] - nock[1]) >= fit.radius * 0.04)) nocks.push(nock);
+    }
+  }
+  const maxLength = fit.radius * MAX_SHAFT_LENGTH * sizeRatio;
   const tolerance = Math.max(3, fit.radius * SHAFT_TOLERANCE);
   const center: Vec = [fit.centerX, fit.centerY];
   const toTarget = (point: Vec) => project(fit.homography, point[0], point[1]);
@@ -483,7 +630,7 @@ export function detectArrows(
     return Math.hypot(x - 0.5, y - 0.5) <= MAX_ENTRY_DISTANCE;
   };
 
-  const traced = nocks.map((nock) => traceShaft(nock, segments, maxLength, tolerance, center));
+  const traced = nocks.map((nock) => traceShaft(nock, segments, maxLength, tolerance, center, fit.radius));
   // 写真の軸は、どれも矢の向きの消失点へ向かって伸びる。的の中心の近くのノックは、中心への向きが
   // 軸の向きと大きくずれてたどれないので、たどれた軸から求めた消失点へ向かってたどり直す
   const vanishing = vanishingPoint(
@@ -497,7 +644,7 @@ export function detectArrows(
     nocks.forEach((nock, i) => {
       if (traced[i] !== null) return;
       if (Math.hypot(nock[0] - vanishing[0], nock[1] - vanishing[1]) <= fit.radius * VANISHING_NEAR) return;
-      traced[i] = traceShaft(nock, segments, maxLength, tolerance, vanishing);
+      traced[i] = traceShaft(nock, segments, maxLength, tolerance, vanishing, fit.radius);
     });
   }
   const arrows: DetectedArrow[] = [];
