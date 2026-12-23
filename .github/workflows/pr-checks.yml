@@ -1,0 +1,112 @@
+# プルリクごとに、網羅テスト(.claude/docs/testing.md)と同じもの(型・lint・pytest・E2E)を回す。
+# デプロイはしない(main・develop へのマージで deploy-api.yml と Amplify が行う)。
+# 秘密・変数・本番の db は使わない。テストの db は infra_local/postgres.sh が Docker で用意する空の PostgreSQL。
+name: pr-checks
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  back:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: source/back
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: install
+        run: |
+          pipx install 'uv>=0.9'
+          ../../.claude/scripts/setup-dev-env.sh backend
+
+      - name: ruff
+        run: .venv/bin/python -m ruff check .
+
+      - name: pyright
+        if: ${{ !cancelled() }}
+        run: npx -y pyright --pythonpath .venv/bin/python
+
+      - name: pytest
+        if: ${{ !cancelled() }}
+        run: .venv/bin/python -m pytest -q -p no:warnings
+
+  front:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: source/front
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: npm ci
+
+      - name: typecheck
+        run: npm run typecheck
+
+      - name: lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+
+  # playwright.config.ts が `npm run build` してから起こすので、ビルドが通るかもここで確かめる
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: install
+        run: |
+          pipx install 'uv>=0.9'
+          .claude/scripts/setup-dev-env.sh all
+          cd source/front && npx playwright install --with-deps chromium
+
+      - name: start api
+        working-directory: source/back
+        run: |
+          nohup .venv/bin/python debug/test_env/run_test_api_server.py > "$RUNNER_TEMP/api.log" 2>&1 &
+          curl --silent --show-error --output /dev/null --retry 60 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/ \
+            || { cat "$RUNNER_TEMP/api.log"; exit 1; }
+
+      - name: e2e
+        working-directory: source/front
+        run: npm run test:e2e -- --reporter=list
+
+      - name: api log
+        if: ${{ failure() }}
+        run: tail -n 100 "$RUNNER_TEMP/api.log"
+
+  infra:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: npm ci
+
+      - name: typecheck
+        run: npm run typecheck
