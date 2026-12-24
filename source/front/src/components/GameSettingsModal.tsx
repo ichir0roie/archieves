@@ -54,6 +54,7 @@ export default function GameSettingsModal(props: Props) {
           draft={draft}
           onChange={setDraft}
           minSizes={props.minSizes}
+          recording
         />
       </div>
     </Modal>

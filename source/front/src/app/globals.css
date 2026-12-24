@@ -374,6 +374,15 @@ body:has(.score-entry) { background: var(--panel); }
 .swatch-purple { background: #8a3fd1; }
 .swatch-pink { background: #ff4fa8; }
 
+/* 照準の目盛り帳。設定の画面の距離の下に出す一行(SightMarkLine)と、一覧の画面(app/sight-marks) */
+.sight-mark-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; min-height: 36px; }
+.sight-mark-line button { padding: 0.3rem 0.5rem; color: var(--accent); }
+.sight-mark-head { display: flex; align-items: center; gap: 0.75rem; }
+.sight-mark-distance { flex: none; font-weight: 600; color: var(--muted); }
+.sight-mark-value { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
+.sight-mark-history { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.sight-mark-history button { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; width: 100%; min-height: 36px; align-items: center; padding: 0.3rem 0; text-align: left; overflow-wrap: anywhere; }
+
 /* 書かなくてもよいゲームの状況(GameConditionFields)。閉じた一行に、見出しと今の値だけを出す */
 .conditions { border: 1px solid var(--line); border-radius: 8px; }
 .conditions > summary { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.4rem 0.7rem; cursor: pointer; }

@@ -17,6 +17,7 @@ from app.core.scoring import MAX_RING_SCORE, MISS_SCORE, X_SCORE
 from app.core.target_types import get_target_type
 from app.crud.game import point_cm
 from app.db.models.game_model import End, Game, Point, Round
+from app.db.models.sight_mark_model import SightMark
 from app.db.models.system_model import User
 from mods.factory_db import FactorySession
 
@@ -175,6 +176,18 @@ def create_user_history(user: User, years: int = 5, seed: int | None = None) -> 
                 }
             )
     s.execute(insert(Point), points)
+    # 目盛り帳は、距離ごとに何度か合わせ直した形にする
+    s.add_all(
+        SightMark(
+            user_id=user.id,
+            bow_type=bow_type,
+            distance_m=distance_m,
+            value=f"{distance_m / 15 + rng.uniform(-0.3, 0.3):.1f}",
+            recorded_on=today - timedelta(days=days_ago),
+        )
+        for distance_m, _, _ in ROUND_KINDS
+        for days_ago in (200, 90, 10)
+    )
     s.commit()
     logger.info(
         f"{user.sub} に {start}〜{today} の試合 {len(games)}・ラウンド {len(rounds)}"

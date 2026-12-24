@@ -14,6 +14,7 @@ import {
   useMenuPosition,
   type MenuPosition,
 } from "@/lib/menuPosition";
+import { SIGHT_MARKS_PATH } from "@/lib/score/sightMarks";
 import { LOCALES, saveLocale, useLocale, useT } from "@/lib/text";
 
 export default function Page() {
@@ -73,6 +74,11 @@ export default function Page() {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="panel stack tight">
+        <h2>{T.settings.tools.title}</h2>
+        <Link href={SIGHT_MARKS_PATH}>{T.settings.tools.sightMarks}</Link>
       </section>
 
       <section className="panel stack tight">

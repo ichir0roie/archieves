@@ -16,5 +16,6 @@ from mods.factory_db.models import (  # noqa: F401
     RegionFactory,
     RoundCommentFactory,
     RoundFactory,
+    SightMarkFactory,
     UserFactory,
 )

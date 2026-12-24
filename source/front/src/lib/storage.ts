@@ -1,3 +1,4 @@
+import type { SightMarkRead } from "@/lib/api/schemas";
 import {
   currentNockColor,
   currentTargetTypeId,
@@ -158,6 +159,29 @@ export function subscribeCachedAppUser(onChange: () => void): () => void {
     window.removeEventListener(APP_USER_EVENT, onChange);
     window.removeEventListener("storage", onChange);
   };
+}
+
+/** 照準の目盛り帳の控え(hooks/useSightMarks.ts)。同じ端末の別の人の値を出さないよう、sub ごとに分ける */
+function sightMarksKey(sub: string) {
+  return `sightMarks:${sub}`;
+}
+
+export function loadSightMarksCache(sub: string): Array<SightMarkRead> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(sightMarksKey(sub)) ?? "[]");
+    return Array.isArray(parsed) ? (parsed as Array<SightMarkRead>) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSightMarksCache(sub: string, marks: Array<SightMarkRead>) {
+  try {
+    if (marks.length === 0) localStorage.removeItem(sightMarksKey(sub));
+    else localStorage.setItem(sightMarksKey(sub), JSON.stringify(marks));
+  } catch {
+    // 保存できなければ、設定の画面に前回の値が出ないだけ
+  }
 }
 
 const INPUT_MODE_KEY = "inputMode";

@@ -5857,6 +5857,131 @@
         }
       }
     },
+    "/api/v1/sight-marks": {
+      "get": {
+        "tags": [
+          "sight-marks"
+        ],
+        "summary": "List Sight Marks",
+        "description": "弓・距離ごとに、新しい日が先。今の値は、その弓・距離の先頭",
+        "operationId": "list_sight_marks_api_v1_sight_marks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SightMarkRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Sight Marks Api V1 Sight Marks Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "sight-marks"
+        ],
+        "summary": "Save Sight Mark",
+        "description": "弓・距離・日の行を書く。同じ日の行があれば上書きし、日が違えば前の行は残る",
+        "operationId": "save_sight_mark_api_v1_sight_marks_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SightMarkWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SightMarkRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sight-marks/{sight_mark_id}": {
+      "delete": {
+        "tags": [
+          "sight-marks"
+        ],
+        "summary": "Delete Sight Mark",
+        "operationId": "delete_sight_mark_api_v1_sight_marks__sight_mark_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "sight_mark_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Sight Mark Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/access-tokens": {
       "get": {
         "tags": [
@@ -10402,6 +10527,100 @@
         ],
         "title": "SharedGameRead",
         "description": "スコアの公開ページ(GET /public/scores)に出すゲーム。\n\nログインしていない人にも返すので、持ち主は名前だけを載せ、入力の画面の印(client_key)などは載せない。"
+      },
+      "SightMarkRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "bow_type": {
+            "type": "string",
+            "title": "Bow Type"
+          },
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recorded_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Recorded On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "bow_type",
+          "distance_m",
+          "value",
+          "note",
+          "recorded_on"
+        ],
+        "title": "SightMarkRead"
+      },
+      "SightMarkWrite": {
+        "properties": {
+          "bow_type": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Bow Type"
+          },
+          "distance_m": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Distance M"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Value"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recorded_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Recorded On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bow_type",
+          "distance_m",
+          "value",
+          "recorded_on"
+        ],
+        "title": "SightMarkWrite",
+        "description": "目盛り帳に書く一行。同じ弓・距離・日の行があれば上書きする。"
       },
       "UserCreate": {
         "properties": {
