@@ -1,4 +1,5 @@
 import type { ArrowColor, BowType } from "@/lib/api/schemas";
+import { NO_CONDITIONS, isValidConditions, type GameConditions } from "./conditions";
 
 /**
  * archieves-api's Round carries end_size/round_size/distance_m/target_type
@@ -171,7 +172,7 @@ export function isBowType(value: unknown): value is BowType {
  * pre-recording setup screen (see /game/setup), applied to every round
  * ScoreManager creates for the resulting game.
  */
-export interface RoundSetup {
+export interface RoundSetup extends GameConditions {
   /** BOW_TYPES の id、またはその他で入力した名前 */
   bowType: string;
   distanceM: number;
@@ -257,6 +258,7 @@ export const DEFAULT_ROUND_SETUP: RoundSetup = {
   nockColor: null,
   fletchColor: null,
   place: null,
+  ...NO_CONDITIONS,
 };
 
 function isBowName(value: unknown): value is string {
@@ -287,6 +289,7 @@ export function isValidRoundSetup(setup: RoundSetup): boolean {
     (setup.nockColor === null || isNockColor(setup.nockColor)) &&
     isArrowColorOrNull(setup.fletchColor) &&
     isPlaceOrNull(setup.place) &&
+    isValidConditions(setup) &&
     isSelectableTargetType(setup.targetType)
   );
 }

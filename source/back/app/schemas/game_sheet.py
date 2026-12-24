@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.core.arrow_colors import ArrowColor
 from app.core.comments import MAX_COMMENT_LENGTH
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
 from app.core.scoring import (
     MISS_SCORE,
     X_SCORE,
@@ -115,6 +116,10 @@ class GameSheetRead(ResponseModel):
     fletch_color: ArrowColor | None
     # スコアの公開ページ(SharedGameRead)には載せない(いつもの練習場所を他人に知らせないため)
     place: str | None
+    venue: Venue | None
+    weather: Weather | None
+    wind_speed: WindSpeed | None
+    wind_direction: WindDirection | None
     match_id: str | None
     comment: str | None
     # AI(Claude Code など)の指摘・改善点。本人にだけ返し、

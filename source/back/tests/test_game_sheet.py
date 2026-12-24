@@ -310,6 +310,33 @@ def test_the_place_is_kept_per_game_and_can_be_left_out(client: TestClient) -> N
     assert _save(client, _sheet([], id=saved["id"], place=None))["place"] is None
 
 
+CONDITIONS = {
+    "venue": "outdoor",
+    "weather": "cloudy",
+    "wind_speed": "light",
+    "wind_direction": "left",
+}
+
+
+def test_the_conditions_are_kept_per_game_and_can_be_left_out(client: TestClient) -> None:
+    saved = _save(client, _sheet([]))
+    assert {name: saved[name] for name in CONDITIONS} == dict.fromkeys(CONDITIONS)
+
+    updated = _save(client, _sheet([], id=saved["id"], **CONDITIONS))
+    assert {name: updated[name] for name in CONDITIONS} == CONDITIONS
+    game = client.get(f"/api/v1/games/{saved['id']}").json()
+    assert {name: game[name] for name in CONDITIONS} == CONDITIONS
+
+    # 一つだけ消せる。送らなかった欄は今のまま
+    cleared = _save(client, _sheet([], id=saved["id"], weather=None))
+    assert {name: cleared[name] for name in CONDITIONS} == {**CONDITIONS, "weather": None}
+
+
+@pytest.mark.parametrize("name", list(CONDITIONS))
+def test_an_unknown_condition_is_rejected(client: TestClient, name: str) -> None:
+    assert client.put(SHEET_URL, json=_sheet([], **{name: "typhoon"})).status_code == 422
+
+
 @pytest.mark.parametrize("place", ["", "  ", "あ" * 51])
 def test_a_blank_or_too_long_place_is_rejected(client: TestClient, place: str) -> None:
     assert client.put(SHEET_URL, json=_sheet([], place=place)).status_code == 422

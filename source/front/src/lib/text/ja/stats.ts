@@ -48,7 +48,13 @@ export const stats = {
       roundSize: `${t.end}数`,
       gameSize: `${t.round}数`,
       place: t.place,
+      venue: t.venue,
+      weather: t.weather,
+      windSpeed: t.windSpeed,
+      windDirection: t.windDirection,
     },
+    conditions: `${t.place}・${t.weather}・${t.wind}で絞る`,
+    conditionsHint: `選ぶと、それを書いた${t.game}だけになります`,
   },
   ranking: {
     title: t.ranking,

@@ -5,6 +5,7 @@ from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.orm import Session
 
 from app.core.bow_types import BowType
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
 from app.core.scoring import scored_value_column
 from app.core.visibility import can_view_profile
 from app.crud import user as user_crud
@@ -31,6 +32,10 @@ class GameKindFilter:
     round_size: int | None = None
     game_size: int | None = None
     place: str | None = None
+    venue: Venue | None = None
+    weather: Weather | None = None
+    wind_speed: WindSpeed | None = None
+    wind_direction: WindDirection | None = None
 
 
 def _where_kind(
@@ -51,6 +56,10 @@ def _where_kind(
         (Round.round_size, kind.round_size),
         (Game.game_size, kind.game_size),
         (Game.place, kind.place),
+        (Game.venue, kind.venue),
+        (Game.weather, kind.weather),
+        (Game.wind_speed, kind.wind_speed),
+        (Game.wind_direction, kind.wind_direction),
     ]
     for column, value in conditions:
         if value is not None:
@@ -261,6 +270,10 @@ def game_kind_options(s: Session, *, user_id: int) -> GameKindOptions:
         round_sizes=distinct(Round.round_size),
         game_sizes=distinct(Game.game_size),
         places=distinct(Game.place),
+        venues=distinct(Game.venue),
+        weathers=distinct(Game.weather),
+        wind_speeds=distinct(Game.wind_speed),
+        wind_directions=distinct(Game.wind_direction),
     )
 
 

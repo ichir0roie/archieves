@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from sqlalchemy import insert
 
 from app.core.bow_types import BowType
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
 from app.core.scoring import MAX_RING_SCORE, MISS_SCORE, X_SCORE
 from app.core.target_types import get_target_type
 from app.crud.game import point_cm
@@ -66,6 +67,23 @@ def _arrow(
     return score, x, y
 
 
+def _conditions(rng: random.Random) -> dict[str, str]:
+    """屋内外・天気・風。書かなかったゲームも混ぜる。"""
+    if rng.random() < 0.3:
+        return {}
+    if rng.random() < 0.2:
+        return {"venue": Venue.INDOOR}
+    wind_speed = rng.choice(list(WindSpeed))
+    conditions: dict[str, str] = {
+        "venue": Venue.OUTDOOR,
+        "weather": rng.choice([Weather.SUNNY, Weather.SUNNY, Weather.CLOUDY, Weather.RAIN]),
+        "wind_speed": wind_speed,
+    }
+    if wind_speed != WindSpeed.CALM:
+        conditions["wind_direction"] = rng.choice(list(WindDirection))
+    return conditions
+
+
 def create_user_history(user: User, years: int = 5, seed: int | None = None) -> None:
     """user に、今日までの years 年分の試合・ラウンド・エンド・点を足してコミットする。"""
     rng = random.Random(seed)
@@ -90,6 +108,7 @@ def create_user_history(user: User, years: int = 5, seed: int | None = None) -> 
                 [place for place, _ in PLACES],
                 weights=[weight for _, weight in PLACES],
             )[0],
+            **_conditions(rng),
         )
         for day in days
     ]

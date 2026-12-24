@@ -79,3 +79,7 @@ export type MatchStatistics = Schemas['MatchStatistics'];
 export type MatchStanding = Schemas['MatchStanding'];
 export type MatchDetail = Schemas['MatchDetail'];
 export type UserUpdate = Schemas['UserUpdate'];
+export type Venue = Schemas['Venue'];
+export type Weather = Schemas['Weather'];
+export type WindDirection = Schemas['WindDirection'];
+export type WindSpeed = Schemas['WindSpeed'];

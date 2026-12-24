@@ -94,6 +94,10 @@ function fromSheetRead(read: GameSheetRead): Sheet {
     nock_color: read.nock_color,
     fletch_color: read.fletch_color,
     place: read.place,
+    venue: read.venue,
+    weather: read.weather,
+    wind_speed: read.wind_speed,
+    wind_direction: read.wind_direction,
     backfilled: read.backfilled,
     match_id: read.match_id,
     comment: read.comment,
@@ -201,6 +205,10 @@ export class ScoreManager {
         nock_color: setup.nockColor,
         fletch_color: setup.fletchColor,
         place: setup.place,
+        venue: setup.venue,
+        weather: setup.weather,
+        wind_speed: setup.windSpeed,
+        wind_direction: setup.windDirection,
         backfilled: backfillDate !== null,
         match_id: match?.id ?? null,
         comment: null,
@@ -447,6 +455,10 @@ export class ScoreManager {
       nockColor: this.sheet.nock_color,
       fletchColor: this.sheet.fletch_color,
       place: this.sheet.place,
+      venue: this.sheet.venue,
+      weather: this.sheet.weather,
+      windSpeed: this.sheet.wind_speed,
+      windDirection: this.sheet.wind_direction,
     };
   }
 
@@ -494,6 +506,10 @@ export class ScoreManager {
     if (next.nockColor !== current.nockColor) this.sheet.nock_color = next.nockColor;
     if (next.fletchColor !== current.fletchColor) this.sheet.fletch_color = next.fletchColor;
     if (next.place !== current.place) this.sheet.place = next.place;
+    this.sheet.venue = next.venue;
+    this.sheet.weather = next.weather;
+    this.sheet.wind_speed = next.windSpeed;
+    this.sheet.wind_direction = next.windDirection;
     if (next.gameSize !== current.gameSize) this.sheet.game_size = next.gameSize;
     for (const round of this.sheet.rounds) {
       if (next.distanceM !== current.distanceM) round.distance_m = next.distanceM;

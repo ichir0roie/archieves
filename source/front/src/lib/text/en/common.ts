@@ -82,6 +82,29 @@ export const common: typeof ja = {
       compound: "Compound",
       barebow: "Barebow",
     },
+    venue: {
+      outdoor: "Outdoor",
+      indoor: "Indoor",
+    },
+    weather: {
+      sunny: "Sunny",
+      cloudy: "Cloudy",
+      rain: "Rain",
+      snow: "Snow",
+    },
+    windSpeed: {
+      calm: "Calm",
+      light: "Light",
+      moderate: "Moderate",
+      strong: "Strong",
+    },
+    windDirection: {
+      head: "Head",
+      tail: "Tail",
+      left: "Left",
+      right: "Right",
+      shifting: "Shifting",
+    },
   },
   errors: {
     roundNotStarted: "No round has been started.",

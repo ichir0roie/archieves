@@ -9,13 +9,14 @@ import MonthRangeFilter from "@/components/MonthRangeFilter";
 import StatSummaryCard from "@/components/StatSummaryCard";
 import ScoreTrendChart, { type TrendPoint } from "@/components/ScoreTrendChart";
 import Field from "@/components/Field";
-import Picker from "@/components/Picker";
+import Picker, { type PickerOption } from "@/components/Picker";
 import Segment from "@/components/Segment";
 import {
   RangePreset,
   presetRange,
   toIsoMonthBound,
 } from "@/lib/monthRange";
+import { VENUES, WEATHERS, WIND_DIRECTIONS, WIND_SPEEDS } from "@/lib/score/conditions";
 import { useT } from "@/lib/text";
 import {
   EndScoreSummary,
@@ -41,10 +42,14 @@ type DashboardData = {
 
 type Axis = "round" | "end" | "point";
 
-type KindKey = "bowType" | "distance" | "targetType" | "endSize" | "roundSize" | "gameSize" | "place";
+type KindKey = "bowType" | "distance" | "targetType" | "endSize" | "roundSize" | "gameSize";
+
+type ConditionKey = "place" | "venue" | "weather" | "windSpeed" | "windDirection";
+
+type FilterKey = KindKey | ConditionKey;
 
 /** 種別の絞り込み。"" はすべて */
-type Kind = Record<KindKey, string>;
+type Kind = Record<FilterKey, string>;
 
 const ALL = "";
 
@@ -55,7 +60,15 @@ const KIND_KEYS: ReadonlyArray<KindKey> = [
   "endSize",
   "roundSize",
   "gameSize",
+];
+
+/** 場所・天気・風。数が多く、書いていない人には要らないので、閉じた欄にまとめる */
+const CONDITION_KEYS: ReadonlyArray<ConditionKey> = [
   "place",
+  "venue",
+  "weather",
+  "windSpeed",
+  "windDirection",
 ];
 
 const NO_KIND: Kind = {
@@ -66,7 +79,22 @@ const NO_KIND: Kind = {
   roundSize: ALL,
   gameSize: ALL,
   place: ALL,
+  venue: ALL,
+  weather: ALL,
+  windSpeed: ALL,
+  windDirection: ALL,
 };
+
+/** 選択肢を、入力の画面と同じ並びで、記録にあるものだけにする */
+function conditionOptions<V extends string>(
+  order: ReadonlyArray<V>,
+  recorded: ReadonlyArray<V>,
+  labels: Record<V, string>,
+): PickerOption[] {
+  return order
+    .filter((value) => recorded.includes(value))
+    .map((value) => ({ value, label: labels[value] }));
+}
 
 function toNumber(value: string): number | undefined {
   return value === ALL ? undefined : Number(value);
@@ -81,6 +109,11 @@ function kindQuery(kind: Kind): StatisticsQuery {
     roundSize: toNumber(kind.roundSize),
     gameSize: toNumber(kind.gameSize),
     place: kind.place || undefined,
+    // 選択肢は API が返した値だけなので、その型に戻す
+    venue: (kind.venue || undefined) as StatisticsQuery["venue"],
+    weather: (kind.weather || undefined) as StatisticsQuery["weather"],
+    windSpeed: (kind.windSpeed || undefined) as StatisticsQuery["windSpeed"],
+    windDirection: (kind.windDirection || undefined) as StatisticsQuery["windDirection"],
   };
 }
 
@@ -143,7 +176,7 @@ export default function Page() {
     label: T.stats.analysis.axisOption[value],
   }));
 
-  function kindPickerOptions(key: KindKey): { value: string; label: string }[] {
+  function kindPickerOptions(key: FilterKey): PickerOption[] {
     if (!kindOptions) return [];
     switch (key) {
       case "bowType":
@@ -160,6 +193,18 @@ export default function Page() {
         return kindOptions.game_sizes.map((v) => ({ value: String(v), label: String(v) }));
       case "place":
         return kindOptions.places.map((v) => ({ value: v, label: v }));
+      case "venue":
+        return conditionOptions(VENUES, kindOptions.venues, T.options.venue);
+      case "weather":
+        return conditionOptions(WEATHERS, kindOptions.weathers, T.options.weather);
+      case "windSpeed":
+        return conditionOptions(WIND_SPEEDS, kindOptions.wind_speeds, T.options.windSpeed);
+      case "windDirection":
+        return conditionOptions(
+          WIND_DIRECTIONS,
+          kindOptions.wind_directions,
+          T.options.windDirection,
+        );
     }
   }
 
@@ -186,6 +231,30 @@ export default function Page() {
     setStartMonth("");
     setEndMonth("");
     setAppliedQuery({});
+  }
+
+  const chosenConditions = CONDITION_KEYS.flatMap((key) =>
+    kindPickerOptions(key).filter((option) => option.value === kind[key]).map((option) => option.label),
+  );
+
+  function renderFilter(key: FilterKey) {
+    return (
+      <Field
+        key={key}
+        label={T.stats.analysis.kind[key]}
+      >
+        {(id) => (
+          <Picker
+            id={id}
+            title={T.stats.analysis.kind[key]}
+            options={kindPickerOptions(key)}
+            value={kind[key]}
+            onChange={(value) => setKind((prev) => ({ ...prev, [key]: value }))}
+            emptyLabel={T.all}
+          />
+        )}
+      </Field>
+    );
   }
 
   return (
@@ -227,25 +296,19 @@ export default function Page() {
         />
       )}
 
-      <div className="toolbar">
-        {KIND_KEYS.map((key) => (
-          <Field
-            key={key}
-            label={T.stats.analysis.kind[key]}
-          >
-            {(id) => (
-              <Picker
-                id={id}
-                title={T.stats.analysis.kind[key]}
-                options={kindPickerOptions(key)}
-                value={kind[key]}
-                onChange={(value) => setKind((prev) => ({ ...prev, [key]: value }))}
-                emptyLabel={T.all}
-              />
-            )}
-          </Field>
-        ))}
-      </div>
+      <div className="toolbar">{KIND_KEYS.map(renderFilter)}</div>
+      <details className="AnalysisConditions conditions">
+        <summary>
+          <span className="conditions-title">{T.stats.analysis.conditions}</span>
+          <span className="conditions-value">
+            {chosenConditions.length > 0 ? chosenConditions.join(T.game.conditionSeparator) : T.all}
+          </span>
+        </summary>
+        <div className="stack">
+          <span className="hint muted small">{T.stats.analysis.conditionsHint}</span>
+          <div className="toolbar">{CONDITION_KEYS.map(renderFilter)}</div>
+        </div>
+      </details>
 
       {loading && <p className="status empty">{T.loading}</p>}
 

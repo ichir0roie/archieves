@@ -382,6 +382,8 @@ body:has(.score-entry) { background: var(--panel); }
 .conditions[open] > summary::after { content: "▲"; }
 .conditions-title { flex: none; font-size: 0.85rem; color: var(--muted); }
 .conditions-value { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 5 つ並ぶ風の向きも、スマホの幅で折り返さずに収める */
+.conditions .segment button { padding-inline: 0.25rem; font-size: 0.9rem; }
 .conditions > .stack { padding: 0.3rem 0.7rem 0.8rem; }
 
 /* 写真の的を合わせるボタン(写真の小窓の下) */

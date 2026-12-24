@@ -82,7 +82,9 @@ export const game = {
       purple: "紫",
       pink: "ピンク",
     },
-    conditions: `${t.place}(任意)`,
+    conditions: `${t.place}・${t.weather}(任意)`,
+    conditionsHint: "どれも書かなくてかまいません。選んだボタンは、もう一度押すと外れます",
+    windDirectionHint: `的に向かって立ったときの、${t.wind}の来る方。${t.weather}と${t.wind}は次の${t.game}に引き継ぎません`,
     place: t.place,
     placeHint: `射場の名前など。書かなくても始められます。次の${t.game}も同じ${t.place}で始めます。公開したスコアには出しません`,
     inputMode: "入れ方",
@@ -105,6 +107,10 @@ export const game = {
     handednessHint: "数字のボタンを、利き手の親指の付け根から扇形に並べます",
     backfill: (date: string) => `あとから入力: ${date} の${t.record}`,
   },
+  /** 風の強さと向きを一つにする */
+  windValue: (speed: string, direction: string) => `${speed}(${direction})`,
+  /** 場所・天気・風を一行に並べるときの区切り */
+  conditionSeparator: "・",
   entry: {
     home: `${t.home}へ戻る`,
     round: t.round,

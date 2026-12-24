@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 
 from app.agent.guide import mcp_instructions
 from app.core.comments import MAX_AI_COMMENT_LENGTH
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
 from app.core.diary import MAX_DIARY_IMPORT_COUNT, MAX_DIARY_LENGTH
 
 # 新しい順。クライアントが言うバージョンがこの中にあればそれで、無ければ先頭で答える
@@ -171,7 +172,8 @@ TOOLS = [
         description=(
             "期間(start〜end、両端を含む)の点の集計(件数・合計・最小・最大・平均・中央値)。"
             "target は rounds(ラウンドの合計)・ends(エンドの合計)・points(矢一本)。"
-            "bow_type・distance_m・target_type・place(場所の名前)で種別を絞れる。"
+            "bow_type・distance_m・target_type・place(場所の名前)・venue(屋内外)・weather(天気)・"
+            "wind_speed(風の強さ)・wind_direction(射手から見た風の来る方)で種別を絞れる。"
         ),
         input_schema=_object(
             {
@@ -182,13 +184,29 @@ TOOLS = [
                 "distance_m": {"type": "integer"},
                 "target_type": {"type": "string"},
                 "place": {"type": "string"},
+                "venue": {"type": "string", "enum": list(Venue)},
+                "weather": {"type": "string", "enum": list(Weather)},
+                "wind_speed": {"type": "string", "enum": list(WindSpeed)},
+                "wind_direction": {"type": "string", "enum": list(WindDirection)},
             },
             ["target"],
         ),
         to_request=lambda args: ApiRequest(
             "GET",
             f"/statistics/{_target(args)}/summary",
-            _optional(args, "start", "end", "bow_type", "distance_m", "target_type", "place"),
+            _optional(
+                args,
+                "start",
+                "end",
+                "bow_type",
+                "distance_m",
+                "target_type",
+                "place",
+                "venue",
+                "weather",
+                "wind_speed",
+                "wind_direction",
+            ),
         ),
     ),
     Tool(

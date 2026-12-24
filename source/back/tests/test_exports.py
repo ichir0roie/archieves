@@ -7,6 +7,12 @@ from app.services.archieves_export import FORMAT_VERSION
 
 PATH = "/api/v1/export/records.db"
 SHOT_AT = datetime(2026, 5, 1, 0, 1, tzinfo=UTC)
+CONDITIONS = {
+    "venue": "outdoor",
+    "weather": "sunny",
+    "wind_speed": "strong",
+    "wind_direction": "shifting",
+}
 
 
 def _open(response, tmp_path) -> sqlite3.Connection:
@@ -24,6 +30,7 @@ def _my_game(factories, user):
         all_in=True,
         backfilled=True,
         place="A射場",
+        **CONDITIONS,
     )
     factories.GameCommentFactory(game=game, body="風が強い")
     round_ = factories.RoundFactory(game=game, number=1, distance_m=70, target_type="122cm")
@@ -50,6 +57,9 @@ def test_exports_my_records_as_sqlite(
         "SELECT recorded_at, bow_type, arrow_diameter_mm, all_in, backfilled, place FROM games"
     ).fetchall()
     assert games == [("2026-05-01", "recurve", 6, 1, 1, "A射場")]
+    assert conn.execute(f"SELECT {', '.join(CONDITIONS)} FROM games").fetchall() == [
+        tuple(CONDITIONS.values())
+    ]
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "matches" not in tables
     assert conn.execute("SELECT body FROM game_comments").fetchall() == [("風が強い",)]
@@ -68,7 +78,7 @@ def test_export_describes_its_tables_and_units(client: TestClient, current_user,
 
     about = dict(conn.execute("SELECT key, value FROM _about").fetchall())
     assert about["format"] == "archieves-export"
-    assert about["format_version"] == "7"
+    assert about["format_version"] == "8"
     assert "relations" in about
     assert conn.execute(
         "SELECT unit FROM _columns WHERE table_name = 'rounds' AND column_name = 'distance_m'"
@@ -123,6 +133,7 @@ def test_exported_file_can_be_imported_again(client: TestClient, current_user, f
     assert imported["all_in"] is True
     assert imported["backfilled"] is True
     assert imported["place"] == "A射場"
+    assert {name: imported[name] for name in CONDITIONS} == CONDITIONS
     assert client.get(f"/api/v1/games/{imported['id']}/comments").status_code == 200
     rounds = client.get(f"/api/v1/games/{imported['id']}/rounds").json()
     ends = client.get(f"/api/v1/rounds/{rounds[0]['id']}/ends").json()
@@ -438,3 +449,46 @@ def test_import_cleans_a_blank_place_and_rejects_a_too_long_one(
     rejected = import_with("あ" * 51)
     assert rejected.status_code == 400
     assert "place is too long" in rejected.json()["detail"]
+
+
+def test_a_version_7_file_imports_without_conditions(
+    client: TestClient, current_user, factories, tmp_path
+) -> None:
+    _my_game(factories, current_user)
+    path = tmp_path / "v7.db"
+    path.write_bytes(client.get(PATH).content)
+    # 形のバージョン 7 のファイルには、屋内外・天気・風の列が無い
+    with sqlite3.connect(path) as conn:
+        for name in CONDITIONS:
+            conn.execute(f"ALTER TABLE games DROP COLUMN {name}")
+        conn.execute("UPDATE _about SET value = '7' WHERE key = 'format_version'")
+
+    res = client.post(
+        "/api/v1/import",
+        data={"source": "archieves"},
+        files={"file": ("archieves-records.db", path.read_bytes(), "application/vnd.sqlite3")},
+    )
+
+    assert res.status_code == 201
+    imported = max(client.get("/api/v1/games").json(), key=lambda g: g["id"])
+    assert imported["place"] == "A射場"
+    assert {name: imported[name] for name in CONDITIONS} == dict.fromkeys(CONDITIONS)
+
+
+def test_import_rejects_an_unknown_condition(
+    client: TestClient, current_user, factories, tmp_path
+) -> None:
+    _my_game(factories, current_user)
+    path = tmp_path / "broken.db"
+    path.write_bytes(client.get(PATH).content)
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE games SET weather = 'typhoon'")
+
+    res = client.post(
+        "/api/v1/import",
+        data={"source": "archieves"},
+        files={"file": ("archieves-records.db", path.read_bytes(), "application/vnd.sqlite3")},
+    )
+
+    assert res.status_code == 400
+    assert "unknown weather typhoon" in res.json()["detail"]
