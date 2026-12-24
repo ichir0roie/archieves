@@ -14,6 +14,7 @@ from app.api.v1.endpoints import (
     mcp,
     organizations,
     photos,
+    practice_goals,
     public,
     sight_marks,
     statistics,
@@ -53,6 +54,7 @@ authenticated_router.include_router(
 )
 authenticated_router.include_router(support.router, tags=["support"])
 authenticated_router.include_router(diaries.router, tags=["diaries"])
+authenticated_router.include_router(practice_goals.router, tags=["practice-goals"])
 authenticated_router.include_router(sight_marks.router, tags=["sight-marks"])
 authenticated_router.include_router(access_tokens.router, tags=["access-tokens"])
 authenticated_router.include_router(mcp.router, tags=["mcp"])

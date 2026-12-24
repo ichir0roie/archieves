@@ -266,6 +266,28 @@ main { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior
 .chart .line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .chart .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
 
+/* 練習の目標。ホームの一枚(PracticeGoalCard)と、目標の画面(app/goal) */
+.PracticeGoalCard { color: var(--ink); }
+.PracticeGoalCard:hover { border-color: var(--accent); text-decoration: none; }
+.goal-progress { display: flex; flex-direction: column; gap: 0.3rem; }
+.goal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 0.6rem; }
+.goal-streak { padding: 0.05rem 0.6rem; border-radius: 999px; background: var(--chip); font-size: 0.8rem; font-weight: 700; }
+.goal-count { display: flex; align-items: baseline; gap: 0.35rem; }
+.goal-count .value { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.goal-bar { height: 8px; border-radius: 4px; overflow: hidden; background: var(--chip); }
+.goal-bar .fill { height: 100%; border-radius: 4px; background: var(--accent); }
+.goal-bar .fill.achieved { background: var(--ok); }
+.GoalNextStreak { margin: 0; }
+.goal-records { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.goal-records > div { display: flex; flex-direction: column; }
+.goal-records .value { font-size: 1.25rem; font-weight: 700; }
+.goal-achieved { color: var(--ok); font-weight: 600; }
+.GoalTable > summary { min-height: 36px; cursor: pointer; }
+.chart .bar { fill: var(--accent); }
+.chart .goal { stroke: var(--ink); stroke-width: 1.5; }
+.chart .hit { fill: transparent; }
+.chart .label.current { fill: var(--ink); font-weight: 700; }
+
 /* ---- 的の色の帯(lib/score/scoreFunctions.ts の ringClass) ---- */
 .ring-gold { --ring: #f2c230; --ring-ink: #1d2027; }
 .ring-red { --ring: #e2463a; --ring-ink: #ffffff; }

@@ -26,12 +26,15 @@ type Props = {
   /** モーダルで、開いたらすぐ打てるようにする */
   autoFocus?: boolean;
   disabled?: boolean;
+  /** まだ何も書いていない欄を、不備として赤くしない */
+  allowEmpty?: boolean;
 };
 
 /** 整数の欄。数は文字のまま持たせ、読めない間はその場でエラーを出す */
 export default function IntegerField(props: Props) {
   const T = useT();
-  const invalid = parseInteger(props.value, props.min, props.max) === null;
+  const untouched = props.allowEmpty === true && props.value.trim() === "";
+  const invalid = !untouched && parseInteger(props.value, props.min, props.max) === null;
   return (
     <Field
       label={props.label}

@@ -19,6 +19,9 @@ export const MATCH_LIST_PATH = "/match/list";
 export const MATCH_NEW_PATH = "/match/new";
 export const MATCH_PATH = "/match";
 
+/** 練習の目標の画面。メニューのほか、ホームの今週の目標からも開く */
+export const GOAL_PATH = "/goal";
+
 /** ホームでは大きなボタンにし、ほかの行き先と分けて出す */
 export const START_GAME: Destination = { href: "/game/setup", label: "startGame" };
 
@@ -28,6 +31,7 @@ export const DESTINATIONS: ReadonlyArray<Destination> = [
   { href: MATCH_LIST_PATH, label: "match" },
   { href: "/score-log", label: "scoreLog" },
   { href: "/analysis", label: "analysis" },
+  { href: GOAL_PATH, label: "goal" },
   { href: "/diary", label: "diary" },
   { href: "/profile/me", label: "profile" },
   { href: "/ranking", label: "ranking" },

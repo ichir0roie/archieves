@@ -13,6 +13,7 @@ from mods.factory_db.models import (  # noqa: F401
     MatchFactory,
     OrganizationFactory,
     PointFactory,
+    PracticeGoalFactory,
     RegionFactory,
     RoundCommentFactory,
     RoundFactory,

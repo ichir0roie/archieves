@@ -50,6 +50,8 @@ import type {
   RoundScoreSummary,
   SharedGameRead,
   ScoreStatistics,
+  PracticeGoalRead,
+  PracticeGoalWrite,
   SightMarkRead,
   SightMarkWrite,
   GameKindOptions,
@@ -877,6 +879,26 @@ export function saveSightMark(mark: SightMarkWrite): Promise<SightMarkRead> {
 
 export function deleteSightMark(sightMarkId: number): Promise<void> {
   return request(`/sight-marks/${sightMarkId}`, { method: 'DELETE' });
+}
+
+/** 練習の目標はホームにも出す。読めなくても、ホームはそのまま使えるようにする */
+const PRACTICE_GOAL_HANDLING: ErrorHandling = { stayOnPageStatuses: [500, 502, 503, 504] };
+
+/** 週の射数の目標と、今週・今月の射数 */
+export function getPracticeGoal(): Promise<PracticeGoalRead> {
+  return request('/practice-goal', undefined, PRACTICE_GOAL_HANDLING);
+}
+
+/** 今週からの目標を決める。null ならやめる */
+export function savePracticeGoal(goal: PracticeGoalWrite): Promise<PracticeGoalRead> {
+  return request(
+    '/practice-goal',
+    {
+      method: 'PUT',
+      body: JSON.stringify(goal),
+    },
+    PRACTICE_GOAL_HANDLING,
+  );
 }
 
 export function listFeedbacks(): Promise<FeedbackRead[]> {

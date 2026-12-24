@@ -18,6 +18,7 @@ test("the home page lists the destinations as buttons", async ({ page }) => {
   for (const label of [
     "スコア",
     "統計",
+    "練習の目標",
     "日記",
     "プロフィール",
     "ランキング",

@@ -1,6 +1,7 @@
 import { common } from "./common";
 import { diary } from "./diary";
 import { game } from "./game";
+import { goal } from "./goal";
 import { guide } from "./guide";
 import { home } from "./home";
 import { legal } from "./legal";
@@ -16,6 +17,7 @@ export const texts = {
   home,
   stats,
   game,
+  goal,
   guide,
   match,
   profile,

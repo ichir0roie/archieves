@@ -5857,6 +5857,84 @@
         }
       }
     },
+    "/api/v1/practice-goal": {
+      "get": {
+        "tags": [
+          "practice-goals"
+        ],
+        "summary": "Get Practice Goal",
+        "description": "週の射数の目標と、今週・今月の射数、続けて達成している週の数。",
+        "operationId": "get_practice_goal_api_v1_practice_goal_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeGoalRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "practice-goals"
+        ],
+        "summary": "Save Practice Goal",
+        "description": "今週からの目標を決める(null ならやめる)。前の週の目標と達成は変わらない。",
+        "operationId": "save_practice_goal_api_v1_practice_goal_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeGoalWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeGoalRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/sight-marks": {
       "get": {
         "tags": [
@@ -9883,6 +9961,155 @@
         },
         "type": "object",
         "title": "PointUpdate"
+      },
+      "PracticeGoalRead": {
+        "properties": {
+          "weekly_arrows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Arrows"
+          },
+          "week": {
+            "$ref": "#/components/schemas/PracticePeriod"
+          },
+          "month": {
+            "$ref": "#/components/schemas/PracticePeriod"
+          },
+          "streak_weeks": {
+            "type": "integer",
+            "title": "Streak Weeks"
+          },
+          "best_streak_weeks": {
+            "type": "integer",
+            "title": "Best Streak Weeks"
+          },
+          "achieved_weeks": {
+            "type": "integer",
+            "title": "Achieved Weeks"
+          },
+          "recent_weeks": {
+            "items": {
+              "$ref": "#/components/schemas/PracticeWeek"
+            },
+            "type": "array",
+            "title": "Recent Weeks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekly_arrows",
+          "week",
+          "month",
+          "streak_weeks",
+          "best_streak_weeks",
+          "achieved_weeks",
+          "recent_weeks"
+        ],
+        "title": "PracticeGoalRead",
+        "description": "週の射数の目標と、今どこまで来たか。"
+      },
+      "PracticeGoalWrite": {
+        "properties": {
+          "weekly_arrows": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Arrows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekly_arrows"
+        ],
+        "title": "PracticeGoalWrite"
+      },
+      "PracticePeriod": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "arrows": {
+            "type": "integer",
+            "title": "Arrows"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "arrows",
+          "goal"
+        ],
+        "title": "PracticePeriod",
+        "description": "今週・今月の射数と目標。start・end は両端を含む。"
+      },
+      "PracticeWeek": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "arrows": {
+            "type": "integer",
+            "title": "Arrows"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "achieved": {
+            "type": "boolean",
+            "title": "Achieved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "arrows",
+          "goal",
+          "achieved"
+        ],
+        "title": "PracticeWeek",
+        "description": "週(月曜から)の射数と、その週に効いていた目標。"
       },
       "PublicUserRead": {
         "properties": {

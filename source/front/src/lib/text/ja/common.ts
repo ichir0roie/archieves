@@ -60,6 +60,7 @@ export const common = {
     match: t.match,
     scoreLog: t.scoreLog,
     analysis: t.statistics,
+    goal: "練習の目標",
     profile: t.profile,
     ranking: t.ranking,
     announcements: t.announcement,

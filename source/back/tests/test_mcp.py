@@ -293,3 +293,12 @@ def test_sight_marks_are_mine_only(token_client: TestClient, current_user, facto
     text = result["content"][0]["text"]
     assert "矢を替えた" in text
     assert "他人の値" not in text
+
+
+def test_the_practice_goal_can_be_read(token_client: TestClient, current_user, factories) -> None:
+    factories.PracticeGoalFactory(user=current_user, weekly_arrows=123)
+
+    result = _call(token_client, "get_practice_goal")
+
+    assert result["isError"] is False
+    assert '"weekly_arrows": 123' in result["content"][0]["text"]
