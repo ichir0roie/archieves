@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Combobox from "@/components/Combobox";
 import Field from "@/components/Field";
 import Segment from "@/components/Segment";
@@ -58,8 +59,11 @@ function Choice<V extends string>({ label, options, labels, value, onChange, hin
  */
 export default function GameConditionFields({ draft, onChange }: Props) {
   const T = useT();
+  // ゲームは API を叩かずに始められるようにしてあるので、候補は欄を開いたときに初めて読む。
   // 候補が読めなくても、打ち込めば足りるので知らせない
-  const places = useLoad(() => listRecentPlaces(), []).data ?? [];
+  const [opened, setOpened] = useState(false);
+  const places =
+    useLoad(() => (opened ? listRecentPlaces() : Promise.resolve([])), [opened]).data ?? [];
   const typed = draft.placeText.trim();
   // 選んだ場所と同じ文字のときは、別の場所に選び直せるよう全部を出す
   const narrowed = places.includes(typed) ? places : places.filter((place) => place.includes(typed));
@@ -77,7 +81,12 @@ export default function GameConditionFields({ draft, onChange }: Props) {
   }
 
   return (
-    <details className="GameConditions conditions">
+    <details
+      className="GameConditions conditions"
+      onToggle={(e) => {
+        if (e.currentTarget.open) setOpened(true);
+      }}
+    >
       <summary>
         <span className="conditions-title">{T.game.setup.conditions}</span>
         <span className="GameConditionsValue conditions-value">
