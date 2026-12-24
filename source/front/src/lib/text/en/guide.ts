@@ -31,7 +31,7 @@ export const guide: typeof ja = {
       items: [
         `${t.scoreLog}: see each game's score sheet and where the arrows hit. Tap an end row to show only that end's arrows on the target`,
         "Write comments on a game, round or end from the comment icon",
-        `${t.statistics}: follow your score trend and averages in charts`,
+        `${t.statistics}: follow your score trend, and find what to work on from your arrow groups, how scores change over a round, and averages by place or wind`,
         "Practice goal: set how many arrows to shoot in a week, and the home screen shows your count for the week and month and your streak",
         `${t.diary}: keep notes on how the day went alongside your scores`,
       ],

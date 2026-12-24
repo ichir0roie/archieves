@@ -49,6 +49,7 @@ import type {
   RoundRead,
   RoundScoreSummary,
   SharedGameRead,
+  ScoreAnalysis,
   ScoreStatistics,
   PracticeGoalRead,
   PracticeGoalWrite,
@@ -749,6 +750,11 @@ export function getEndScoreStatistics(params?: StatisticsQuery): Promise<ScoreSt
 /** Min/max/average/median of individual point (arrow) scores within a period. */
 export function getPointScoreStatistics(params?: StatisticsQuery): Promise<ScoreStatistics> {
   return request(`/statistics/points/summary${statisticsQueryString(params)}`);
+}
+
+/** 改善のための分析(点の内訳・矢の集まり方・エンドの順・状況ごと) */
+export function getScoreAnalysis(params?: StatisticsQuery): Promise<ScoreAnalysis> {
+  return request(`/statistics/analysis${statisticsQueryString(params)}`);
 }
 
 /** Filters for /public/ranking: a metric, a period, an event (bow type / distance), an organization and/or a region. */

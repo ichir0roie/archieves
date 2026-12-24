@@ -27,6 +27,7 @@ archieves はアーチェリーのスコアを記録するアプリです。こ�
 | ゲームのある年 | `GET /games/years` |
 | 年内のゲームごとの合計点・平均 | `GET /games/scores?year=YYYY` |
 | 期間の集計(最小・最大・平均・中央値) | `GET /statistics/rounds/summary?start=YYYY-MM-DD&end=YYYY-MM-DD`(`/ends/summary`・`/points/summary` も) |
+| 改善のための分析(点の内訳・矢の集まり方・エンドの順・場所や天気ごと) | `GET /statistics/analysis?start=YYYY-MM-DD&end=YYYY-MM-DD` |
 | 週の射数の目標と達成 | `GET /practice-goal` |
 | 照準の目盛り帳(弓・距離ごとに新しい日が先) | `GET /sight-marks` |
 | 日記 | `GET /diaries?year=YYYY&limit=N` |

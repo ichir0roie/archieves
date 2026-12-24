@@ -3917,6 +3917,258 @@
         ]
       }
     },
+    "/api/v1/statistics/analysis": {
+      "get": {
+        "tags": [
+          "statistics"
+        ],
+        "summary": "Get Score Analysis",
+        "description": "改善のための分析。点の内訳・矢の集まり方・エンドの幅・エンドの順・状況ごとの平均。",
+        "operationId": "get_score_analysis_api_v1_statistics_analysis_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "name": "bow_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bow Type"
+            }
+          },
+          {
+            "name": "distance_m",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Distance M"
+            }
+          },
+          {
+            "name": "target_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Type"
+            }
+          },
+          {
+            "name": "end_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Size"
+            }
+          },
+          {
+            "name": "round_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Round Size"
+            }
+          },
+          {
+            "name": "game_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Game Size"
+            }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Place"
+            }
+          },
+          {
+            "name": "venue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Venue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Venue"
+            }
+          },
+          {
+            "name": "weather",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Weather"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Weather"
+            }
+          },
+          {
+            "name": "wind_speed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindSpeed"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Speed"
+            }
+          },
+          {
+            "name": "wind_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Direction"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreAnalysis"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/statistics/rounds": {
       "get": {
         "tags": [
@@ -6713,6 +6965,18 @@
         ],
         "title": "AiCommentWrite"
       },
+      "AnalysisCondition": {
+        "type": "string",
+        "enum": [
+          "place",
+          "venue",
+          "weather",
+          "wind_speed",
+          "wind_direction"
+        ],
+        "title": "AnalysisCondition",
+        "description": "統計で並べて比べる、ゲームの状況。値は games の列の名前。"
+      },
       "AnnouncementRead": {
         "properties": {
           "id": {
@@ -6751,6 +7015,100 @@
           "pink"
         ],
         "title": "ArrowColor"
+      },
+      "ArrowGroup": {
+        "properties": {
+          "bow_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bow Type"
+          },
+          "distance_m": {
+            "type": "integer",
+            "title": "Distance M"
+          },
+          "target_type": {
+            "type": "string",
+            "title": "Target Type"
+          },
+          "arrow_count": {
+            "type": "integer",
+            "title": "Arrow Count"
+          },
+          "average_score": {
+            "type": "number",
+            "title": "Average Score"
+          },
+          "positioned_count": {
+            "type": "integer",
+            "title": "Positioned Count"
+          },
+          "center_x_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Center X Cm"
+          },
+          "center_y_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Center Y Cm"
+          },
+          "spread_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spread Cm"
+          },
+          "is_off_center": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Off Center"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bow_type",
+          "distance_m",
+          "target_type",
+          "arrow_count",
+          "average_score",
+          "positioned_count",
+          "center_x_cm",
+          "center_y_cm",
+          "spread_cm",
+          "is_off_center"
+        ],
+        "title": "ArrowGroup",
+        "description": "弓・距離・的ごとの、矢の集まり方。位置と幅は的の実寸の cm。"
       },
       "Body_import_export_file_api_v1_import_post": {
         "properties": {
@@ -6794,6 +7152,39 @@
           "body"
         ],
         "title": "CommentWrite"
+      },
+      "ConditionScore": {
+        "properties": {
+          "condition": {
+            "$ref": "#/components/schemas/AnalysisCondition"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "game_count": {
+            "type": "integer",
+            "title": "Game Count"
+          },
+          "arrow_count": {
+            "type": "integer",
+            "title": "Arrow Count"
+          },
+          "average_score": {
+            "type": "number",
+            "title": "Average Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "condition",
+          "value",
+          "game_count",
+          "arrow_count",
+          "average_score"
+        ],
+        "title": "ConditionScore",
+        "description": "状況ごとの、矢一本の平均。書いていないゲームは入らない。"
       },
       "DiaryCreate": {
         "properties": {
@@ -7005,6 +7396,30 @@
           "recorded_at"
         ],
         "title": "EndCreate"
+      },
+      "EndOrderScore": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "arrow_count": {
+            "type": "integer",
+            "title": "Arrow Count"
+          },
+          "average_score": {
+            "type": "number",
+            "title": "Average Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "arrow_count",
+          "average_score"
+        ],
+        "title": "EndOrderScore",
+        "description": "ラウンドの何エンド目かごとの、矢一本の平均。"
       },
       "EndPhotoRead": {
         "properties": {
@@ -7346,6 +7761,40 @@
           "recorded_at"
         ],
         "title": "EndSheetWrite"
+      },
+      "EndSteadiness": {
+        "properties": {
+          "end_size": {
+            "type": "integer",
+            "title": "End Size"
+          },
+          "end_count": {
+            "type": "integer",
+            "title": "End Count"
+          },
+          "average": {
+            "type": "number",
+            "title": "Average"
+          },
+          "lower": {
+            "type": "number",
+            "title": "Lower"
+          },
+          "upper": {
+            "type": "number",
+            "title": "Upper"
+          }
+        },
+        "type": "object",
+        "required": [
+          "end_size",
+          "end_count",
+          "average",
+          "lower",
+          "upper"
+        ],
+        "title": "EndSteadiness",
+        "description": "一エンドの合計の、いつもの幅。矢の数が揃ったエンドだけを、矢の数ごとに数える。"
       },
       "EndUpdate": {
         "properties": {
@@ -10269,6 +10718,25 @@
         ],
         "title": "RoundCreate"
       },
+      "RoundHalves": {
+        "properties": {
+          "first": {
+            "type": "number",
+            "title": "First"
+          },
+          "second": {
+            "type": "number",
+            "title": "Second"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "second"
+        ],
+        "title": "RoundHalves",
+        "description": "ラウンドの前半と後半の、矢一本の平均。エンド数が奇数なら真ん中のエンドは除く。"
+      },
       "RoundRead": {
         "properties": {
           "number": {
@@ -10630,6 +11098,90 @@
         },
         "type": "object",
         "title": "RoundUpdate"
+      },
+      "ScoreAnalysis": {
+        "properties": {
+          "arrow_count": {
+            "type": "integer",
+            "title": "Arrow Count"
+          },
+          "distribution": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreCount"
+            },
+            "type": "array",
+            "title": "Distribution"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/ArrowGroup"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "steadiness": {
+            "items": {
+              "$ref": "#/components/schemas/EndSteadiness"
+            },
+            "type": "array",
+            "title": "Steadiness"
+          },
+          "by_end": {
+            "items": {
+              "$ref": "#/components/schemas/EndOrderScore"
+            },
+            "type": "array",
+            "title": "By End"
+          },
+          "halves": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoundHalves"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionScore"
+            },
+            "type": "array",
+            "title": "Conditions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "arrow_count",
+          "distribution",
+          "groups",
+          "steadiness",
+          "by_end",
+          "halves",
+          "conditions"
+        ],
+        "title": "ScoreAnalysis",
+        "description": "改善のための分析。手法の説明は docs/analysis-methods.md。"
+      },
+      "ScoreCount": {
+        "properties": {
+          "score": {
+            "type": "integer",
+            "title": "Score"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "count"
+        ],
+        "title": "ScoreCount",
+        "description": "点ごとの矢の数。"
       },
       "ScoreStatistics": {
         "properties": {

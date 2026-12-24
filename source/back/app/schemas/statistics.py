@@ -52,6 +52,95 @@ class EndScoreSummary(ResponseModel):
     average_score: float | None = None
 
 
+class ScoreCount(ResponseModel):
+    """点ごとの矢の数。"""
+
+    # 11 が X、0 が M(外れ)
+    score: int
+    count: int
+
+
+class ArrowGroup(ResponseModel):
+    """弓・距離・的ごとの、矢の集まり方。位置と幅は的の実寸の cm。"""
+
+    bow_type: str | None
+    distance_m: int
+    target_type: str
+    arrow_count: int
+    average_score: float
+    # 位置を記録した矢(外れは除く)。下の値はこの矢から出す。一本も無ければ null
+    positioned_count: int
+    # 集まりの中心の、的の中心からのずれ。右と下が正
+    center_x_cm: float | None
+    center_y_cm: float | None
+    # 集まりの中心からの、矢の離れ方(二乗平均の平方根)。およそ 6 割の矢がこの半径に入る
+    spread_cm: float | None
+    # 中心のずれが、本数から見てたまたまとは言いにくい大きさか。矢が足りなければ null
+    is_off_center: bool | None
+
+
+class EndSteadiness(ResponseModel):
+    """一エンドの合計の、いつもの幅。矢の数が揃ったエンドだけを、矢の数ごとに数える。"""
+
+    end_size: int
+    end_count: int
+    average: float
+    # 真ん中の半分のエンドが入る幅
+    lower: float
+    upper: float
+
+
+class EndOrderScore(ResponseModel):
+    """ラウンドの何エンド目かごとの、矢一本の平均。"""
+
+    number: int
+    arrow_count: int
+    average_score: float
+
+
+class RoundHalves(ResponseModel):
+    """ラウンドの前半と後半の、矢一本の平均。エンド数が奇数なら真ん中のエンドは除く。"""
+
+    first: float
+    second: float
+
+
+class AnalysisCondition(StrEnum):
+    """統計で並べて比べる、ゲームの状況。値は games の列の名前。"""
+
+    PLACE = "place"
+    VENUE = "venue"
+    WEATHER = "weather"
+    WIND_SPEED = "wind_speed"
+    WIND_DIRECTION = "wind_direction"
+
+
+class ConditionScore(ResponseModel):
+    """状況ごとの、矢一本の平均。書いていないゲームは入らない。"""
+
+    condition: AnalysisCondition
+    value: str
+    game_count: int
+    arrow_count: int
+    average_score: float
+
+
+class ScoreAnalysis(ResponseModel):
+    """改善のための分析。手法の説明は docs/analysis-methods.md。"""
+
+    arrow_count: int
+    # X から M まで、0 本の点も並べる
+    distribution: list[ScoreCount]
+    # 矢の多い順
+    groups: list[ArrowGroup]
+    # エンドの多い順
+    steadiness: list[EndSteadiness]
+    by_end: list[EndOrderScore]
+    # 前半と後半のどちらかに矢が無ければ null
+    halves: RoundHalves | None
+    conditions: list[ConditionScore]
+
+
 class RankingMetric(StrEnum):
     """ランキングの順位を決める値。"""
 

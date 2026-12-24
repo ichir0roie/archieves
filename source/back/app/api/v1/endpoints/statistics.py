@@ -12,6 +12,7 @@ from app.schemas.statistics import (
     EndScoreSummary,
     GameKindOptions,
     RoundScoreSummary,
+    ScoreAnalysis,
     ScoreStatistics,
 )
 
@@ -55,6 +56,18 @@ def get_game_kind_options(
 ) -> GameKindOptions:
     """統計の絞り込みに選べる種別の値。"""
     return statistics_crud.game_kind_options(s, user_id=me.id)
+
+
+@router.get("/analysis", response_model=ScoreAnalysis)
+def get_score_analysis(
+    start: date | None = None,
+    end: date | None = None,
+    me: User = Depends(deps.get_reader),
+    kind: GameKindFilter = Depends(_game_kind),
+    s: Session = Depends(deps.get_session),
+) -> ScoreAnalysis:
+    """改善のための分析。点の内訳・矢の集まり方・エンドの幅・エンドの順・状況ごとの平均。"""
+    return statistics_crud.score_analysis(s, start=start, end=end, user_id=me.id, kind=kind)
 
 
 @router.get("/rounds", response_model=list[RoundScoreSummary])

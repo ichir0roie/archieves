@@ -70,6 +70,21 @@ def _optional(args: dict[str, Any], *names: str) -> dict[str, Any]:
 DATE_SCHEMA = {"type": "string", "format": "date", "description": "YYYY-MM-DD(日本時間の日付)"}
 
 
+# 統計の絞り込み(GET /statistics の query と同じ名前)
+STATISTICS_FILTERS: dict[str, Any] = {
+    "start": DATE_SCHEMA,
+    "end": DATE_SCHEMA,
+    "bow_type": {"type": "string"},
+    "distance_m": {"type": "integer"},
+    "target_type": {"type": "string"},
+    "place": {"type": "string"},
+    "venue": {"type": "string", "enum": list(Venue)},
+    "weather": {"type": "string", "enum": list(Weather)},
+    "wind_speed": {"type": "string", "enum": list(WindSpeed)},
+    "wind_direction": {"type": "string", "enum": list(WindDirection)},
+}
+
+
 @dataclass(frozen=True)
 class Tool:
     name: str
@@ -178,35 +193,32 @@ TOOLS = [
         input_schema=_object(
             {
                 "target": {"type": "string", "enum": ["rounds", "ends", "points"]},
-                "start": DATE_SCHEMA,
-                "end": DATE_SCHEMA,
-                "bow_type": {"type": "string"},
-                "distance_m": {"type": "integer"},
-                "target_type": {"type": "string"},
-                "place": {"type": "string"},
-                "venue": {"type": "string", "enum": list(Venue)},
-                "weather": {"type": "string", "enum": list(Weather)},
-                "wind_speed": {"type": "string", "enum": list(WindSpeed)},
-                "wind_direction": {"type": "string", "enum": list(WindDirection)},
+                **STATISTICS_FILTERS,
             },
             ["target"],
         ),
         to_request=lambda args: ApiRequest(
             "GET",
             f"/statistics/{_target(args)}/summary",
-            _optional(
-                args,
-                "start",
-                "end",
-                "bow_type",
-                "distance_m",
-                "target_type",
-                "place",
-                "venue",
-                "weather",
-                "wind_speed",
-                "wind_direction",
-            ),
+            _optional(args, *STATISTICS_FILTERS),
+        ),
+    ),
+    Tool(
+        name="get_score_analysis",
+        title="改善のための分析",
+        description=(
+            "期間(start〜end、両端を含む)の矢の分析。distribution(点ごとの本数。11 が X、0 が M)、"
+            "groups(弓・距離・的ごとの矢の集まり方。center_x_cm・center_y_cm は的の中心からのずれで"
+            "右と下が正、spread_cm はおよそ 6 割の矢が入る半径、is_off_center は中心のずれが"
+            "たまたまとは言いにくいか)、steadiness(一エンドの合計の、真ん中の半分が入る幅)、"
+            "by_end(何エンド目かごとの矢一本の平均)、halves(ラウンドの前半と後半の平均)、"
+            "conditions(場所・天気・風ごとの平均)。絞り込みは get_score_statistics と同じ。"
+        ),
+        input_schema=_object(STATISTICS_FILTERS),
+        to_request=lambda args: ApiRequest(
+            "GET",
+            "/statistics/analysis",
+            _optional(args, *STATISTICS_FILTERS),
         ),
     ),
     Tool(

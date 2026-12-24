@@ -7,7 +7,8 @@ import BackButton from "@/components/BackButton";
 import PageHeader from "@/components/PageHeader";
 import MonthRangeFilter from "@/components/MonthRangeFilter";
 import StatSummaryCard from "@/components/StatSummaryCard";
-import ScoreTrendChart, { type TrendPoint } from "@/components/ScoreTrendChart";
+import ScoreAnalysisSections from "@/components/ScoreAnalysisSections";
+import ScoreTrendChart from "@/components/ScoreTrendChart";
 import Field from "@/components/Field";
 import Picker, { type PickerOption } from "@/components/Picker";
 import Segment from "@/components/Segment";
@@ -17,10 +18,12 @@ import {
   toIsoMonthBound,
 } from "@/lib/monthRange";
 import { VENUES, WEATHERS, WIND_DIRECTIONS, WIND_SPEEDS } from "@/lib/score/conditions";
+import { dailyTrend, type TrendAxis } from "@/lib/score/trend";
 import { useT } from "@/lib/text";
 import {
   EndScoreSummary,
   GameKindOptions,
+  ScoreAnalysis,
   ScoreStatistics,
   RoundScoreSummary,
   StatisticsQuery,
@@ -28,6 +31,7 @@ import {
   getGameKindOptions,
   getPointScoreStatistics,
   getRoundScoreStatistics,
+  getScoreAnalysis,
   listEndScores,
   listRoundScores,
 } from "@/lib/api";
@@ -38,9 +42,8 @@ type DashboardData = {
   pointStats: ScoreStatistics;
   rounds: RoundScoreSummary[];
   ends: EndScoreSummary[];
+  analysis: ScoreAnalysis;
 };
-
-type Axis = "round" | "end" | "point";
 
 type KindKey = "bowType" | "distance" | "targetType" | "endSize" | "roundSize" | "gameSize";
 
@@ -117,43 +120,13 @@ function kindQuery(kind: Kind): StatisticsQuery {
   };
 }
 
-/**
- * 日ごとの平均。ゲームごとの合計だとラウンド数・エンド数の違いで値が飛ぶので、
- * 1 ラウンド・1 エンド・1 本あたりに均して並べる。
- */
-function dailyTrend(axis: Axis, rounds: RoundScoreSummary[], ends: EndScoreSummary[]): TrendPoint[] {
-  const byDate = new Map<string, { sum: number; denominator: number; count: number }>();
-  const add = (date: string, sum: number, denominator: number) => {
-    const acc = byDate.get(date) ?? { sum: 0, denominator: 0, count: 0 };
-    acc.sum += sum;
-    acc.denominator += denominator;
-    acc.count += 1;
-    byDate.set(date, acc);
-  };
-  if (axis === "end") {
-    ends.forEach((e) => add(e.recorded_at, e.total_score, 1));
-  } else if (axis === "round") {
-    rounds.forEach((r) => add(r.recorded_at, r.total_score, 1));
-  } else {
-    // 1 本平均は本数で重みを付ける(本数の少ないラウンドに引っ張られない)
-    rounds.filter((r) => r.arrow_count > 0).forEach((r) => add(r.recorded_at, r.total_score, r.arrow_count));
-  }
-  return [...byDate.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, acc]) => ({
-      date,
-      value: acc.sum / acc.denominator,
-      count: acc.count,
-    }));
-}
-
 export default function Page() {
   const T = useT();
   const [startMonth, setStartMonth] = useState("");
   const [endMonth, setEndMonth] = useState("");
   const [appliedQuery, setAppliedQuery] = useState<StatisticsQuery>({});
   const [preset, setPreset] = useState<RangePreset | "custom">("all");
-  const [axis, setAxis] = useState<Axis>("round");
+  const [axis, setAxis] = useState<TrendAxis>("round");
   const [kind, setKind] = useState<Kind>(NO_KIND);
   const { data: kindOptions } = useLoad<GameKindOptions>(() => getGameKindOptions(), []);
   const { data, loading, error } = useLoad<DashboardData>(async () => {
@@ -161,14 +134,15 @@ export default function Page() {
       ...appliedQuery,
       ...kindQuery(kind),
     };
-    const [roundStats, endStats, pointStats, rounds, ends] = await Promise.all([
+    const [roundStats, endStats, pointStats, rounds, ends, analysis] = await Promise.all([
       getRoundScoreStatistics(query),
       getEndScoreStatistics(query),
       getPointScoreStatistics(query),
       listRoundScores(query),
       listEndScores(query),
+      getScoreAnalysis(query),
     ]);
-    return { roundStats, endStats, pointStats, rounds, ends };
+    return { roundStats, endStats, pointStats, rounds, ends, analysis };
   }, [appliedQuery, kind]);
 
   const AXIS_OPTIONS = (["round", "end", "point"] as const).map((value) => ({
@@ -347,6 +321,7 @@ export default function Page() {
             points={dailyTrend(axis, data.rounds, data.ends)}
             axisLabel={T.stats.analysis.axisOption[axis]}
           />
+          <ScoreAnalysisSections analysis={data.analysis} />
         </>
       )}
       <BackButton />

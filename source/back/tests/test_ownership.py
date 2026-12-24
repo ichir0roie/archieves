@@ -283,6 +283,7 @@ TOKEN_READABLE_ROUTES = {
     "/api/v1/ends/{end_id}/comment",
     "/api/v1/export/records.db",
     "/api/v1/statistics/game-kinds",
+    "/api/v1/statistics/analysis",
     "/api/v1/statistics/rounds",
     "/api/v1/statistics/rounds/summary",
     "/api/v1/statistics/ends",
