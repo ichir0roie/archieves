@@ -47,6 +47,7 @@ export const stats = {
       endSize: `1${t.end}の${t.arrow}数`,
       roundSize: `${t.end}数`,
       gameSize: `${t.round}数`,
+      place: t.place,
     },
   },
   ranking: {

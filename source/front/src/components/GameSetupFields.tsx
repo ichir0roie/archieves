@@ -2,6 +2,7 @@
 
 import ArrowColorField from "@/components/ArrowColorField";
 import ArrowSight from "@/components/ArrowSight";
+import GameConditionFields, { type GameConditionDraft } from "@/components/GameConditionFields";
 import NockColorField from "@/components/NockColorField";
 import { TARGET_FACE_PADDING } from "@/components/TargetCircleInput";
 import IntegerField, { parseInteger } from "@/components/IntegerField";
@@ -38,7 +39,7 @@ import { loadAimSettings, loadTargetDiameterPx } from "@/lib/storage";
 import { useT } from "@/lib/text";
 
 /** 設定の欄の値。数は文字のまま持ち、読めない間は決定させない(打ちかけの空や範囲外も、そのまま見せて直させる) */
-export type GameSetupDraft = {
+export type GameSetupDraft = GameConditionDraft & {
   bowType: string;
   distanceM: number;
   targetType: string;
@@ -76,6 +77,7 @@ export function toGameSetupDraft(setup: RoundSetup): GameSetupDraft {
     allIn: setup.allIn,
     nockColor: setup.nockColor,
     fletchColor: setup.fletchColor,
+    placeText: setup.place ?? "",
   };
 }
 
@@ -120,6 +122,7 @@ export function parseGameSetupDraft(
     allIn: draft.allIn,
     nockColor: draft.nockColor,
     fletchColor: draft.fletchColor,
+    place: draft.placeText.trim() || null,
   };
 }
 
@@ -166,7 +169,7 @@ type Props = {
   /** 試合に参加するとき。矢・エンド・ラウンドの数は試合のものにし、変えさせない */
   sizesFixed?: boolean;
   /**
-   * 出す欄。all は全部、gear は人ごとに選ぶ欄(弓・距離・的・矢の直径・インサイドアウト)、
+   * 出す欄。all は全部、gear は人ごとに選ぶ欄(弓・距離・的・矢の直径・インサイドアウト・場所)、
    * sizes は矢・エンド・ラウンドの数と合計。試合に参加するとき、二つを別の区画に分けて出すのに使う
    */
   part?: "all" | "gear" | "sizes";
@@ -391,6 +394,10 @@ export default function GameSetupFields({
             value={draft.fletchColor}
             onChange={(fletchColor) => update({ fletchColor })}
             hint={T.game.setup.arrowColorHint}
+          />
+          <GameConditionFields
+            draft={draft}
+            onChange={update}
           />
         </>
       )}

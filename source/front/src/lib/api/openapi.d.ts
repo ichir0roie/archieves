@@ -292,6 +292,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recent Places
+         * @description ゲームに書いた場所(入力の画面の候補)。最後に使った場所が先
+         */
+        get: operations["list_recent_places_api_v1_games_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/sheets": {
         parameters: {
             query?: never;
@@ -1877,6 +1897,8 @@ export interface components {
             /** Nock Color */
             nock_color?: string | null;
             fletch_color?: components["schemas"]["ArrowColor"] | null;
+            /** Place */
+            place?: string | null;
         };
         /**
          * GameKindOptions
@@ -1895,6 +1917,8 @@ export interface components {
             round_sizes: number[];
             /** Game Sizes */
             game_sizes: number[];
+            /** Places */
+            places: string[];
         };
         /** GameRead */
         GameRead: {
@@ -1922,6 +1946,8 @@ export interface components {
             /** Nock Color */
             nock_color: string | null;
             fletch_color: components["schemas"]["ArrowColor"] | null;
+            /** Place */
+            place: string | null;
             /** User Id */
             user_id: number;
             /** Id */
@@ -1971,6 +1997,8 @@ export interface components {
             /** Nock Color */
             nock_color: string | null;
             fletch_color: components["schemas"]["ArrowColor"] | null;
+            /** Place */
+            place: string | null;
             /** Match Id */
             match_id: string | null;
             /** Comment */
@@ -2005,6 +2033,8 @@ export interface components {
             /** Nock Color */
             nock_color?: string | null;
             fletch_color?: components["schemas"]["ArrowColor"] | null;
+            /** Place */
+            place?: string | null;
             /** Id */
             id?: number | null;
             /** Client Key */
@@ -2033,6 +2063,8 @@ export interface components {
             all_in?: boolean | null;
             /** Backfilled */
             backfilled?: boolean | null;
+            /** Place */
+            place?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3257,6 +3289,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": number[];
+                };
+            };
+        };
+    };
+    list_recent_places_api_v1_games_places_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
         };
@@ -4927,6 +4979,7 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
             };
             header?: never;
             path?: never;
@@ -4965,6 +5018,7 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
             };
             header?: never;
             path?: never;
@@ -5003,6 +5057,7 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
             };
             header?: never;
             path?: never;
@@ -5041,6 +5096,7 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
             };
             header?: never;
             path?: never;
@@ -5079,6 +5135,7 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
             };
             header?: never;
             path?: never;

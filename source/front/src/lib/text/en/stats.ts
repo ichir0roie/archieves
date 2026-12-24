@@ -47,6 +47,7 @@ export const stats: typeof ja = {
       endSize: "Arrows per end",
       roundSize: "Ends per round",
       gameSize: "Rounds per game",
+      place: t.place,
     },
   },
   ranking: {

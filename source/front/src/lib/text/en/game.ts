@@ -83,6 +83,9 @@ export const game: typeof ja = {
       purple: "Purple",
       pink: "Pink",
     },
+    conditions: `${t.place} (optional)`,
+    place: t.place,
+    placeHint: "Such as the name of your range. You can start without it. The next game starts with the same place. It is not shown in shared scores.",
     inputMode: "Input",
     inputModes: {
       target: "Target",

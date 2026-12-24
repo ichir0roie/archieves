@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.api.pagination import Limit, Skip
+from app.core.places import MAX_RECENT_PLACES
 from app.crud import game as game_crud
 from app.crud import photo as photo_crud
 from app.db import User
@@ -61,6 +62,15 @@ def list_game_years(
 ) -> list[int]:
     """ゲームのある年。新しい年が先"""
     return game_crud.list_game_years(s, user_id=me.id)
+
+
+@router.get("/games/places", response_model=list[str])
+def list_recent_places(
+    me: User = Depends(deps.get_reader),
+    s: Session = Depends(deps.get_session),
+) -> list[str]:
+    """ゲームに書いた場所(入力の画面の候補)。最後に使った場所が先"""
+    return game_crud.list_recent_places(s, user_id=me.id, limit=MAX_RECENT_PLACES)
 
 
 @router.get("/games/sheets", response_model=list[GameSheetRead])

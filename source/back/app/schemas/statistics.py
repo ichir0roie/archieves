@@ -24,6 +24,7 @@ class GameKindOptions(ResponseModel):
     end_sizes: list[int]
     round_sizes: list[int]
     game_sizes: list[int]
+    places: list[str]
 
 
 class RoundScoreSummary(ResponseModel):

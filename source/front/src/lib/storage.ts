@@ -239,10 +239,12 @@ type StoredScoreSheetCache = Omit<ScoreSheetCache, "sub" | "sheet" | "numberPad"
   numberPad?: boolean;
   /** 写真モードを足す前のキャッシュには無い */
   photoPhase?: PhotoPhase | null;
-  sheet: Omit<Sheet, "arrow_diameter_mm" | "all_in" | "backfilled" | "rounds" | "nock_color" | "fletch_color"> & {
+  sheet: Omit<Sheet, "arrow_diameter_mm" | "all_in" | "backfilled" | "rounds" | "nock_color" | "fletch_color" | "place"> & {
     /** 矢の色を足す前のキャッシュには無い */
     nock_color?: Sheet["nock_color"];
     fletch_color?: Sheet["fletch_color"];
+    /** 場所を足す前のキャッシュには無い */
+    place?: Sheet["place"];
     rounds: Array<
       Omit<SheetRound, "ends"> & {
         /** 写真モードを足す前のキャッシュには、写真の印が無い */
@@ -295,6 +297,7 @@ export function loadScoreSheetCache(sub: string): ScoreSheetCache | null {
       // ノックの色を名前で選んでいたころのキャッシュは、db と同じ測った色の形に直す
       nock_color: currentNockColor(sheet.nock_color),
       fletch_color: sheet.fletch_color ?? null,
+      place: sheet.place ?? null,
       backfilled: sheet.backfilled ?? false,
       match_id: sheet.match_id ?? null,
       // db の的の名前はマイグレーションで変えたので、送ると変えたとみなされて弾かれないよう合わせる

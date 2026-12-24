@@ -171,7 +171,7 @@ TOOLS = [
         description=(
             "期間(start〜end、両端を含む)の点の集計(件数・合計・最小・最大・平均・中央値)。"
             "target は rounds(ラウンドの合計)・ends(エンドの合計)・points(矢一本)。"
-            "bow_type・distance_m・target_type で種別を絞れる。"
+            "bow_type・distance_m・target_type・place(場所の名前)で種別を絞れる。"
         ),
         input_schema=_object(
             {
@@ -181,13 +181,14 @@ TOOLS = [
                 "bow_type": {"type": "string"},
                 "distance_m": {"type": "integer"},
                 "target_type": {"type": "string"},
+                "place": {"type": "string"},
             },
             ["target"],
         ),
         to_request=lambda args: ApiRequest(
             "GET",
             f"/statistics/{_target(args)}/summary",
-            _optional(args, "start", "end", "bow_type", "distance_m", "target_type"),
+            _optional(args, "start", "end", "bow_type", "distance_m", "target_type", "place"),
         ),
     ),
     Tool(

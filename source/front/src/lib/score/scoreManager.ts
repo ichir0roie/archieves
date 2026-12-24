@@ -93,6 +93,7 @@ function fromSheetRead(read: GameSheetRead): Sheet {
     all_in: read.all_in,
     nock_color: read.nock_color,
     fletch_color: read.fletch_color,
+    place: read.place,
     backfilled: read.backfilled,
     match_id: read.match_id,
     comment: read.comment,
@@ -199,6 +200,7 @@ export class ScoreManager {
         all_in: setup.allIn,
         nock_color: setup.nockColor,
         fletch_color: setup.fletchColor,
+        place: setup.place,
         backfilled: backfillDate !== null,
         match_id: match?.id ?? null,
         comment: null,
@@ -444,6 +446,7 @@ export class ScoreManager {
       allIn: this.allIn,
       nockColor: this.sheet.nock_color,
       fletchColor: this.sheet.fletch_color,
+      place: this.sheet.place,
     };
   }
 
@@ -490,6 +493,7 @@ export class ScoreManager {
     if (next.allIn !== current.allIn) this.sheet.all_in = next.allIn;
     if (next.nockColor !== current.nockColor) this.sheet.nock_color = next.nockColor;
     if (next.fletchColor !== current.fletchColor) this.sheet.fletch_color = next.fletchColor;
+    if (next.place !== current.place) this.sheet.place = next.place;
     if (next.gameSize !== current.gameSize) this.sheet.game_size = next.gameSize;
     for (const round of this.sheet.rounds) {
       if (next.distanceM !== current.distanceM) round.distance_m = next.distanceM;
