@@ -927,6 +927,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/statistics/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Score Analysis
+         * @description 改善のための分析。点の内訳・矢の集まり方・エンドの幅・エンドの順・状況ごとの平均。
+         */
+        get: operations["get_score_analysis_api_v1_statistics_analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/statistics/rounds": {
         parameters: {
             query?: never;
@@ -1587,6 +1607,12 @@ export interface components {
             /** Body */
             body: string;
         };
+        /**
+         * AnalysisCondition
+         * @description 統計で並べて比べる、ゲームの状況。値は games の列の名前。
+         * @enum {string}
+         */
+        AnalysisCondition: "place" | "venue" | "weather" | "wind_speed" | "wind_direction";
         /** AnnouncementRead */
         AnnouncementRead: {
             /** Id */
@@ -1604,6 +1630,32 @@ export interface components {
          * @enum {string}
          */
         ArrowColor: "white" | "black" | "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink";
+        /**
+         * ArrowGroup
+         * @description 弓・距離・的ごとの、矢の集まり方。位置と幅は的の実寸の cm。
+         */
+        ArrowGroup: {
+            /** Bow Type */
+            bow_type: string | null;
+            /** Distance M */
+            distance_m: number;
+            /** Target Type */
+            target_type: string;
+            /** Arrow Count */
+            arrow_count: number;
+            /** Average Score */
+            average_score: number;
+            /** Positioned Count */
+            positioned_count: number;
+            /** Center X Cm */
+            center_x_cm: number | null;
+            /** Center Y Cm */
+            center_y_cm: number | null;
+            /** Spread Cm */
+            spread_cm: number | null;
+            /** Is Off Center */
+            is_off_center: boolean | null;
+        };
         /** Body_import_export_file_api_v1_import_post */
         Body_import_export_file_api_v1_import_post: {
             source: components["schemas"]["ImportSource"];
@@ -1623,6 +1675,21 @@ export interface components {
         CommentWrite: {
             /** Body */
             body: string;
+        };
+        /**
+         * ConditionScore
+         * @description 状況ごとの、矢一本の平均。書いていないゲームは入らない。
+         */
+        ConditionScore: {
+            condition: components["schemas"]["AnalysisCondition"];
+            /** Value */
+            value: string;
+            /** Game Count */
+            game_count: number;
+            /** Arrow Count */
+            arrow_count: number;
+            /** Average Score */
+            average_score: number;
         };
         /** DiaryCreate */
         DiaryCreate: {
@@ -1709,6 +1776,18 @@ export interface components {
              * Format: date
              */
             recorded_at: string;
+        };
+        /**
+         * EndOrderScore
+         * @description ラウンドの何エンド目かごとの、矢一本の平均。
+         */
+        EndOrderScore: {
+            /** Number */
+            number: number;
+            /** Arrow Count */
+            arrow_count: number;
+            /** Average Score */
+            average_score: number;
         };
         /** EndPhotoRead */
         EndPhotoRead: {
@@ -1820,6 +1899,22 @@ export interface components {
              * @default []
              */
             points: components["schemas"]["PointSheetWrite"][];
+        };
+        /**
+         * EndSteadiness
+         * @description 一エンドの合計の、いつもの幅。矢の数が揃ったエンドだけを、矢の数ごとに数える。
+         */
+        EndSteadiness: {
+            /** End Size */
+            end_size: number;
+            /** End Count */
+            end_count: number;
+            /** Average */
+            average: number;
+            /** Lower */
+            lower: number;
+            /** Upper */
+            upper: number;
         };
         /** EndUpdate */
         EndUpdate: {
@@ -2654,6 +2749,16 @@ export interface components {
             /** Target Type */
             target_type: string;
         };
+        /**
+         * RoundHalves
+         * @description ラウンドの前半と後半の、矢一本の平均。エンド数が奇数なら真ん中のエンドは除く。
+         */
+        RoundHalves: {
+            /** First */
+            first: number;
+            /** Second */
+            second: number;
+        };
         /** RoundRead */
         RoundRead: {
             /** Number */
@@ -2765,6 +2870,35 @@ export interface components {
             distance_m?: number | null;
             /** Target Type */
             target_type?: string | null;
+        };
+        /**
+         * ScoreAnalysis
+         * @description 改善のための分析。手法の説明は docs/analysis-methods.md。
+         */
+        ScoreAnalysis: {
+            /** Arrow Count */
+            arrow_count: number;
+            /** Distribution */
+            distribution: components["schemas"]["ScoreCount"][];
+            /** Groups */
+            groups: components["schemas"]["ArrowGroup"][];
+            /** Steadiness */
+            steadiness: components["schemas"]["EndSteadiness"][];
+            /** By End */
+            by_end: components["schemas"]["EndOrderScore"][];
+            halves: components["schemas"]["RoundHalves"] | null;
+            /** Conditions */
+            conditions: components["schemas"]["ConditionScore"][];
+        };
+        /**
+         * ScoreCount
+         * @description 点ごとの矢の数。
+         */
+        ScoreCount: {
+            /** Score */
+            score: number;
+            /** Count */
+            count: number;
         };
         /**
          * ScoreStatistics
@@ -5175,6 +5309,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameKindOptions"];
+                };
+            };
+        };
+    };
+    get_score_analysis_api_v1_statistics_analysis_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                bow_type?: string | null;
+                distance_m?: number | null;
+                target_type?: string | null;
+                end_size?: number | null;
+                round_size?: number | null;
+                game_size?: number | null;
+                place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreAnalysis"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

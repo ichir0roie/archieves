@@ -98,6 +98,7 @@ def test_game_sheets_of_a_day_are_mine_only(
         ("list_game_years", {}),
         ("list_game_scores", {"year": 2026}),
         ("get_score_statistics", {"target": "points", "start": "2026-01-01", "end": "2026-12-31"}),
+        ("get_score_analysis", {"start": "2026-01-01", "distance_m": 70}),
         ("list_diaries", {"limit": 10}),
     ],
 )

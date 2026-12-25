@@ -1,21 +1,30 @@
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, and_, func, select
 from sqlalchemy.orm import Session
 
+from app.core.arrow_groups import is_off_center
 from app.core.bow_types import BowType
 from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
-from app.core.scoring import scored_value_column
+from app.core.scoring import MISS_SCORE, X_SCORE, scored_value_column
 from app.core.visibility import can_view_profile
 from app.crud import user as user_crud
 from app.db import End, Game, Point, Round, User
 from app.schemas.statistics import (
+    AnalysisCondition,
+    ArrowGroup,
+    ConditionScore,
+    EndOrderScore,
     EndScoreSummary,
+    EndSteadiness,
     GameKindOptions,
     RankedUser,
     RankingMetric,
+    RoundHalves,
     RoundScoreSummary,
+    ScoreAnalysis,
+    ScoreCount,
     ScoreStatistics,
     UserRanking,
 )
@@ -219,6 +228,28 @@ def end_score_statistics(
     return _statistics(s, totals.c.total_score)
 
 
+def _points(
+    start: date | None,
+    end: date | None,
+    user_id: int,
+    kind: GameKindFilter | None,
+    game_ids: Select[tuple[int]] | None = None,
+) -> Select:
+    """絞り込みに合う矢。取る列は with_only_columns で選ぶ。Game・Round・End は join 済み"""
+    stmt = (
+        select(Point.id)
+        .join(End, End.id == Point.end_id)
+        .join(Round, Round.id == End.round_id)
+        .join(Game, Game.id == Round.game_id)
+        .where(Round.deleted_at.is_(None), Game.deleted_at.is_(None))
+    )
+    if start is not None:
+        stmt = stmt.where(Point.recorded_at >= start)
+    if end is not None:
+        stmt = stmt.where(Point.recorded_at <= end)
+    return _where_kind(stmt.where(Game.user_id == user_id), kind, game_ids)
+
+
 def point_score_statistics(
     s: Session,
     *,
@@ -228,19 +259,162 @@ def point_score_statistics(
     kind: GameKindFilter | None = None,
     game_ids: Select[tuple[int]] | None = None,
 ) -> ScoreStatistics:
-    scores = (
-        select(scored_value_column(Point.score).label("score"))
-        .join(End, End.id == Point.end_id)
-        .join(Round, Round.id == End.round_id)
-        .join(Game, Game.id == Round.game_id)
-        .where(Round.deleted_at.is_(None), Game.deleted_at.is_(None))
+    scores = _points(start, end, user_id, kind, game_ids).with_only_columns(
+        scored_value_column(Point.score).label("score")
     )
-    if start is not None:
-        scores = scores.where(Point.recorded_at >= start)
-    if end is not None:
-        scores = scores.where(Point.recorded_at <= end)
-    scores = _where_kind(scores.where(Game.user_id == user_id), kind, game_ids)
     return _statistics(s, scores.subquery().c.score)
+
+
+def score_analysis(
+    s: Session,
+    *,
+    start: date | None = None,
+    end: date | None = None,
+    user_id: int,
+    kind: GameKindFilter | None = None,
+) -> ScoreAnalysis:
+    """改善のための分析。手法と式の説明は docs/analysis-methods.md"""
+    points = _points(start, end, user_id, kind)
+    distribution = _score_distribution(s, points)
+    return ScoreAnalysis(
+        arrow_count=sum(row.count for row in distribution),
+        distribution=distribution,
+        groups=_arrow_groups(s, points),
+        steadiness=_end_steadiness(s, _end_totals(start, end, user_id, kind)),
+        by_end=_scores_by_end(s, points),
+        halves=_round_halves(s, points),
+        conditions=[
+            row
+            for condition in AnalysisCondition
+            for row in _condition_scores(s, points, condition)
+        ],
+    )
+
+
+def _average_score() -> ColumnElement:
+    return func.avg(scored_value_column(Point.score))
+
+
+def _score_distribution(s: Session, points: Select) -> list[ScoreCount]:
+    # 取り込んだ古い記録には、外れの負の点もある(app/core/scoring.py)
+    score = func.greatest(func.least(Point.score, X_SCORE), MISS_SCORE)
+    counts = {
+        value: count
+        for value, count in s.execute(
+            points.with_only_columns(score, func.count(Point.id)).group_by(score)
+        )
+    }
+    return [
+        ScoreCount(score=value, count=counts.get(value, 0))
+        for value in range(X_SCORE, MISS_SCORE - 1, -1)
+    ]
+
+
+def _arrow_groups(s: Session, points: Select) -> list[ArrowGroup]:
+    # 外れの位置は、的の枠の外のどこかを押しただけのことがあるので、集まりに数えない
+    placed = and_(Point.score > MISS_SCORE, Point.x_cm.is_not(None), Point.y_cm.is_not(None))
+    columns = (
+        Game.bow_type,
+        Round.distance_m,
+        Round.target_type,
+    )
+    stmt = (
+        points.with_only_columns(
+            *columns,
+            func.count(Point.id).label("arrow_count"),
+            _average_score().label("average_score"),
+            func.count(Point.id).filter(placed).label("positioned_count"),
+            func.avg(Point.x_cm).filter(placed).label("center_x_cm"),
+            func.avg(Point.y_cm).filter(placed).label("center_y_cm"),
+            func.sqrt(
+                func.var_pop(Point.x_cm).filter(placed) + func.var_pop(Point.y_cm).filter(placed)
+            ).label("spread_cm"),
+        )
+        .group_by(*columns)
+        .order_by(func.count(Point.id).desc(), *columns)
+    )
+    return [
+        ArrowGroup(
+            **row._mapping,
+            is_off_center=is_off_center(
+                count=row.positioned_count,
+                center_x_cm=row.center_x_cm,
+                center_y_cm=row.center_y_cm,
+                spread_cm=row.spread_cm,
+            ),
+        )
+        for row in s.execute(stmt)
+    ]
+
+
+def _end_steadiness(s: Session, end_totals: Select) -> list[EndSteadiness]:
+    # 途中でやめたエンドは合計が低く出るので、矢の数が揃ったエンドだけにする
+    ends = (
+        end_totals.add_columns(Round.end_size)
+        .group_by(Round.end_size)
+        .having(func.count(Point.id) == Round.end_size)
+        .order_by(None)
+        .subquery()
+    )
+    total = ends.c.total_score
+    stmt = (
+        select(
+            ends.c.end_size,
+            func.count().label("end_count"),
+            func.avg(total).label("average"),
+            func.percentile_cont(0.25).within_group(total).label("lower"),
+            func.percentile_cont(0.75).within_group(total).label("upper"),
+        )
+        .group_by(ends.c.end_size)
+        .order_by(func.count().desc(), ends.c.end_size)
+    )
+    return [EndSteadiness(**row._mapping) for row in s.execute(stmt)]
+
+
+def _scores_by_end(s: Session, points: Select) -> list[EndOrderScore]:
+    stmt = (
+        points.with_only_columns(
+            End.number,
+            func.count(Point.id).label("arrow_count"),
+            _average_score().label("average_score"),
+        )
+        .group_by(End.number)
+        .order_by(End.number)
+    )
+    return [EndOrderScore(**row._mapping) for row in s.execute(stmt)]
+
+
+def _round_halves(s: Session, points: Select) -> RoundHalves | None:
+    score = scored_value_column(Point.score)
+    first, second = s.execute(
+        points.with_only_columns(
+            func.avg(score).filter(End.number * 2 <= Round.round_size),
+            func.avg(score).filter(End.number * 2 > Round.round_size + 1),
+        )
+    ).one()
+    if first is None or second is None:
+        return None
+    return RoundHalves(first=first, second=second)
+
+
+def _condition_scores(
+    s: Session,
+    points: Select,
+    condition: AnalysisCondition,
+) -> list[ConditionScore]:
+    column = getattr(Game, condition.value)
+    stmt = (
+        points.with_only_columns(
+            column.label("value"),
+            func.count(func.distinct(Game.id)).label("game_count"),
+            func.count(Point.id).label("arrow_count"),
+            _average_score().label("average_score"),
+        )
+        .where(column.is_not(None))
+        .group_by(column)
+        .order_by(func.count(Point.id).desc(), column)
+    )
+    return [ConditionScore(condition=condition, **row._mapping) for row in s.execute(stmt)]
 
 
 def game_kind_options(s: Session, *, user_id: int) -> GameKindOptions:

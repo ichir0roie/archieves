@@ -266,6 +266,39 @@ main { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior
 .chart .line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .chart .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
 
+/* 点数の推移。その日の平均は点だけにして、線は直近の平均に使う */
+.chart .dot.day { fill: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.chart-legend span::before { content: ""; flex: none; }
+.legend-dot::before { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.legend-line::before { width: 16px; height: 3px; border-radius: 2px; background: var(--accent); }
+
+/* 改善のための分析(components/ScoreAnalysisSections.tsx) */
+.analysis-section { margin-top: 0.75rem; }
+.analysis-section h2, .analysis-section p { margin: 0; }
+.bar-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto minmax(3rem, 1fr) auto; gap: 0.35rem 0.6rem; }
+.bar-list li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.bar-label { max-width: 9rem; font-size: 0.85rem; overflow-wrap: anywhere; }
+.bar-track { height: 12px; }
+.bar-fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.bar-value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-value .muted { font-weight: 400; }
+.group-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 0.75rem; }
+.group-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.1rem 0.6rem; }
+.group-title { font-weight: 700; overflow-wrap: anywhere; }
+.group-body { display: flex; align-items: center; gap: 0.9rem; }
+.group-target { flex: none; width: 8rem; }
+.group-spread { fill: none; stroke: #000000; stroke-width: 1; stroke-dasharray: 3 2; }
+.group-spread.under { stroke: #ffffff; stroke-width: 2.4; stroke-dasharray: none; }
+.group-center { fill: #ffffff; stroke: #000000; stroke-width: 0.9; }
+.group-values { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.group-values dt { font-size: 0.8rem; color: var(--muted); }
+.group-values dd { margin: 0; font-weight: 600; }
+.steady-list { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.steady-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.75rem; }
+.steady-range { font-size: 1.25rem; font-weight: 700; }
+
 /* 練習の目標。ホームの一枚(PracticeGoalCard)と、目標の画面(app/goal) */
 .PracticeGoalCard { color: var(--ink); }
 .PracticeGoalCard:hover { border-color: var(--accent); text-decoration: none; }
