@@ -13,10 +13,12 @@ from sqlalchemy import insert
 
 from app.core.bow_types import BowType
 from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
+from app.core.practice_goals import week_start
 from app.core.scoring import MAX_RING_SCORE, MISS_SCORE, X_SCORE
 from app.core.target_types import get_target_type
 from app.crud.game import point_cm
 from app.db.models.game_model import End, Game, Point, Round
+from app.db.models.practice_goal_model import PracticeGoal
 from app.db.models.sight_mark_model import SightMark
 from app.db.models.system_model import User
 from mods.factory_db import FactorySession
@@ -187,6 +189,15 @@ def create_user_history(user: User, years: int = 5, seed: int | None = None) -> 
         )
         for distance_m, _, _ in ROUND_KINDS
         for days_ago in (200, 90, 10)
+    )
+    # 半年前から週の目標を持ち、途中で一度上げた形にする
+    s.add_all(
+        PracticeGoal(
+            user_id=user.id,
+            effective_from=week_start(today - timedelta(days=days_ago)),
+            weekly_arrows=weekly_arrows,
+        )
+        for days_ago, weekly_arrows in ((180, 60), (60, 100))
     )
     s.commit()
     logger.info(

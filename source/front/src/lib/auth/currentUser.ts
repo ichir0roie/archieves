@@ -13,6 +13,7 @@ import {
   clearScoreSheetCache,
   loadCachedAppUser,
   saveCachedAppUser,
+  savePracticeGoalCache,
   saveSightMarksCache,
   type CachedAppUser,
 } from "@/lib/storage";
@@ -104,5 +105,6 @@ export async function deleteCurrentAccount(): Promise<void> {
   if (!isMockAuth()) await amplifyDeleteUser();
   clearScoreSheetCache(userId);
   saveSightMarksCache(userId, []);
+  savePracticeGoalCache(userId, null);
   clearCachedAppUser();
 }

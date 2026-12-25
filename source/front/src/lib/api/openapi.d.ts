@@ -1245,6 +1245,30 @@ export interface paths {
         patch: operations["update_diary_api_v1_diaries__diary_id__patch"];
         trace?: never;
     };
+    "/api/v1/practice-goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Practice Goal
+         * @description 週の射数の目標と、今週・今月の射数、続けて達成している週の数。
+         */
+        get: operations["get_practice_goal_api_v1_practice_goal_get"];
+        /**
+         * Save Practice Goal
+         * @description 今週からの目標を決める(null ならやめる)。前の週の目標と達成は変わらない。
+         */
+        put: operations["save_practice_goal_api_v1_practice_goal_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sight-marks": {
         parameters: {
             query?: never;
@@ -2508,6 +2532,66 @@ export interface components {
             recorded_at?: string | null;
             /** Shot At */
             shot_at?: string | null;
+        };
+        /**
+         * PracticeGoalRead
+         * @description 週の射数の目標と、今どこまで来たか。
+         */
+        PracticeGoalRead: {
+            /** Weekly Arrows */
+            weekly_arrows: number | null;
+            week: components["schemas"]["PracticePeriod"];
+            month: components["schemas"]["PracticePeriod"];
+            /** Streak Weeks */
+            streak_weeks: number;
+            /** Best Streak Weeks */
+            best_streak_weeks: number;
+            /** Achieved Weeks */
+            achieved_weeks: number;
+            /** Recent Weeks */
+            recent_weeks: components["schemas"]["PracticeWeek"][];
+        };
+        /** PracticeGoalWrite */
+        PracticeGoalWrite: {
+            /** Weekly Arrows */
+            weekly_arrows: number | null;
+        };
+        /**
+         * PracticePeriod
+         * @description 今週・今月の射数と目標。start・end は両端を含む。
+         */
+        PracticePeriod: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Arrows */
+            arrows: number;
+            /** Goal */
+            goal: number | null;
+        };
+        /**
+         * PracticeWeek
+         * @description 週(月曜から)の射数と、その週に効いていた目標。
+         */
+        PracticeWeek: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Arrows */
+            arrows: number;
+            /** Goal */
+            goal: number | null;
+            /** Achieved */
+            achieved: boolean;
         };
         /**
          * PublicUserRead
@@ -5709,6 +5793,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiaryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_practice_goal_api_v1_practice_goal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeGoalRead"];
+                };
+            };
+        };
+    };
+    save_practice_goal_api_v1_practice_goal_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeGoalWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeGoalRead"];
                 };
             };
             /** @description Validation Error */

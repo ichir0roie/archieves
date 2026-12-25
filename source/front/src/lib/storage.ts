@@ -1,4 +1,4 @@
-import type { SightMarkRead } from "@/lib/api/schemas";
+import type { PracticeGoalRead, SightMarkRead } from "@/lib/api/schemas";
 import {
   currentNockColor,
   currentTargetTypeId,
@@ -181,6 +181,33 @@ export function saveSightMarksCache(sub: string, marks: Array<SightMarkRead>) {
     else localStorage.setItem(sightMarksKey(sub), JSON.stringify(marks));
   } catch {
     // 保存できなければ、設定の画面に前回の値が出ないだけ
+  }
+}
+
+/** ホームに出す練習の目標の控え(hooks/usePracticeGoal.ts)。sub ごとに分ける */
+function practiceGoalKey(sub: string) {
+  return `practiceGoal:${sub}`;
+}
+
+export function loadPracticeGoalCache(sub: string): PracticeGoalRead | null {
+  try {
+    const parsed = JSON.parse(
+      localStorage.getItem(practiceGoalKey(sub)) ?? "null",
+    ) as Partial<PracticeGoalRead> | null;
+    // 形が変わる前の控えは無いものとして扱う
+    return parsed?.week && parsed.month ? (parsed as PracticeGoalRead) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 目標をやめていれば控えを消し、ホームで何も読まないようにする */
+export function savePracticeGoalCache(sub: string, goal: PracticeGoalRead | null) {
+  try {
+    if (goal === null || goal.weekly_arrows === null) localStorage.removeItem(practiceGoalKey(sub));
+    else localStorage.setItem(practiceGoalKey(sub), JSON.stringify(goal));
+  } catch {
+    // 保存できなければ、ホームに目標が出ないだけ
   }
 }
 

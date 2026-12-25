@@ -222,6 +222,17 @@ TOOLS = [
         to_request=lambda args: ApiRequest("GET", "/diaries", _optional(args, "year", "limit")),
     ),
     Tool(
+        name="get_practice_goal",
+        title="練習の目標",
+        description=(
+            "週の射数の目標(weekly_arrows)と、今週(week)・今月(month)の射数と目標、"
+            "続けて達成している週の数(streak_weeks)、直近の週ごとの射数(recent_weeks。"
+            "最後が今週)。射数は記録した矢の数。目標を決めていなければ goal は null。"
+        ),
+        input_schema=_object(),
+        to_request=lambda args: ApiRequest("GET", "/practice-goal"),
+    ),
+    Tool(
         name="list_sight_marks",
         title="照準の目盛り帳",
         description=(
