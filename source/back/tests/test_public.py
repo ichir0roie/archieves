@@ -159,10 +159,11 @@ def test_a_shared_game_does_not_tell_the_place(anonymous_client: TestClient, fac
     game = factories.GameFactory(
         user=factories.UserFactory(score_visibility="public"),
         place="A射場",
+        weather="sunny",
     )
 
     response = anonymous_client.get(URL, params={"game_ids": [game.id]})
 
     assert _ids(response) == [game.id]
-    assert "place" not in response.json()[0]
+    assert not {"place", "venue", "weather", "wind_speed"} & response.json()[0].keys()
     assert "A射場" not in response.text

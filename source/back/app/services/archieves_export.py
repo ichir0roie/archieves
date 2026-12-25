@@ -13,10 +13,12 @@ import sqlite3
 import tempfile
 from dataclasses import dataclass
 from datetime import date, datetime
+from enum import StrEnum
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
 from app.core.places import PLACE_MAX_LENGTH
 from app.core.scoring import MAX_ARROW_DIAMETER_MM, MIN_ARROW_DIAMETER_MM
 from app.core.target_types import current_target_type_id
@@ -34,7 +36,8 @@ FORMAT_NAME = "archieves-export"
 # 端末ごとに mm との比が違うので直せない)
 # 6: points.x・y を NULL にできるようにした(数字だけの入力。5 までのファイルはそのまま読める)
 # 7: games.place を足した(6 までのファイルは NULL として読む)
-FORMAT_VERSION = 7
+# 8: games.venue・weather・wind_speed・wind_direction を足した(7 までのファイルは NULL として読む)
+FORMAT_VERSION = 8
 
 
 @dataclass(frozen=True)
@@ -108,6 +111,31 @@ TABLES: tuple[Table, ...] = (
                 "TEXT",
                 "",
                 "した場所の名前(射場など、本人の自由入力)。書いていなければ NULL",
+            ),
+            Column(
+                "venue",
+                "TEXT",
+                "",
+                "屋内外。outdoor(屋外)・indoor(屋内)。選んでいなければ NULL",
+            ),
+            Column(
+                "weather",
+                "TEXT",
+                "",
+                "天気。sunny・cloudy・rain・snow。選んでいなければ NULL",
+            ),
+            Column(
+                "wind_speed",
+                "TEXT",
+                "",
+                "風の強さ。calm(無風)・light・moderate・strong。選んでいなければ NULL",
+            ),
+            Column(
+                "wind_direction",
+                "TEXT",
+                "",
+                "的に向かう射手から見た、風の来る方。head(向かい風)・tail(追い風)・left(左から)・"
+                "right(右から)・shifting(定まらない)。選んでいなければ NULL",
             ),
         ),
     ),
@@ -421,6 +449,10 @@ def export_sqlite(s: Session, user_id: int) -> bytes:
             Game.all_in,
             Game.backfilled,
             Game.place,
+            Game.venue,
+            Game.weather,
+            Game.wind_speed,
+            Game.wind_direction,
         )
         .where(Game.id.in_(visible_games))
         .order_by(Game.id),
@@ -512,6 +544,25 @@ def _place(value: str | None) -> str | None:
     return place or None
 
 
+# games の、決まった値から選ぶ欄
+_CONDITIONS: dict[str, type[StrEnum]] = {
+    "venue": Venue,
+    "weather": Weather,
+    "wind_speed": WindSpeed,
+    "wind_direction": WindDirection,
+}
+
+
+def _condition(name: str, value: str | None) -> str | None:
+    """ファイルの状況の値。決まった値でなければ、画面が扱えないので取り込まない。"""
+    if value is None:
+        return None
+    try:
+        return _CONDITIONS[name](value)
+    except ValueError as exc:
+        raise ValueError(f"Malformed archieves export file: unknown {name} {value}") from exc
+
+
 def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportSummary:
     """`export_sqlite` のファイルを、本人の新しい記録として足す。
 
@@ -534,6 +585,7 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
             has_all_in = "all_in" in game_columns
             has_backfilled = "backfilled" in game_columns
             has_place = "place" in game_columns
+            conditions = [name for name in _CONDITIONS if name in game_columns]
             games: dict[int, Game] = {}
             for r in _read(conn, "games"):
                 games[r["id"]] = Game(
@@ -547,6 +599,7 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
                     all_in=bool(r["all_in"]) if has_all_in else False,
                     backfilled=bool(r["backfilled"]) if has_backfilled else False,
                     place=_place(r["place"]) if has_place else None,
+                    **{name: _condition(name, r[name]) for name in conditions},
                 )
             s.add_all(games.values())
             s.flush()

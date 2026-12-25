@@ -4079,6 +4079,70 @@
               ],
               "title": "Place"
             }
+          },
+          {
+            "name": "venue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Venue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Venue"
+            }
+          },
+          {
+            "name": "weather",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Weather"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Weather"
+            }
+          },
+          {
+            "name": "wind_speed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindSpeed"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Speed"
+            }
+          },
+          {
+            "name": "wind_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Direction"
+            }
           }
         ],
         "responses": {
@@ -4271,6 +4335,70 @@
               ],
               "title": "Place"
             }
+          },
+          {
+            "name": "venue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Venue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Venue"
+            }
+          },
+          {
+            "name": "weather",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Weather"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Weather"
+            }
+          },
+          {
+            "name": "wind_speed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindSpeed"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Speed"
+            }
+          },
+          {
+            "name": "wind_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Direction"
+            }
           }
         ],
         "responses": {
@@ -4458,6 +4586,70 @@
                 }
               ],
               "title": "Place"
+            }
+          },
+          {
+            "name": "venue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Venue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Venue"
+            }
+          },
+          {
+            "name": "weather",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Weather"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Weather"
+            }
+          },
+          {
+            "name": "wind_speed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindSpeed"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Speed"
+            }
+          },
+          {
+            "name": "wind_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Direction"
             }
           }
         ],
@@ -4651,6 +4843,70 @@
               ],
               "title": "Place"
             }
+          },
+          {
+            "name": "venue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Venue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Venue"
+            }
+          },
+          {
+            "name": "weather",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Weather"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Weather"
+            }
+          },
+          {
+            "name": "wind_speed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindSpeed"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Speed"
+            }
+          },
+          {
+            "name": "wind_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Direction"
+            }
           }
         ],
         "responses": {
@@ -4838,6 +5094,70 @@
                 }
               ],
               "title": "Place"
+            }
+          },
+          {
+            "name": "venue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Venue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Venue"
+            }
+          },
+          {
+            "name": "weather",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Weather"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Weather"
+            }
+          },
+          {
+            "name": "wind_speed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindSpeed"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Speed"
+            }
+          },
+          {
+            "name": "wind_direction",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WindDirection"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wind Direction"
             }
           }
         ],
@@ -7245,6 +7565,46 @@
               }
             ],
             "title": "Place"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Venue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weather"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_speed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindSpeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7304,6 +7664,34 @@
             },
             "type": "array",
             "title": "Places"
+          },
+          "venues": {
+            "items": {
+              "$ref": "#/components/schemas/Venue"
+            },
+            "type": "array",
+            "title": "Venues"
+          },
+          "weathers": {
+            "items": {
+              "$ref": "#/components/schemas/Weather"
+            },
+            "type": "array",
+            "title": "Weathers"
+          },
+          "wind_speeds": {
+            "items": {
+              "$ref": "#/components/schemas/WindSpeed"
+            },
+            "type": "array",
+            "title": "Wind Speeds"
+          },
+          "wind_directions": {
+            "items": {
+              "$ref": "#/components/schemas/WindDirection"
+            },
+            "type": "array",
+            "title": "Wind Directions"
           }
         },
         "type": "object",
@@ -7314,7 +7702,11 @@
           "end_sizes",
           "round_sizes",
           "game_sizes",
-          "places"
+          "places",
+          "venues",
+          "weathers",
+          "wind_speeds",
+          "wind_directions"
         ],
         "title": "GameKindOptions",
         "description": "統計の絞り込みに選べる種別の値(利用者の記録にあるもの)。"
@@ -7408,6 +7800,46 @@
             ],
             "title": "Place"
           },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Venue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weather"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_speed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindSpeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "user_id": {
             "type": "integer",
             "title": "User Id"
@@ -7451,6 +7883,10 @@
           "nock_color",
           "fletch_color",
           "place",
+          "venue",
+          "weather",
+          "wind_speed",
+          "wind_direction",
           "user_id",
           "id",
           "match_id",
@@ -7600,6 +8036,46 @@
             ],
             "title": "Place"
           },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Venue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weather"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_speed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindSpeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "match_id": {
             "anyOf": [
               {
@@ -7654,6 +8130,10 @@
           "nock_color",
           "fletch_color",
           "place",
+          "venue",
+          "weather",
+          "wind_speed",
+          "wind_direction",
           "match_id",
           "comment",
           "ai_comment",
@@ -7751,6 +8231,46 @@
               }
             ],
             "title": "Place"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Venue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weather"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_speed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindSpeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "anyOf": [
@@ -7902,6 +8422,46 @@
               }
             ],
             "title": "Place"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Venue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weather"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_speed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindSpeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -10137,6 +10697,14 @@
         ],
         "title": "ValidationError"
       },
+      "Venue": {
+        "type": "string",
+        "enum": [
+          "outdoor",
+          "indoor"
+        ],
+        "title": "Venue"
+      },
       "Visibility": {
         "type": "string",
         "enum": [
@@ -10146,6 +10714,38 @@
         ],
         "title": "Visibility",
         "description": "プロフィール・ランキング・スコア・日記を、本人のほかにだれへ見せるか。既定は private。"
+      },
+      "Weather": {
+        "type": "string",
+        "enum": [
+          "sunny",
+          "cloudy",
+          "rain",
+          "snow"
+        ],
+        "title": "Weather"
+      },
+      "WindDirection": {
+        "type": "string",
+        "enum": [
+          "head",
+          "tail",
+          "left",
+          "right",
+          "shifting"
+        ],
+        "title": "WindDirection",
+        "description": "風の来る方。的に向かって立つ射手から見る。"
+      },
+      "WindSpeed": {
+        "type": "string",
+        "enum": [
+          "calm",
+          "light",
+          "moderate",
+          "strong"
+        ],
+        "title": "WindSpeed"
       }
     },
     "securitySchemes": {

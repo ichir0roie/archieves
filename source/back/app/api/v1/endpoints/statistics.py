@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
 from app.crud import statistics as statistics_crud
 from app.crud.statistics import GameKindFilter
 from app.db import User
@@ -27,6 +28,10 @@ def _game_kind(
     round_size: int | None = None,
     game_size: int | None = None,
     place: str | None = None,
+    venue: Venue | None = None,
+    weather: Weather | None = None,
+    wind_speed: WindSpeed | None = None,
+    wind_direction: WindDirection | None = None,
 ) -> GameKindFilter:
     return GameKindFilter(
         bow_type=bow_type,
@@ -36,6 +41,10 @@ def _game_kind(
         round_size=round_size,
         game_size=game_size,
         place=place,
+        venue=venue,
+        weather=weather,
+        wind_speed=wind_speed,
+        wind_direction=wind_direction,
     )
 
 

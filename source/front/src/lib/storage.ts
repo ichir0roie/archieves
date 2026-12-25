@@ -10,6 +10,7 @@ import {
   type InputMode,
   type RoundSetup,
 } from "@/lib/score/scoreConfig";
+import { NO_CONDITIONS } from "@/lib/score/conditions";
 import {
   SCORE_SHEET_CACHE_VERSION,
   type PhotoPhase,
@@ -21,9 +22,13 @@ import {
 
 const ROUND_SETUP_KEY = "roundSetup";
 
-/** The distance/target size/arrows per end/end count/round count chosen on the setup screen. */
+/**
+ * The distance/target size/arrows per end/end count/round count chosen on the setup screen.
+ * 天気と風は日ごとに変わるので残さない(前の日の天気のまま、気づかずに記録しないように)。場所と屋内外は残す
+ */
 export function saveRoundSetup(setup: RoundSetup) {
-  localStorage.setItem(ROUND_SETUP_KEY, JSON.stringify(setup));
+  const kept: RoundSetup = { ...setup, ...NO_CONDITIONS, venue: setup.venue };
+  localStorage.setItem(ROUND_SETUP_KEY, JSON.stringify(kept));
 }
 
 /**
@@ -239,12 +244,17 @@ type StoredScoreSheetCache = Omit<ScoreSheetCache, "sub" | "sheet" | "numberPad"
   numberPad?: boolean;
   /** 写真モードを足す前のキャッシュには無い */
   photoPhase?: PhotoPhase | null;
-  sheet: Omit<Sheet, "arrow_diameter_mm" | "all_in" | "backfilled" | "rounds" | "nock_color" | "fletch_color" | "place"> & {
+  sheet: Omit<Sheet, "arrow_diameter_mm" | "all_in" | "backfilled" | "rounds" | "nock_color" | "fletch_color" | "place" | "venue" | "weather" | "wind_speed" | "wind_direction"> & {
     /** 矢の色を足す前のキャッシュには無い */
     nock_color?: Sheet["nock_color"];
     fletch_color?: Sheet["fletch_color"];
     /** 場所を足す前のキャッシュには無い */
     place?: Sheet["place"];
+    /** 屋内外・天気・風を足す前のキャッシュには無い */
+    venue?: Sheet["venue"];
+    weather?: Sheet["weather"];
+    wind_speed?: Sheet["wind_speed"];
+    wind_direction?: Sheet["wind_direction"];
     rounds: Array<
       Omit<SheetRound, "ends"> & {
         /** 写真モードを足す前のキャッシュには、写真の印が無い */
@@ -298,6 +308,10 @@ export function loadScoreSheetCache(sub: string): ScoreSheetCache | null {
       nock_color: currentNockColor(sheet.nock_color),
       fletch_color: sheet.fletch_color ?? null,
       place: sheet.place ?? null,
+      venue: sheet.venue ?? null,
+      weather: sheet.weather ?? null,
+      wind_speed: sheet.wind_speed ?? null,
+      wind_direction: sheet.wind_direction ?? null,
       backfilled: sheet.backfilled ?? false,
       match_id: sheet.match_id ?? null,
       // db の的の名前はマイグレーションで変えたので、送ると変えたとみなされて弾かれないよう合わせる

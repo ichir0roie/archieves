@@ -1899,6 +1899,10 @@ export interface components {
             fletch_color?: components["schemas"]["ArrowColor"] | null;
             /** Place */
             place?: string | null;
+            venue?: components["schemas"]["Venue"] | null;
+            weather?: components["schemas"]["Weather"] | null;
+            wind_speed?: components["schemas"]["WindSpeed"] | null;
+            wind_direction?: components["schemas"]["WindDirection"] | null;
         };
         /**
          * GameKindOptions
@@ -1919,6 +1923,14 @@ export interface components {
             game_sizes: number[];
             /** Places */
             places: string[];
+            /** Venues */
+            venues: components["schemas"]["Venue"][];
+            /** Weathers */
+            weathers: components["schemas"]["Weather"][];
+            /** Wind Speeds */
+            wind_speeds: components["schemas"]["WindSpeed"][];
+            /** Wind Directions */
+            wind_directions: components["schemas"]["WindDirection"][];
         };
         /** GameRead */
         GameRead: {
@@ -1948,6 +1960,10 @@ export interface components {
             fletch_color: components["schemas"]["ArrowColor"] | null;
             /** Place */
             place: string | null;
+            venue: components["schemas"]["Venue"] | null;
+            weather: components["schemas"]["Weather"] | null;
+            wind_speed: components["schemas"]["WindSpeed"] | null;
+            wind_direction: components["schemas"]["WindDirection"] | null;
             /** User Id */
             user_id: number;
             /** Id */
@@ -1999,6 +2015,10 @@ export interface components {
             fletch_color: components["schemas"]["ArrowColor"] | null;
             /** Place */
             place: string | null;
+            venue: components["schemas"]["Venue"] | null;
+            weather: components["schemas"]["Weather"] | null;
+            wind_speed: components["schemas"]["WindSpeed"] | null;
+            wind_direction: components["schemas"]["WindDirection"] | null;
             /** Match Id */
             match_id: string | null;
             /** Comment */
@@ -2035,6 +2055,10 @@ export interface components {
             fletch_color?: components["schemas"]["ArrowColor"] | null;
             /** Place */
             place?: string | null;
+            venue?: components["schemas"]["Venue"] | null;
+            weather?: components["schemas"]["Weather"] | null;
+            wind_speed?: components["schemas"]["WindSpeed"] | null;
+            wind_direction?: components["schemas"]["WindDirection"] | null;
             /** Id */
             id?: number | null;
             /** Client Key */
@@ -2065,6 +2089,10 @@ export interface components {
             backfilled?: boolean | null;
             /** Place */
             place?: string | null;
+            venue?: components["schemas"]["Venue"] | null;
+            weather?: components["schemas"]["Weather"] | null;
+            wind_speed?: components["schemas"]["WindSpeed"] | null;
+            wind_direction?: components["schemas"]["WindDirection"] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2729,11 +2757,32 @@ export interface components {
             type: string;
         };
         /**
+         * Venue
+         * @enum {string}
+         */
+        Venue: "outdoor" | "indoor";
+        /**
          * Visibility
          * @description プロフィール・ランキング・スコア・日記を、本人のほかにだれへ見せるか。既定は private。
          * @enum {string}
          */
         Visibility: "private" | "organization" | "public";
+        /**
+         * Weather
+         * @enum {string}
+         */
+        Weather: "sunny" | "cloudy" | "rain" | "snow";
+        /**
+         * WindDirection
+         * @description 風の来る方。的に向かって立つ射手から見る。
+         * @enum {string}
+         */
+        WindDirection: "head" | "tail" | "left" | "right" | "shifting";
+        /**
+         * WindSpeed
+         * @enum {string}
+         */
+        WindSpeed: "calm" | "light" | "moderate" | "strong";
     };
     responses: never;
     parameters: never;
@@ -4980,6 +5029,10 @@ export interface operations {
                 round_size?: number | null;
                 game_size?: number | null;
                 place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;
@@ -5019,6 +5072,10 @@ export interface operations {
                 round_size?: number | null;
                 game_size?: number | null;
                 place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;
@@ -5058,6 +5115,10 @@ export interface operations {
                 round_size?: number | null;
                 game_size?: number | null;
                 place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;
@@ -5097,6 +5158,10 @@ export interface operations {
                 round_size?: number | null;
                 game_size?: number | null;
                 place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;
@@ -5136,6 +5201,10 @@ export interface operations {
                 round_size?: number | null;
                 game_size?: number | null;
                 place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;

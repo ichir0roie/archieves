@@ -1,6 +1,7 @@
 from datetime import date
 from enum import StrEnum
 
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
 from app.schemas.base import ResponseModel
 
 
@@ -25,6 +26,10 @@ class GameKindOptions(ResponseModel):
     round_sizes: list[int]
     game_sizes: list[int]
     places: list[str]
+    venues: list[Venue]
+    weathers: list[Weather]
+    wind_speeds: list[WindSpeed]
+    wind_directions: list[WindDirection]
 
 
 class RoundScoreSummary(ResponseModel):

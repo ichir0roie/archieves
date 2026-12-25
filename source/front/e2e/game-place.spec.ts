@@ -28,7 +28,7 @@ test("the place is optional and stays closed until it is needed", async ({ page 
   await finishSheet(page);
 
   await expect(page.locator(".GameSummary")).toBeVisible();
-  await expect(page.locator(".GamePlace")).toHaveCount(0);
+  await expect(page.locator(".GameConditionList")).toHaveCount(0);
 });
 
 test("a place is recorded, suggested next time and usable as a statistics filter", async ({ page }) => {
@@ -44,7 +44,7 @@ test("a place is recorded, suggested next time and usable as a statistics filter
   await page.getByRole("button", { name: "ゲーム開始" }).click();
   await shoot(page, "8", 1);
   await finishSheet(page);
-  await expect(page.locator(".GamePlace")).toContainText(place);
+  await expect(page.locator(".GameConditionList")).toContainText(place);
 
   // 次のゲームは同じ場所で始まる。消しても、候補から選び直せる
   await page.goto("/game/setup");
@@ -57,6 +57,7 @@ test("a place is recorded, suggested next time and usable as a statistics filter
 
   // 統計を場所で絞ると、この一矢だけになる
   await page.goto("/analysis");
+  await page.locator(".AnalysisConditions summary").click();
   await page.getByLabel("場所").click();
   await page.getByRole("dialog", { name: "場所" }).getByRole("button", { name: place }).click();
   const perArrow = page.locator(".stat-card").filter({ hasText: "矢1本あたり" });
@@ -72,7 +73,7 @@ test("the place can be corrected from the game settings while scoring", async ({
   await page.getByRole("dialog").getByRole("button", { name: "決定" }).click();
 
   await finishSheet(page);
-  await expect(page.locator(".GamePlace")).toContainText("直した射場");
+  await expect(page.locator(".GameConditionList")).toContainText("直した射場");
 });
 
 test("a game can start even when the place suggestions fail to load", async ({ page }) => {

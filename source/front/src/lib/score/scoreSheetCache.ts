@@ -1,4 +1,4 @@
-import type { ArrowColor } from "@/lib/api";
+import type { ArrowColor, Venue, Weather, WindDirection, WindSpeed } from "@/lib/api";
 import type { RoundSetup } from "@/lib/score/scoreConfig";
 
 /**
@@ -64,6 +64,11 @@ export interface Sheet {
   fletch_color: ArrowColor | null;
   /** ゲームをした場所の名前。書かなければ null */
   place: string | null;
+  /** 屋内外・天気・風。選ばなければ null(lib/score/conditions.ts) */
+  venue: Venue | null;
+  weather: Weather | null;
+  wind_speed: WindSpeed | null;
+  wind_direction: WindDirection | null;
   /**
    * あとから入力: スコアの一覧で日付を決めて入れたゲーム。
    * ラウンド・エンド・矢の日付は recorded_at に、矢の時刻はその日の 0 時にそろえる

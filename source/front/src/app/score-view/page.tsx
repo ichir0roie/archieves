@@ -8,6 +8,7 @@ import ApiErrorAlert from "@/components/ApiErrorAlert";
 import ArrowMap, { hasPosition } from "@/components/ArrowMap";
 import CommentField from "@/components/CommentField";
 import BackButton from "@/components/BackButton";
+import GameConditionList from "@/components/GameConditionList";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
 import PageHeader from "@/components/PageHeader";
 import RoundScoreSheet from "@/components/RoundScoreSheet";
@@ -33,6 +34,7 @@ import {
 } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/currentUser";
 import { SCORE_CARD_PATH } from "@/lib/destinations";
+import { NO_CONDITIONS, type GameConditions } from "@/lib/score/conditions";
 import { matchPath } from "@/lib/score/match";
 import { countRings, totalScore } from "@/lib/score/scoreFunctions";
 import { ScoreManager } from "@/lib/score/scoreManager";
@@ -134,6 +136,12 @@ function ScoreViewContent() {
       matchId: sheet.match_id,
       aiComment: sheet.ai_comment,
       place: sheet.place,
+      conditions: {
+        venue: sheet.venue,
+        weather: sheet.weather,
+        windSpeed: sheet.wind_speed,
+        windDirection: sheet.wind_direction,
+      },
       rounds: sheet.rounds.map((round) => ({
         round,
         ends: round.ends.map((end) => ({
@@ -358,6 +366,7 @@ function ScoreViewContent() {
             <GameSummary
               rounds={rounds}
               place={loaded.data?.place ?? null}
+              conditions={loaded.data?.conditions ?? NO_CONDITIONS}
               comment={comments.game}
               onSaveComment={onSaveGameComment}
               onEdit={() => editGame()}
@@ -410,12 +419,14 @@ function ScoreViewContent() {
 function GameSummary({
   rounds,
   place,
+  conditions,
   comment,
   onSaveComment,
   onEdit,
 }: {
   rounds: Array<ViewRound>;
   place: string | null;
+  conditions: GameConditions;
   comment: string | null;
   onSaveComment: (body: string) => Promise<void>;
   onEdit: () => void;
@@ -449,14 +460,10 @@ function GameSummary({
             onSave={onSaveComment}
           />
         </div>
-        {place !== null && (
-          <dl className="GamePlace shared-game-details small">
-            <div>
-              <dt className="muted">{T.terms.place}</dt>
-              <dd>{place}</dd>
-            </div>
-          </dl>
-        )}
+        <GameConditionList
+          place={place}
+          conditions={conditions}
+        />
         {comment && <p className="CommentText view-comment-text">{comment}</p>}
       </div>
       {points.some(hasPosition) && (

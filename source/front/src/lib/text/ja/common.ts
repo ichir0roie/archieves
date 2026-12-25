@@ -85,6 +85,29 @@ export const common = {
       compound: "コンパウンド",
       barebow: "ベアボウ",
     } as Record<string, string>,
+    venue: {
+      outdoor: "屋外",
+      indoor: "屋内",
+    },
+    weather: {
+      sunny: "晴れ",
+      cloudy: "くもり",
+      rain: "雨",
+      snow: "雪",
+    },
+    windSpeed: {
+      calm: "無風",
+      light: "弱い",
+      moderate: "ふつう",
+      strong: "強い",
+    },
+    windDirection: {
+      head: "向かい風",
+      tail: "追い風",
+      left: "左から",
+      right: "右から",
+      shifting: "変わる",
+    },
   },
   errors: {
     roundNotStarted: `${t.round}が開始されていません。`,

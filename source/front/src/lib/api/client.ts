@@ -58,6 +58,10 @@ import type {
   UserProfile,
   UserRanking,
   UserUpdate,
+  Venue,
+  Weather,
+  WindDirection,
+  WindSpeed,
 } from './schemas';
 
 // ブラウザは API を直に叩かず、同じ origin の route handler(src/app/api/v1)が流す
@@ -688,6 +692,10 @@ export interface StatisticsQuery {
   roundSize?: number;
   gameSize?: number;
   place?: string;
+  venue?: Venue;
+  weather?: Weather;
+  windSpeed?: WindSpeed;
+  windDirection?: WindDirection;
 }
 
 function statisticsQueryString(params?: StatisticsQuery): string {
@@ -701,6 +709,10 @@ function statisticsQueryString(params?: StatisticsQuery): string {
   if (params?.roundSize !== undefined) query.set('round_size', String(params.roundSize));
   if (params?.gameSize !== undefined) query.set('game_size', String(params.gameSize));
   if (params?.place) query.set('place', params.place);
+  if (params?.venue) query.set('venue', params.venue);
+  if (params?.weather) query.set('weather', params.weather);
+  if (params?.windSpeed) query.set('wind_speed', params.windSpeed);
+  if (params?.windDirection) query.set('wind_direction', params.windDirection);
   const qs = query.toString();
   return qs ? `?${qs}` : '';
 }

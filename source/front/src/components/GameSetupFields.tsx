@@ -78,6 +78,10 @@ export function toGameSetupDraft(setup: RoundSetup): GameSetupDraft {
     nockColor: setup.nockColor,
     fletchColor: setup.fletchColor,
     placeText: setup.place ?? "",
+    venue: setup.venue,
+    weather: setup.weather,
+    windSpeed: setup.windSpeed,
+    windDirection: setup.windDirection,
   };
 }
 
@@ -123,6 +127,10 @@ export function parseGameSetupDraft(
     nockColor: draft.nockColor,
     fletchColor: draft.fletchColor,
     place: draft.placeText.trim() || null,
+    venue: draft.venue,
+    weather: draft.weather,
+    windSpeed: draft.windSpeed,
+    windDirection: draft.windDirection,
   };
 }
 
@@ -169,7 +177,7 @@ type Props = {
   /** 試合に参加するとき。矢・エンド・ラウンドの数は試合のものにし、変えさせない */
   sizesFixed?: boolean;
   /**
-   * 出す欄。all は全部、gear は人ごとに選ぶ欄(弓・距離・的・矢の直径・インサイドアウト・場所)、
+   * 出す欄。all は全部、gear は人ごとに選ぶ欄(弓・距離・的・矢の直径・インサイドアウト・場所と天気と風)、
    * sizes は矢・エンド・ラウンドの数と合計。試合に参加するとき、二つを別の区画に分けて出すのに使う
    */
   part?: "all" | "gear" | "sizes";

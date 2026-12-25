@@ -48,7 +48,13 @@ export const stats: typeof ja = {
       roundSize: "Ends per round",
       gameSize: "Rounds per game",
       place: t.place,
+      venue: t.venue,
+      weather: t.weather,
+      windSpeed: t.windSpeed,
+      windDirection: t.windDirection,
     },
+    conditions: "Filter by place, weather and wind",
+    conditionsHint: "Choosing one leaves only the games where it was recorded.",
   },
   ranking: {
     title: t.ranking,
