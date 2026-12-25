@@ -13,6 +13,7 @@ import {
   clearScoreSheetCache,
   loadCachedAppUser,
   saveCachedAppUser,
+  saveSightMarksCache,
   type CachedAppUser,
 } from "@/lib/storage";
 import { isMockAuth } from "./config";
@@ -102,5 +103,6 @@ export async function deleteCurrentAccount(): Promise<void> {
   // モックのログインには消す相手がいない
   if (!isMockAuth()) await amplifyDeleteUser();
   clearScoreSheetCache(userId);
+  saveSightMarksCache(userId, []);
   clearCachedAppUser();
 }

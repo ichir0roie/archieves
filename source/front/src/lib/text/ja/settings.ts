@@ -19,6 +19,10 @@ export const settings = {
     ja: "日本語",
     en: "English",
   },
+  tools: {
+    title: "道具",
+    sightMarks: "照準の目盛り帳",
+  },
   links: {
     title: "アカウント",
     profileSettings: `${t.profile}${t.settings}`,

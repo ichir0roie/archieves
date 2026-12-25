@@ -1245,6 +1245,47 @@ export interface paths {
         patch: operations["update_diary_api_v1_diaries__diary_id__patch"];
         trace?: never;
     };
+    "/api/v1/sight-marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sight Marks
+         * @description 弓・距離ごとに、新しい日が先。今の値は、その弓・距離の先頭
+         */
+        get: operations["list_sight_marks_api_v1_sight_marks_get"];
+        /**
+         * Save Sight Mark
+         * @description 弓・距離・日の行を書く。同じ日の行があれば上書きし、日が違えば前の行は残る
+         */
+        put: operations["save_sight_mark_api_v1_sight_marks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sight-marks/{sight_mark_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Sight Mark */
+        delete: operations["delete_sight_mark_api_v1_sight_marks__sight_mark_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access-tokens": {
         parameters: {
             query?: never;
@@ -2681,6 +2722,43 @@ export interface components {
             comment: string | null;
             /** Rounds */
             rounds: components["schemas"]["RoundSheetRead"][];
+        };
+        /** SightMarkRead */
+        SightMarkRead: {
+            /** Id */
+            id: number;
+            /** Bow Type */
+            bow_type: string;
+            /** Distance M */
+            distance_m: number;
+            /** Value */
+            value: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Recorded On
+             * Format: date
+             */
+            recorded_on: string;
+        };
+        /**
+         * SightMarkWrite
+         * @description 目盛り帳に書く一行。同じ弓・距離・日の行があれば上書きする。
+         */
+        SightMarkWrite: {
+            /** Bow Type */
+            bow_type: string;
+            /** Distance M */
+            distance_m: number;
+            /** Value */
+            value: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Recorded On
+             * Format: date
+             */
+            recorded_on: string;
         };
         /** UserCreate */
         UserCreate: {
@@ -5632,6 +5710,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DiaryRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_sight_marks_api_v1_sight_marks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SightMarkRead"][];
+                };
+            };
+        };
+    };
+    save_sight_mark_api_v1_sight_marks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SightMarkWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SightMarkRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_sight_mark_api_v1_sight_marks__sight_mark_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sight_mark_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

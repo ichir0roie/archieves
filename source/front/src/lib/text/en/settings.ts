@@ -19,6 +19,10 @@ export const settings: typeof ja = {
     ja: "日本語",
     en: "English",
   },
+  tools: {
+    title: "Equipment",
+    sightMarks: "Sight marks",
+  },
   links: {
     title: "Account",
     profileSettings: `${t.profile} settings`,

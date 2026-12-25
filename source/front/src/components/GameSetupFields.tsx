@@ -8,6 +8,7 @@ import { TARGET_FACE_PADDING } from "@/components/TargetCircleInput";
 import IntegerField, { parseInteger } from "@/components/IntegerField";
 import Modal from "@/components/Modal";
 import Segment from "@/components/Segment";
+import SightMarkLine from "@/components/SightMarkLine";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ArrowColor } from "@/lib/api";
 import {
@@ -183,6 +184,8 @@ type Props = {
   part?: "all" | "gear" | "sizes";
   /** 欄ごとの説明を出さない(区画の見出しで用が足りる、試合の画面で使う) */
   hideHints?: boolean;
+  /** 記入の途中のゲームの設定。ほかの画面へのリンクを出さない */
+  recording?: boolean;
 };
 
 /**
@@ -196,6 +199,7 @@ export default function GameSetupFields({
   sizesFixed = false,
   part = "all",
   hideHints = false,
+  recording = false,
 }: Props) {
   // 試合で数を変えられないときも、欄の説明は要らない(区画の見出しで分かる)
   const sizeHints = !hideHints && !sizesFixed;
@@ -306,6 +310,11 @@ export default function GameSetupFields({
                 on: distanceIsOther,
                 onClick: openDistanceOther,
               }}
+            />
+            <SightMarkLine
+              bowType={draft.bowType}
+              distanceM={draft.distanceM}
+              withLink={!recording}
             />
           </div>
           <div className="field">

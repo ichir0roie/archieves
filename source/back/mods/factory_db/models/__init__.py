@@ -15,6 +15,9 @@ from mods.factory_db.models.game_model import (  # noqa: F401
 from mods.factory_db.models.match_model import (  # noqa: F401
     MatchFactory,
 )
+from mods.factory_db.models.sight_mark_model import (  # noqa: F401
+    SightMarkFactory,
+)
 from mods.factory_db.models.support_model import (  # noqa: F401
     AnnouncementFactory,
     ErrorReportFactory,

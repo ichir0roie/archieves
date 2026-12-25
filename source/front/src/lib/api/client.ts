@@ -50,6 +50,8 @@ import type {
   RoundScoreSummary,
   SharedGameRead,
   ScoreStatistics,
+  SightMarkRead,
+  SightMarkWrite,
   GameKindOptions,
   GameSheetRead,
   GameSheetWrite,
@@ -850,6 +852,33 @@ export function deleteDiary(diaryId: number): Promise<void> {
 }
 
 /** 自分が意見箱に送った内容と、その返信。新しい順。 */
+/**
+ * 照準の目盛り帳は、ゲームを始める画面・記入画面の脇で読み書きする。失敗しても、始めかけ・入力の途中の
+ * ゲームから離れさせない
+ */
+const SIGHT_MARK_HANDLING: ErrorHandling = { stayOnPageStatuses: [500, 502, 503, 504] };
+
+/** 照準の目盛り帳。弓・距離ごとに、新しい日が先 */
+export function listSightMarks(): Promise<SightMarkRead[]> {
+  return request('/sight-marks', undefined, SIGHT_MARK_HANDLING);
+}
+
+/** 弓・距離・日の行を書く。同じ日の行があれば上書きする */
+export function saveSightMark(mark: SightMarkWrite): Promise<SightMarkRead> {
+  return request(
+    '/sight-marks',
+    {
+      method: 'PUT',
+      body: JSON.stringify(mark),
+    },
+    SIGHT_MARK_HANDLING,
+  );
+}
+
+export function deleteSightMark(sightMarkId: number): Promise<void> {
+  return request(`/sight-marks/${sightMarkId}`, { method: 'DELETE' });
+}
+
 export function listFeedbacks(): Promise<FeedbackRead[]> {
   return request('/feedbacks');
 }

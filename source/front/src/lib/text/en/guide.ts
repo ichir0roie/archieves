@@ -21,6 +21,7 @@ export const guide: typeof ja = {
         "Target input: press where the arrow hit. While pressing, a zoom appears above your finger; move to aim and release to record",
         "Number input: check \"Enter numbers only\" in the game settings to enter scores with number buttons (arrow positions are not recorded)",
         `You can keep the place, weather and wind under \"${t.place} and weather (optional)\" in the game settings, and then see ${t.statistics.toLowerCase()} by place or wind`,
+        "Keep your sight setting with \"Write a sight mark\" under the distance in the game settings. It shows up the next time you choose that distance",
         "Scores in progress stay on the device and are saved together when you tap \"Finish\". If you close the app midway, resume from \"Continue the game in progress\" on the home screen",
         "Record past dates with \"Enter later\" on the score screen",
       ],

@@ -222,6 +222,17 @@ TOOLS = [
         to_request=lambda args: ApiRequest("GET", "/diaries", _optional(args, "year", "limit")),
     ),
     Tool(
+        name="list_sight_marks",
+        title="照準の目盛り帳",
+        description=(
+            "本人の照準の目盛り帳。弓の種類(bow_type)と距離(distance_m)ごとの、サイトの目盛りや"
+            "ベアボウの弦を取る位置(value)・メモ(note)・合わせた日(recorded_on)。"
+            "弓・距離ごとに新しい日が先で、先頭が今の値。"
+        ),
+        input_schema=_object(),
+        to_request=lambda args: ApiRequest("GET", "/sight-marks"),
+    ),
+    Tool(
         name="import_diaries",
         title="日記を取り込む",
         description=(

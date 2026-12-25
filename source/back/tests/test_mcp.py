@@ -281,3 +281,15 @@ def test_import_diaries_adds_them_with_their_dates(token_client: TestClient) -> 
     again = _call(token_client, "import_diaries", arguments)
     assert '"skipped": 2' in again["content"][0]["text"]
     assert len(token_client.get("/api/v1/diaries").json()) == 2
+
+
+def test_sight_marks_are_mine_only(token_client: TestClient, current_user, factories) -> None:
+    factories.SightMarkFactory(user=current_user, value="4.2", note="矢を替えた")
+    factories.SightMarkFactory(value="他人の値")
+
+    result = _call(token_client, "list_sight_marks")
+
+    assert result["isError"] is False
+    text = result["content"][0]["text"]
+    assert "矢を替えた" in text
+    assert "他人の値" not in text
