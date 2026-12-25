@@ -26,6 +26,7 @@ def _game_kind(
     end_size: int | None = None,
     round_size: int | None = None,
     game_size: int | None = None,
+    place: str | None = None,
 ) -> GameKindFilter:
     return GameKindFilter(
         bow_type=bow_type,
@@ -34,6 +35,7 @@ def _game_kind(
         end_size=end_size,
         round_size=round_size,
         game_size=game_size,
+        place=place,
     )
 
 

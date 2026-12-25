@@ -535,6 +535,14 @@ export function listSharedScores(gameIds: ReadonlyArray<number>): Promise<Shared
 }
 
 /** 本人のゲームのある年。新しい年が先 */
+/**
+ * ゲームに書いた場所。最後に使った場所が先。入力の候補に出すだけなので、読めなくても画面に残す
+ * (ホームへ戻すと、候補のためにゲームを始められなくなる)
+ */
+export function listRecentPlaces(): Promise<string[]> {
+  return request('/games/places', undefined, { stayOnPageStatuses: [500, 502, 503, 504] });
+}
+
 export function listGameYears(): Promise<number[]> {
   return request('/games/years');
 }
@@ -679,6 +687,7 @@ export interface StatisticsQuery {
   endSize?: number;
   roundSize?: number;
   gameSize?: number;
+  place?: string;
 }
 
 function statisticsQueryString(params?: StatisticsQuery): string {
@@ -691,6 +700,7 @@ function statisticsQueryString(params?: StatisticsQuery): string {
   if (params?.endSize !== undefined) query.set('end_size', String(params.endSize));
   if (params?.roundSize !== undefined) query.set('round_size', String(params.roundSize));
   if (params?.gameSize !== undefined) query.set('game_size', String(params.gameSize));
+  if (params?.place) query.set('place', params.place);
   const qs = query.toString();
   return qs ? `?${qs}` : '';
 }

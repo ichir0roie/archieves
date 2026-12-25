@@ -31,6 +31,12 @@ ROUND_KINDS = [
     (50, "122cm", 2),
     (30, "80cm", 2),
 ]
+# 場所と、その重み。None は書かなかったゲーム
+PLACES = [
+    ("市民アーチェリー場", 5),
+    ("県営アーチェリー場", 2),
+    (None, 1),
+]
 # 70m での着弾のばらつき(的の上の cm、標準偏差)。始めの年から終わりの年へ、この幅で上達する
 SPREAD_CM_START = 14.0
 SPREAD_CM_END = 6.0
@@ -80,6 +86,10 @@ def create_user_history(user: User, years: int = 5, seed: int | None = None) -> 
             recorded_at=day,
             game_size=rng.choice([1, 2, 2, 3]),
             bow_type=bow_type,
+            place=rng.choices(
+                [place for place, _ in PLACES],
+                weights=[weight for _, weight in PLACES],
+            )[0],
         )
         for day in days
     ]

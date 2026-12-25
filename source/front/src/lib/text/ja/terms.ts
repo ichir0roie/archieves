@@ -34,6 +34,7 @@ export const terms = {
   distance: "距離",
   bowType: "弓の種類",
   targetType: "的の種類",
+  place: "場所",
   link: "リンク",
   feedback: "意見箱",
   diary: "日記",

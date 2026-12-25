@@ -82,6 +82,9 @@ export const game = {
       purple: "紫",
       pink: "ピンク",
     },
+    conditions: `${t.place}(任意)`,
+    place: t.place,
+    placeHint: `射場の名前など。書かなくても始められます。次の${t.game}も同じ${t.place}で始めます。公開したスコアには出しません`,
     inputMode: "入れ方",
     inputModes: {
       target: "的",

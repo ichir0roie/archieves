@@ -296,6 +296,25 @@ def test_the_arrow_colors_are_kept_per_game(client: TestClient) -> None:
     assert (updated["nock_color"], updated["fletch_color"]) == (None, "blue")
 
 
+def test_the_place_is_kept_per_game_and_can_be_left_out(client: TestClient) -> None:
+    saved = _save(client, _sheet([]))
+    assert saved["place"] is None
+
+    # 前後の空白は落とす
+    updated = _save(client, _sheet([], id=saved["id"], place=" 市民アーチェリー場 "))
+    assert updated["place"] == "市民アーチェリー場"
+    assert client.get(f"/api/v1/games/{saved['id']}").json()["place"] == "市民アーチェリー場"
+
+    # 送らなければ今のまま、null を送れば消える
+    assert _save(client, _sheet([], id=saved["id"]))["place"] == "市民アーチェリー場"
+    assert _save(client, _sheet([], id=saved["id"], place=None))["place"] is None
+
+
+@pytest.mark.parametrize("place", ["", "  ", "あ" * 51])
+def test_a_blank_or_too_long_place_is_rejected(client: TestClient, place: str) -> None:
+    assert client.put(SHEET_URL, json=_sheet([], place=place)).status_code == 422
+
+
 def test_an_unknown_arrow_color_is_rejected(client: TestClient) -> None:
     assert client.put(SHEET_URL, json=_sheet([], fletch_color="gold")).status_code == 422
     # ノックの色は #rrggbb(小文字)だけ。前の色の名前も受けない

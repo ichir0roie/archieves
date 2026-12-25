@@ -133,6 +133,7 @@ function ScoreViewContent() {
       gameId: sheet.id,
       matchId: sheet.match_id,
       aiComment: sheet.ai_comment,
+      place: sheet.place,
       rounds: sheet.rounds.map((round) => ({
         round,
         ends: round.ends.map((end) => ({
@@ -356,6 +357,7 @@ function ScoreViewContent() {
           {rounds.length > 0 && (
             <GameSummary
               rounds={rounds}
+              place={loaded.data?.place ?? null}
               comment={comments.game}
               onSaveComment={onSaveGameComment}
               onEdit={() => editGame()}
@@ -407,11 +409,13 @@ function ScoreViewContent() {
 /** ゲーム全体の合計点・X・10・M の本数とコメント、的の集計、編集に戻るボタン。それぞれ別の枠 */
 function GameSummary({
   rounds,
+  place,
   comment,
   onSaveComment,
   onEdit,
 }: {
   rounds: Array<ViewRound>;
+  place: string | null;
   comment: string | null;
   onSaveComment: (body: string) => Promise<void>;
   onEdit: () => void;
@@ -445,6 +449,14 @@ function GameSummary({
             onSave={onSaveComment}
           />
         </div>
+        {place !== null && (
+          <dl className="GamePlace shared-game-details small">
+            <div>
+              <dt className="muted">{T.terms.place}</dt>
+              <dd>{place}</dd>
+            </div>
+          </dl>
+        )}
         {comment && <p className="CommentText view-comment-text">{comment}</p>}
       </div>
       {points.some(hasPosition) && (

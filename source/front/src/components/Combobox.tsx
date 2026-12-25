@@ -12,10 +12,11 @@ type Props = {
   /** 候補を選んだ。 */
   onSelect: (option: ComboboxOption) => void;
   options: ReadonlyArray<ComboboxOption>;
+  maxLength?: number;
 };
 
 /** 打ちながら候補を出す入力。候補に無い文字もそのまま打ち込める(呼ぶ側が新しく作るなど)。 */
-export default function Combobox({ id, value, onInput, onSelect, options }: Props) {
+export default function Combobox({ id, value, onInput, onSelect, options, maxLength }: Props) {
   const [focused, setFocused] = useState(false);
   const listId = `${id}-options`;
   const open = focused && options.length > 0;
@@ -30,6 +31,7 @@ export default function Combobox({ id, value, onInput, onSelect, options }: Prop
         aria-controls={listId}
         autoComplete="off"
         value={value}
+        maxLength={maxLength}
         onChange={(e) => onInput(e.target.value)}
         onFocus={() => setFocused(true)}
         // 候補を押す前に閉じると押せないので、押し終わるまで待ってから閉じる

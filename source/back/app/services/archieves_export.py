@@ -17,6 +17,7 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.places import PLACE_MAX_LENGTH
 from app.core.scoring import MAX_ARROW_DIAMETER_MM, MIN_ARROW_DIAMETER_MM
 from app.core.target_types import current_target_type_id
 from app.core.timezone import JST
@@ -32,7 +33,8 @@ FORMAT_NAME = "archieves-export"
 # 5: games.arrow_diameter_px を arrow_diameter_mm に替えた(4 までのファイルは NULL として読む。px は
 # 端末ごとに mm との比が違うので直せない)
 # 6: points.x・y を NULL にできるようにした(数字だけの入力。5 までのファイルはそのまま読める)
-FORMAT_VERSION = 6
+# 7: games.place を足した(6 までのファイルは NULL として読む)
+FORMAT_VERSION = 7
 
 
 @dataclass(frozen=True)
@@ -100,6 +102,12 @@ TABLES: tuple[Table, ...] = (
                 "0 か 1",
                 "1 ならあとから入力。日付を決めて入れたので、ラウンド・エンド・矢の日付は"
                 "ゲームの日付、矢の shot_at はその日の 0 時(入れた端末の時間帯)にそろえてある",
+            ),
+            Column(
+                "place",
+                "TEXT",
+                "",
+                "した場所の名前(射場など、本人の自由入力)。書いていなければ NULL",
             ),
         ),
     ),
@@ -412,6 +420,7 @@ def export_sqlite(s: Session, user_id: int) -> bytes:
             Game.arrow_diameter_mm,
             Game.all_in,
             Game.backfilled,
+            Game.place,
         )
         .where(Game.id.in_(visible_games))
         .order_by(Game.id),
@@ -495,6 +504,14 @@ def _arrow_diameter_mm(value: int | None) -> int | None:
     return value
 
 
+def _place(value: str | None) -> str | None:
+    """ファイルの場所の名前。API と同じく、空白だけなら無し、列に入らない長さなら取り込まない。"""
+    place = (value or "").strip()
+    if len(place) > PLACE_MAX_LENGTH:
+        raise ValueError("Malformed archieves export file: place is too long")
+    return place or None
+
+
 def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportSummary:
     """`export_sqlite` のファイルを、本人の新しい記録として足す。
 
@@ -516,6 +533,7 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
             has_arrow_diameter = "arrow_diameter_mm" in game_columns
             has_all_in = "all_in" in game_columns
             has_backfilled = "backfilled" in game_columns
+            has_place = "place" in game_columns
             games: dict[int, Game] = {}
             for r in _read(conn, "games"):
                 games[r["id"]] = Game(
@@ -528,6 +546,7 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
                     ),
                     all_in=bool(r["all_in"]) if has_all_in else False,
                     backfilled=bool(r["backfilled"]) if has_backfilled else False,
+                    place=_place(r["place"]) if has_place else None,
                 )
             s.add_all(games.values())
             s.flush()

@@ -1040,6 +1040,40 @@
         ]
       }
     },
+    "/api/v1/games/places": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "List Recent Places",
+        "description": "ゲームに書いた場所(入力の画面の候補)。最後に使った場所が先",
+        "operationId": "list_recent_places_api_v1_games_places_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response List Recent Places Api V1 Games Places Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/games/sheets": {
       "get": {
         "tags": [
@@ -4029,6 +4063,22 @@
               ],
               "title": "Game Size"
             }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Place"
+            }
           }
         ],
         "responses": {
@@ -4205,6 +4255,22 @@
               ],
               "title": "Game Size"
             }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Place"
+            }
           }
         ],
         "responses": {
@@ -4376,6 +4442,22 @@
                 }
               ],
               "title": "Game Size"
+            }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Place"
             }
           }
         ],
@@ -4553,6 +4635,22 @@
               ],
               "title": "Game Size"
             }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Place"
+            }
           }
         ],
         "responses": {
@@ -4724,6 +4822,22 @@
                 }
               ],
               "title": "Game Size"
+            }
+          },
+          {
+            "name": "place",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Place"
             }
           }
         ],
@@ -7118,6 +7232,19 @@
                 "type": "null"
               }
             ]
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
           }
         },
         "type": "object",
@@ -7170,6 +7297,13 @@
             },
             "type": "array",
             "title": "Game Sizes"
+          },
+          "places": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Places"
           }
         },
         "type": "object",
@@ -7179,7 +7313,8 @@
           "target_types",
           "end_sizes",
           "round_sizes",
-          "game_sizes"
+          "game_sizes",
+          "places"
         ],
         "title": "GameKindOptions",
         "description": "統計の絞り込みに選べる種別の値(利用者の記録にあるもの)。"
@@ -7260,6 +7395,19 @@
               }
             ]
           },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
           "user_id": {
             "type": "integer",
             "title": "User Id"
@@ -7302,6 +7450,7 @@
           "backfilled",
           "nock_color",
           "fletch_color",
+          "place",
           "user_id",
           "id",
           "match_id",
@@ -7440,6 +7589,17 @@
               }
             ]
           },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
           "match_id": {
             "anyOf": [
               {
@@ -7493,6 +7653,7 @@
           "backfilled",
           "nock_color",
           "fletch_color",
+          "place",
           "match_id",
           "comment",
           "ai_comment",
@@ -7577,6 +7738,19 @@
                 "type": "null"
               }
             ]
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
           },
           "id": {
             "anyOf": [
@@ -7715,6 +7889,19 @@
               }
             ],
             "title": "Backfilled"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
           }
         },
         "type": "object",

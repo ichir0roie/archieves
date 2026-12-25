@@ -62,6 +62,8 @@ export interface Sheet {
   /** 矢のノック・羽根の色(写真モードで自分の矢を見分ける)。ノックは矢の写真から測った色(#rrggbb) */
   nock_color: string | null;
   fletch_color: ArrowColor | null;
+  /** ゲームをした場所の名前。書かなければ null */
+  place: string | null;
   /**
    * あとから入力: スコアの一覧で日付を決めて入れたゲーム。
    * ラウンド・エンド・矢の日付は recorded_at に、矢の時刻はその日の 0 時にそろえる

@@ -23,6 +23,7 @@ def _my_game(factories, user):
         arrow_diameter_mm=6,
         all_in=True,
         backfilled=True,
+        place="A射場",
     )
     factories.GameCommentFactory(game=game, body="風が強い")
     round_ = factories.RoundFactory(game=game, number=1, distance_m=70, target_type="122cm")
@@ -46,9 +47,9 @@ def test_exports_my_records_as_sqlite(
     assert 'filename="archieves-records-' in response.headers["content-disposition"]
     conn = _open(response, tmp_path)
     games = conn.execute(
-        "SELECT recorded_at, bow_type, arrow_diameter_mm, all_in, backfilled FROM games"
+        "SELECT recorded_at, bow_type, arrow_diameter_mm, all_in, backfilled, place FROM games"
     ).fetchall()
-    assert games == [("2026-05-01", "recurve", 6, 1, 1)]
+    assert games == [("2026-05-01", "recurve", 6, 1, 1, "A射場")]
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert "matches" not in tables
     assert conn.execute("SELECT body FROM game_comments").fetchall() == [("風が強い",)]
@@ -67,7 +68,7 @@ def test_export_describes_its_tables_and_units(client: TestClient, current_user,
 
     about = dict(conn.execute("SELECT key, value FROM _about").fetchall())
     assert about["format"] == "archieves-export"
-    assert about["format_version"] == "6"
+    assert about["format_version"] == "7"
     assert "relations" in about
     assert conn.execute(
         "SELECT unit FROM _columns WHERE table_name = 'rounds' AND column_name = 'distance_m'"
@@ -121,6 +122,7 @@ def test_exported_file_can_be_imported_again(client: TestClient, current_user, f
     assert imported["arrow_diameter_mm"] == 6
     assert imported["all_in"] is True
     assert imported["backfilled"] is True
+    assert imported["place"] == "A射場"
     assert client.get(f"/api/v1/games/{imported['id']}/comments").status_code == 200
     rounds = client.get(f"/api/v1/games/{imported['id']}/rounds").json()
     ends = client.get(f"/api/v1/rounds/{rounds[0]['id']}/ends").json()
@@ -390,3 +392,49 @@ def test_import_renames_the_old_compound_target_type(
     imported = max(games, key=lambda g: g["id"])
     rounds = client.get(f"/api/v1/games/{imported['id']}/rounds").json()
     assert [r["target_type"] for r in rounds] == ["80cm"]
+
+
+def test_a_version_6_file_imports_without_a_place(
+    client: TestClient, current_user, factories, tmp_path
+) -> None:
+    _my_game(factories, current_user)
+    path = tmp_path / "v6.db"
+    path.write_bytes(client.get(PATH).content)
+    # 形のバージョン 6 のファイルには place の列が無い
+    with sqlite3.connect(path) as conn:
+        conn.execute("ALTER TABLE games DROP COLUMN place")
+        conn.execute("UPDATE _about SET value = '6' WHERE key = 'format_version'")
+
+    res = client.post(
+        "/api/v1/import",
+        data={"source": "archieves"},
+        files={"file": ("archieves-records.db", path.read_bytes(), "application/vnd.sqlite3")},
+    )
+
+    assert res.status_code == 201
+    imported = max(client.get("/api/v1/games").json(), key=lambda g: g["id"])
+    assert imported["place"] is None
+
+
+def test_import_cleans_a_blank_place_and_rejects_a_too_long_one(
+    client: TestClient, current_user, factories, tmp_path
+) -> None:
+    _my_game(factories, current_user)
+    path = tmp_path / "place.db"
+    path.write_bytes(client.get(PATH).content)
+
+    def import_with(place: str):
+        with sqlite3.connect(path) as conn:
+            conn.execute("UPDATE games SET place = ?", (place,))
+        return client.post(
+            "/api/v1/import",
+            data={"source": "archieves"},
+            files={"file": ("archieves-records.db", path.read_bytes(), "application/vnd.sqlite3")},
+        )
+
+    assert import_with("  ").status_code == 201
+    imported = max(client.get("/api/v1/games").json(), key=lambda g: g["id"])
+    assert imported["place"] is None
+    rejected = import_with("あ" * 51)
+    assert rejected.status_code == 400
+    assert "place is too long" in rejected.json()["detail"]

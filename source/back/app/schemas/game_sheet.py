@@ -113,6 +113,8 @@ class GameSheetRead(ResponseModel):
     backfilled: bool
     nock_color: str | None
     fletch_color: ArrowColor | None
+    # スコアの公開ページ(SharedGameRead)には載せない(いつもの練習場所を他人に知らせないため)
+    place: str | None
     match_id: str | None
     comment: str | None
     # AI(Claude Code など)の指摘・改善点。本人にだけ返し、

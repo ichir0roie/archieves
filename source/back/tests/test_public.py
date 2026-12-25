@@ -152,3 +152,17 @@ def test_game_ids_are_required_and_limited(anonymous_client: TestClient) -> None
     assert anonymous_client.get(URL, params={"game_ids": ["x"]}).status_code == 422
     too_many = list(range(1, MAX_SHARED_GAMES + 2))
     assert anonymous_client.get(URL, params={"game_ids": too_many}).status_code == 422
+
+
+def test_a_shared_game_does_not_tell_the_place(anonymous_client: TestClient, factories) -> None:
+    """いつもの練習場所は、スコアを公開しても他人に知らせない。"""
+    game = factories.GameFactory(
+        user=factories.UserFactory(score_visibility="public"),
+        place="A射場",
+    )
+
+    response = anonymous_client.get(URL, params={"game_ids": [game.id]})
+
+    assert _ids(response) == [game.id]
+    assert "place" not in response.json()[0]
+    assert "A射場" not in response.text

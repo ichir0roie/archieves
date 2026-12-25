@@ -41,7 +41,7 @@ type DashboardData = {
 
 type Axis = "round" | "end" | "point";
 
-type KindKey = "bowType" | "distance" | "targetType" | "endSize" | "roundSize" | "gameSize";
+type KindKey = "bowType" | "distance" | "targetType" | "endSize" | "roundSize" | "gameSize" | "place";
 
 /** 種別の絞り込み。"" はすべて */
 type Kind = Record<KindKey, string>;
@@ -55,6 +55,7 @@ const KIND_KEYS: ReadonlyArray<KindKey> = [
   "endSize",
   "roundSize",
   "gameSize",
+  "place",
 ];
 
 const NO_KIND: Kind = {
@@ -64,6 +65,7 @@ const NO_KIND: Kind = {
   endSize: ALL,
   roundSize: ALL,
   gameSize: ALL,
+  place: ALL,
 };
 
 function toNumber(value: string): number | undefined {
@@ -78,6 +80,7 @@ function kindQuery(kind: Kind): StatisticsQuery {
     endSize: toNumber(kind.endSize),
     roundSize: toNumber(kind.roundSize),
     gameSize: toNumber(kind.gameSize),
+    place: kind.place || undefined,
   };
 }
 
@@ -155,6 +158,8 @@ export default function Page() {
         return kindOptions.round_sizes.map((v) => ({ value: String(v), label: String(v) }));
       case "gameSize":
         return kindOptions.game_sizes.map((v) => ({ value: String(v), label: String(v) }));
+      case "place":
+        return kindOptions.places.map((v) => ({ value: v, label: v }));
     }
   }
 

@@ -29,6 +29,7 @@ export const terms: typeof ja = {
   distance: "Distance",
   bowType: "Bow type",
   targetType: "Target face",
+  place: "Place",
   feedback: "Feedback",
   diary: "Diary",
   announcement: "News",

@@ -30,6 +30,7 @@ class GameKindFilter:
     end_size: int | None = None
     round_size: int | None = None
     game_size: int | None = None
+    place: str | None = None
 
 
 def _where_kind(
@@ -49,6 +50,7 @@ def _where_kind(
         (Round.end_size, kind.end_size),
         (Round.round_size, kind.round_size),
         (Game.game_size, kind.game_size),
+        (Game.place, kind.place),
     ]
     for column, value in conditions:
         if value is not None:
@@ -258,6 +260,7 @@ def game_kind_options(s: Session, *, user_id: int) -> GameKindOptions:
         end_sizes=distinct(Round.end_size),
         round_sizes=distinct(Round.round_size),
         game_sizes=distinct(Game.game_size),
+        places=distinct(Game.place),
     )
 
 

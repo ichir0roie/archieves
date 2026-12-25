@@ -19,6 +19,7 @@ export const guide = {
         `${t.home}の「${t.game}開始」で、${t.bowType}・${t.distance}・${t.targetType}・${t.arrow}の本数を選んで始めます`,
         `的で入力: ${t.arrow}の当たった所を押します。押しているあいだは指の上にズームが出るので、指を動かして狙い、離すと${t.record}します`,
         `数字だけで入力: ${t.game}設定で「数字だけで入力する」に印を付けると、数字のボタンで点数だけを入れます(${t.arrow}の位置は${t.record}しません)`,
+        `練習した${t.place}は、${t.game}設定の「${t.place}(任意)」に書けます。書いておくと、${t.statistics}を${t.place}ごとに見られます`,
         `入力中の${t.record}は端末に置き、「終了」でまとめて保存します。途中で閉じても、${t.home}の「入力中の${t.game}を続ける」から戻れます`,
         `過去の日付の${t.record}は、${t.scoreLog}の画面の「あとから入力」で付けられます`,
       ],

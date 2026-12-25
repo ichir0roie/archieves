@@ -374,6 +374,16 @@ body:has(.score-entry) { background: var(--panel); }
 .swatch-purple { background: #8a3fd1; }
 .swatch-pink { background: #ff4fa8; }
 
+/* 書かなくてもよいゲームの状況(GameConditionFields)。閉じた一行に、見出しと今の値だけを出す */
+.conditions { border: 1px solid var(--line); border-radius: 8px; }
+.conditions > summary { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.4rem 0.7rem; cursor: pointer; }
+.conditions > summary::-webkit-details-marker { display: none; }
+.conditions > summary::after { content: "▼"; flex: none; font-size: 0.75rem; color: var(--muted); }
+.conditions[open] > summary::after { content: "▲"; }
+.conditions-title { flex: none; font-size: 0.85rem; color: var(--muted); }
+.conditions-value { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conditions > .stack { padding: 0.3rem 0.7rem 0.8rem; }
+
 /* 写真の的を合わせるボタン(写真の小窓の下) */
 .target-face .target-align-button { position: absolute; left: 8px; top: 80px; z-index: 150; padding: 0.3rem 0.6rem; font-size: 0.8rem; }
 .target-face .target-fill-button { position: absolute; left: 8px; top: 116px; z-index: 150; padding: 0.3rem 0.6rem; font-size: 0.8rem; }
