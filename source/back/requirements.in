@@ -15,3 +15,5 @@ python-multipart>=0.0.9,<0.1
 pandas>=2.2,<3.0
 # 本番の RDS へ繋ぐ IAM データベース認証のトークンを作る(app/db/session.py)
 boto3>=1.35,<2.0
+# AI コメントを書く Lambda(app/ai_worker.py)が Claude API を呼ぶ
+anthropic>=2.25,<3.0

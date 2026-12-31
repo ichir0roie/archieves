@@ -4,6 +4,7 @@
 
 from app.db.base_class import Base  # noqa: F401
 from app.db.models.access_token_model import AccessToken  # noqa: F401
+from app.db.models.ai_job_model import AiJob  # noqa: F401
 from app.db.models.comment_model import (  # noqa: F401
     EndComment,
     GameAiComment,

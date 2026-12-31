@@ -3806,6 +3806,108 @@
         }
       }
     },
+    "/api/v1/games/{game_id}/ai-comment/state": {
+      "get": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Get Game Ai Comment State",
+        "description": "自動の AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。",
+        "operationId": "get_game_ai_comment_state_api_v1_games__game_id__ai_comment_state_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCommentStateRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/games/{game_id}/ai-comment/request": {
+      "post": {
+        "tags": [
+          "comments"
+        ],
+        "summary": "Request Game Ai Comment",
+        "description": "本人が画面から、AI コメントを書かせる・書き直させる。",
+        "operationId": "request_game_ai_comment_api_v1_games__game_id__ai_comment_request_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiCommentStateRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/import": {
       "post": {
         "tags": [
@@ -6950,6 +7052,31 @@
         "title": "AiCommentRead",
         "description": "AI がゲームに付けた指摘・改善点。author は書いたトークンの名前。"
       },
+      "AiCommentStateRead": {
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiJobStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_request": {
+            "type": "boolean",
+            "title": "Can Request"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "can_request"
+        ],
+        "title": "AiCommentStateRead",
+        "description": "自動の AI コメントの進み具合。"
+      },
       "AiCommentWrite": {
         "properties": {
           "body": {
@@ -6964,6 +7091,16 @@
           "body"
         ],
         "title": "AiCommentWrite"
+      },
+      "AiJobStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "done",
+          "failed"
+        ],
+        "title": "AiJobStatus"
       },
       "AnalysisCondition": {
         "type": "string",
@@ -8979,6 +9116,11 @@
             "maxItems": 1000,
             "title": "Rounds",
             "default": []
+          },
+          "finished": {
+            "type": "boolean",
+            "title": "Finished",
+            "default": false
           }
         },
         "type": "object",

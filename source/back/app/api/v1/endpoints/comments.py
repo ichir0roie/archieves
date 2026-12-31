@@ -1,10 +1,13 @@
-from fastapi import APIRouter, Depends
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.crud import comment as comment_crud
 from app.crud import game as game_crud
 from app.db import AccessToken, User
+from app.schemas.ai_job import AiCommentStateRead
 from app.schemas.comment import (
     AiCommentRead,
     AiCommentWrite,
@@ -14,6 +17,7 @@ from app.schemas.comment import (
     GameComments,
     RoundCommentRead,
 )
+from app.services import ai_comments as ai_comment_service
 
 router = APIRouter()
 
@@ -190,3 +194,31 @@ def delete_game_ai_comment(
     )
     comment_crud.delete_game_ai_comment(s, comment)
     s.commit()
+
+
+@router.get("/games/{game_id}/ai-comment/state", response_model=AiCommentStateRead)
+def get_game_ai_comment_state(
+    game_id: int,
+    me: User = Depends(deps.get_me),
+    s: Session = Depends(deps.get_session),
+) -> AiCommentStateRead:
+    """自動の AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。"""
+    game = deps.get_own_or_404(me, game_crud.get_game_sheet, s, game_id, detail="Game not found")
+    state = ai_comment_service.read_state(s, me, game, datetime.now(UTC))
+    return AiCommentStateRead.model_validate(state)
+
+
+@router.post("/games/{game_id}/ai-comment/request", response_model=AiCommentStateRead)
+def request_game_ai_comment(
+    game_id: int,
+    me: User = Depends(deps.get_me),
+    s: Session = Depends(deps.get_session),
+) -> AiCommentStateRead:
+    """本人が画面から、AI コメントを書かせる・書き直させる。"""
+    game = deps.get_own_or_404(me, game_crud.get_game_sheet, s, game_id, detail="Game not found")
+    now = datetime.now(UTC)
+    if not ai_comment_service.request_comment(s, me, game, now):
+        raise HTTPException(status.HTTP_409_CONFLICT, "AI comment cannot be requested now")
+    result = AiCommentStateRead.model_validate(ai_comment_service.read_state(s, me, game, now))
+    s.commit()
+    return result

@@ -865,6 +865,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{game_id}/ai-comment/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Game Ai Comment State
+         * @description 自動の AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。
+         */
+        get: operations["get_game_ai_comment_state_api_v1_games__game_id__ai_comment_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{game_id}/ai-comment/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Game Ai Comment
+         * @description 本人が画面から、AI コメントを書かせる・書き直させる。
+         */
+        post: operations["request_game_ai_comment_api_v1_games__game_id__ai_comment_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/import": {
         parameters: {
             query?: never;
@@ -1602,11 +1642,25 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * AiCommentStateRead
+         * @description 自動の AI コメントの進み具合。
+         */
+        AiCommentStateRead: {
+            status: components["schemas"]["AiJobStatus"] | null;
+            /** Can Request */
+            can_request: boolean;
+        };
         /** AiCommentWrite */
         AiCommentWrite: {
             /** Body */
             body: string;
         };
+        /**
+         * AiJobStatus
+         * @enum {string}
+         */
+        AiJobStatus: "pending" | "running" | "done" | "failed";
         /**
          * AnalysisCondition
          * @description 統計で並べて比べる、ゲームの状況。値は games の列の名前。
@@ -2232,6 +2286,11 @@ export interface components {
              * @default []
              */
             rounds: components["schemas"]["RoundSheetWrite"][];
+            /**
+             * Finished
+             * @default false
+             */
+            finished: boolean;
         };
         /** GameUpdate */
         GameUpdate: {
@@ -5228,6 +5287,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_game_ai_comment_state_api_v1_games__game_id__ai_comment_state_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiCommentStateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_game_ai_comment_api_v1_games__game_id__ai_comment_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiCommentStateRead"];
+                };
             };
             /** @description Validation Error */
             422: {

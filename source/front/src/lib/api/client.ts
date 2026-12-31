@@ -57,6 +57,7 @@ import type {
   SightMarkWrite,
   GameKindOptions,
   GameSheetRead,
+  AiCommentStateRead,
   GameSheetWrite,
   MeRead,
   UserCreate,
@@ -654,7 +655,26 @@ export function deleteGameComment(gameId: number): Promise<void> {
   return request(`/games/${gameId}/comment`, { method: 'DELETE' });
 }
 
-/** ゲームの AI コメントを消す。AI コメントは Claude Code がトークンで書き、画面からは書かない。 */
+/**
+ * 自動の AI コメントの進み具合。書いている間くり返し読むので、失敗しても何もせず null を返す。
+ * request を通すと、エラーを集積に送ってホームへ戻してしまう
+ */
+export async function getAiCommentState(gameId: number): Promise<AiCommentStateRead | null> {
+  await refreshSession();
+  try {
+    const response = await fetch(`${API_BASE_URL}/games/${gameId}/ai-comment/state`);
+    return response.ok ? ((await response.json()) as AiCommentStateRead) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** AI コメントを自動で書かせる(あれば書き直させる)。書くのは裏で、進み具合は getAiCommentState で読む。 */
+export function requestAiComment(gameId: number): Promise<AiCommentStateRead> {
+  return request(`/games/${gameId}/ai-comment/request`, { method: 'POST' });
+}
+
+/** ゲームの AI コメントを消す。本文は API の側か本人の AI(トークン)が書き、画面からは書かない。 */
 export function deleteGameAiComment(gameId: number): Promise<void> {
   return request(`/games/${gameId}/ai-comment`, { method: 'DELETE' });
 }

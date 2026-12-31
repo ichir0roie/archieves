@@ -1,0 +1,32 @@
+from pydantic import BaseModel, Field
+
+from app.core.ai_jobs import AiJobStatus
+from app.core.comments import MAX_AI_COMMENT_LENGTH
+from app.schemas.base import ResponseModel
+
+
+class AiCommentStateRead(ResponseModel):
+    """自動の AI コメントの進み具合。"""
+
+    # いちばん新しい仕事。頼んだことが無ければ null
+    status: AiJobStatus | None
+    # 画面から頼める(書き直しを含む)。機能を使えない人・一日の上限に達した人・
+    # 本人が別の AI に書かせたゲームでは false
+    can_request: bool
+
+
+class ClaimedAiJobRead(ResponseModel):
+    id: int
+    # プロンプトに渡す、ゲームの記録(services/ai_comment_material.py)
+    material: str
+
+
+class AiJobResult(BaseModel):
+    body: str = Field(min_length=1, max_length=MAX_AI_COMMENT_LENGTH)
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+
+
+class AiJobFailure(BaseModel):
+    error: str
+    retryable: bool
