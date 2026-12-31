@@ -17,8 +17,9 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import anthropic
+from anthropic.lib.credentials import AccessToken
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.api_keys import API_KEY_HEADER
@@ -38,6 +39,9 @@ API_TIMEOUT_SECONDS = 30
 # 収める
 CLAUDE_TIMEOUT_SECONDS = 90.0
 CLAUDE_MAX_RETRIES = 1
+# infra/lib/config.ts の claudeAudience と同じ
+CLAUDE_AUDIENCE = "https://api.anthropic.com"
+IDENTITY_TOKEN_SECONDS = 300
 # これを過ぎたら次の仕事を受け取らず、次の回に任せる
 RUN_SECONDS = 60
 
@@ -46,11 +50,11 @@ class WorkerSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     ARCHIEVES_API_URL: str = "http://127.0.0.1:8000"
-    # 本番は SSM のパラメータの名前だけを渡し、値は起きたときに読む(関数の設定に鍵を載せない)。
+    # 本番は SSM のパラメータの名前だけを渡し、値は動いているときに読む(関数の設定に鍵を載せない)。
     # 手元では WORKER_API_KEY を直に渡し、Claude の認証は SDK に任せる
     WORKER_API_KEY: str = ""
     WORKER_API_KEY_PARAMETER: str = ""
-    ANTHROPIC_API_KEY_PARAMETER: str = ""
+    ANTHROPIC_FEDERATION_PARAMETER: str = ""
 
 
 worker_settings = WorkerSettings()
@@ -64,6 +68,16 @@ class CommentError(Exception):
         self.retryable = retryable
 
 
+class ClaudeFederation(BaseModel):
+    """Claude Console の Workload identity が決める ID。秘密ではない。"""
+
+    organization_id: str
+    federation_rule_id: str
+    service_account_id: str
+    # 規則が二つ以上の workspace に効くときだけ要る
+    workspace_id: str | None = None
+
+
 class WrittenComment(BaseModel):
     body: str
     input_tokens: int
@@ -75,12 +89,16 @@ class WorkerResult(BaseModel):
     failed: int = 0
 
 
-@cache
-def _parameter(name: str) -> str:
+def _read_parameter(name: str) -> str:
     import boto3  # 手元・テストでは使わないので、使うときに読む
 
     response = boto3.client("ssm").get_parameter(Name=name, WithDecryption=True)
     return response["Parameter"]["Value"]
+
+
+@cache
+def _worker_api_key() -> str:
+    return _read_parameter(worker_settings.WORKER_API_KEY_PARAMETER)
 
 
 def _signed_headers(url: str, body: bytes, headers: dict[str, str]) -> dict[str, str]:
@@ -100,7 +118,7 @@ def _signed_headers(url: str, body: bytes, headers: dict[str, str]) -> dict[str,
 def call_api(path: str, payload: dict[str, Any]) -> Any:
     url = f"{worker_settings.ARCHIEVES_API_URL.rstrip('/')}/api/v1/worker{path}"
     body = json.dumps(payload).encode()
-    key = worker_settings.WORKER_API_KEY or _parameter(worker_settings.WORKER_API_KEY_PARAMETER)
+    key = worker_settings.WORKER_API_KEY or _worker_api_key()
     headers = {"Content-Type": "application/json", API_KEY_HEADER: key}
     request = urllib.request.Request(
         url,
@@ -113,11 +131,43 @@ def call_api(path: str, payload: dict[str, Any]) -> Any:
     return json.loads(content) if content else None
 
 
+def _identity_token() -> str:
+    import boto3
+
+    response = boto3.client("sts").get_web_identity_token(
+        Audience=[CLAUDE_AUDIENCE],
+        SigningAlgorithm="RS256",
+        DurationSeconds=IDENTITY_TOKEN_SECONDS,
+    )
+    return response["WebIdentityToken"]
+
+
+def _claude_token(*, force_refresh: bool = False) -> AccessToken:
+    """関数のロールの身分証(JWT)を STS からもらい、Claude の短いトークンに替える。
+
+    トークンは client が期限まで持つ。ID は替えるたびに読み直し、起きたままの関数でも、直した設定を
+    拾えるようにする。
+    """
+    from botocore.exceptions import ClientError
+
+    try:
+        federation = ClaudeFederation.model_validate_json(
+            _read_parameter(worker_settings.ANTHROPIC_FEDERATION_PARAMETER)
+        )
+        with anthropic.WorkloadIdentityCredentials(
+            identity_token_provider=_identity_token,
+            **federation.model_dump(),
+        ) as credentials:
+            return credentials()
+    except (ClientError, ValidationError) as e:
+        # そのまま投げると、SDK が通信の失敗(Connection error.)に変えて、理由が消える
+        raise anthropic.WorkloadIdentityError(f"{type(e).__name__}: {e}") from e
+
+
 @cache
 def claude() -> anthropic.Anthropic:
-    parameter = worker_settings.ANTHROPIC_API_KEY_PARAMETER
     return anthropic.Anthropic(
-        api_key=_parameter(parameter) if parameter else None,
+        credentials=_claude_token if worker_settings.ANTHROPIC_FEDERATION_PARAMETER else None,
         timeout=CLAUDE_TIMEOUT_SECONDS,
         max_retries=CLAUDE_MAX_RETRIES,
     )
@@ -141,8 +191,12 @@ def write_comment(material: str) -> WrittenComment:
         anthropic.InternalServerError,
     ) as e:
         raise CommentError(f"{type(e).__name__}: {e}", retryable=True) from e
+    except anthropic.WorkloadIdentityError as e:
+        # APIError ではないので、別に受ける
+        retryable = e.status_code is not None and (e.status_code == 429 or e.status_code >= 500)
+        raise CommentError(f"{type(e).__name__}: {e}", retryable=retryable) from e
     except anthropic.APIError as e:
-        # 鍵の誤り・クレジット切れなど。待っても直らない
+        # 認証の誤り・クレジット切れなど。待っても直らない
         raise CommentError(f"{type(e).__name__}: {e}", retryable=False) from e
     body = "".join(block.text for block in response.content if block.type == "text").strip()
     if response.stop_reason != "end_turn":
