@@ -72,7 +72,7 @@ def test_ping_and_tools_list(token_client: TestClient) -> None:
 
     assert {tool["name"] for tool in tools} == set(mcp.TOOLS_BY_NAME)
     writes = [tool["name"] for tool in tools if not tool["annotations"]["readOnlyHint"]]
-    assert writes == ["import_diaries", "write_ai_comment"]
+    assert writes == ["import_diaries", "write_ai_comment", "write_today_menu"]
 
 
 def test_game_sheets_of_a_day_are_mine_only(
@@ -100,6 +100,7 @@ def test_game_sheets_of_a_day_are_mine_only(
         ("get_score_statistics", {"target": "points", "start": "2026-01-01", "end": "2026-12-31"}),
         ("get_score_analysis", {"start": "2026-01-01", "distance_m": 70}),
         ("list_diaries", {"limit": 10}),
+        ("get_today_menu", {}),
     ],
 )
 def test_every_read_tool_works_with_a_token(
@@ -144,6 +145,7 @@ def test_write_ai_comment_shows_it_on_the_sheet(
             "HTTP 422",
         ),
         ("write_ai_comment", {"game_id": "MINE"}, "HTTP 422"),
+        ("write_today_menu", {}, "HTTP 422"),
     ],
 )
 def test_tool_failures_come_back_as_tool_errors(
@@ -303,3 +305,17 @@ def test_the_practice_goal_can_be_read(token_client: TestClient, current_user, f
 
     assert result["isError"] is False
     assert '"weekly_arrows": 123' in result["content"][0]["text"]
+
+
+def test_write_today_menu_shows_it_without_the_ai_setting(
+    token_client: TestClient, current_user
+) -> None:
+    """本人の AI が書くので、API キーを使う AI の利用が切ってあっても書けて、読める。"""
+    assert current_user.ai_comment_enabled is False
+
+    written = _call(token_client, "write_today_menu", {"body": "【今日の目標】\n・後半も崩さない"})
+    read = _call(token_client, "get_today_menu")
+
+    assert written["isError"] is False
+    assert read["isError"] is False
+    assert "後半も崩さない" in read["content"][0]["text"]

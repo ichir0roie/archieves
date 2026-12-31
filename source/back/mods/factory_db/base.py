@@ -19,5 +19,6 @@ from mods.factory_db.models import (  # noqa: F401
     RoundCommentFactory,
     RoundFactory,
     SightMarkFactory,
+    TodayMenuFactory,
     UserFactory,
 )

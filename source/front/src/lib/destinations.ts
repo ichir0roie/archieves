@@ -22,12 +22,16 @@ export const MATCH_PATH = "/match";
 /** 練習の目標の画面。メニューのほか、ホームの今週の目標からも開く */
 export const GOAL_PATH = "/goal";
 
+/** 今日のメニュー。ホームでは行き先の一覧の上に、一枚のボタンで出す */
+export const TODAY_MENU: Destination = { href: "/today-menu", label: "todayMenu" };
+
 /** ホームでは大きなボタンにし、ほかの行き先と分けて出す */
 export const START_GAME: Destination = { href: "/game/setup", label: "startGame" };
 
 /** メニュー(Nav)とホームのボタンに並べる行き先。この順に並べる */
 export const DESTINATIONS: ReadonlyArray<Destination> = [
   START_GAME,
+  TODAY_MENU,
   { href: MATCH_LIST_PATH, label: "match" },
   { href: "/score-log", label: "scoreLog" },
   { href: "/analysis", label: "analysis" },

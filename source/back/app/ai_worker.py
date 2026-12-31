@@ -1,4 +1,4 @@
-"""AI コメントを書く Lambda(archieves-ai-worker)の口。
+"""AI コメントと今日のメニューを書く Lambda(archieves-ai-worker)の口。
 
 API と同じイメージを、コマンドだけ差し替えて動かす(infra/lib/api-stack.ts)。API は NAT の無い
 VPC の中にいて Claude を呼べないので、こちらは VPC の外に置く。db には触らず、API の /worker 越しに
@@ -22,6 +22,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.ai_jobs import AiJobKind
 from app.core.api_keys import API_KEY_HEADER
 from app.core.comments import MAX_AI_COMMENT_LENGTH
 
@@ -32,7 +33,11 @@ MODEL = "claude-opus-5-6"
 # 架空の 5 ゲームで low・medium・high を比べ、high にしても中身が変わらなかった(debug/ai_comment)
 EFFORT = "medium"
 MAX_TOKENS = 16000
-PROMPT = (Path(__file__).resolve().parent / "agent" / "game_comment.md").read_text(encoding="utf-8")
+# 仕事の種類ごとのプロンプト(app/agent/<種類>.md)
+PROMPTS = {
+    kind: (Path(__file__).resolve().parent / "agent" / f"{kind}.md").read_text(encoding="utf-8")
+    for kind in AiJobKind
+}
 
 API_TIMEOUT_SECONDS = 30
 # SDK のやり直しを含めても、Lambda の時間切れ(6 分)と仕事の持ち時間(core/ai_jobs.py の LEASE)に
@@ -173,12 +178,12 @@ def claude() -> anthropic.Anthropic:
     )
 
 
-def write_comment(material: str) -> WrittenComment:
+def write_comment(kind: AiJobKind, material: str) -> WrittenComment:
     try:
         response = claude().beta.messages.create(
             model=MODEL,
             max_tokens=MAX_TOKENS,
-            system=PROMPT,
+            system=PROMPTS[kind],
             output_config={"effort": EFFORT},
             # 安全の判定で断られたら、同じ要求の中で別のモデルに書かせる
             betas=["server-side-fallback-2026-07-01"],
@@ -218,7 +223,7 @@ def run() -> WorkerResult:
         if job is None:
             break
         try:
-            comment = write_comment(job["material"])
+            comment = write_comment(AiJobKind(job["kind"]), job["material"])
         except CommentError as e:
             logger.warning(f"job {job['id']}: {e}")
             call_api(

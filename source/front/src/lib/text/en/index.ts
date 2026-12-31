@@ -12,6 +12,7 @@ import { settings } from "./settings";
 import { sightMarks } from "./sightMarks";
 import { stats } from "./stats";
 import { support } from "./support";
+import { todayMenu } from "./todayMenu";
 
 export const texts: Texts = {
   ...common,
@@ -25,6 +26,7 @@ export const texts: Texts = {
   settings,
   sightMarks,
   support,
+  todayMenu,
   diary,
   legal,
 };

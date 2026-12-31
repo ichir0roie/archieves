@@ -1,4 +1,4 @@
-"""AI コメントを書く Lambda(app/ai_worker.py)だけが呼ぶ口。
+"""AI コメント・今日のメニューを書く Lambda(app/ai_worker.py)だけが呼ぶ口。
 
 worker は VPC の外にいて db に届かないので、仕事の受け取りと書き込みをここでする。
 画面からも利用者のトークンからも通さない(deps.require_worker)。
@@ -14,7 +14,7 @@ from app.core.ai_jobs import AiJobStatus
 from app.crud import ai_job as ai_job_crud
 from app.db import AiJob
 from app.schemas.ai_job import AiJobFailure, AiJobResult, ClaimedAiJobRead
-from app.services import ai_comments as ai_comment_service
+from app.services import ai_jobs as ai_job_service
 
 router = APIRouter(
     dependencies=[Depends(deps.require_worker)],
@@ -33,7 +33,7 @@ def _running_job(s: Session, job_id: int) -> AiJob:
 
 @router.post("/ai-jobs/claim", response_model=ClaimedAiJobRead | None)
 def claim_ai_job(s: Session = Depends(deps.get_session)) -> ClaimedAiJobRead | None:
-    job = ai_comment_service.claim_job(s, datetime.now(UTC))
+    job = ai_job_service.claim_job(s, datetime.now(UTC))
     s.commit()
     return None if job is None else ClaimedAiJobRead.model_validate(job)
 
@@ -44,7 +44,7 @@ def save_ai_job_result(
     result: AiJobResult,
     s: Session = Depends(deps.get_session),
 ) -> None:
-    ai_comment_service.save_result(
+    ai_job_service.save_result(
         s,
         _running_job(s, job_id),
         result.body,
@@ -60,7 +60,7 @@ def save_ai_job_failure(
     failure: AiJobFailure,
     s: Session = Depends(deps.get_session),
 ) -> None:
-    ai_comment_service.save_failure(
+    ai_job_service.save_failure(
         s,
         _running_job(s, job_id),
         failure.error,

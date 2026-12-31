@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field
 
-from app.core.ai_jobs import AiJobStatus
+from app.core.ai_jobs import AiJobKind, AiJobStatus
 from app.core.comments import MAX_AI_COMMENT_LENGTH
 from app.schemas.base import ResponseModel
 
@@ -17,7 +17,8 @@ class AiCommentStateRead(ResponseModel):
 
 class ClaimedAiJobRead(ResponseModel):
     id: int
-    # プロンプトに渡す、ゲームの記録(services/ai_comment_material.py)
+    kind: AiJobKind
+    # プロンプトに渡す記録(services/ai_comment_material.py・today_menu_material.py)
     material: str
 
 

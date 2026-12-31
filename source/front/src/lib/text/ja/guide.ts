@@ -32,6 +32,7 @@ export const guide = {
         `${t.game}・${t.round}・${t.end}には、${t.comment}のアイコンから${t.comment}を書けます`,
         `${t.statistics}: 点数の推移や平均のほか、${t.arrow}の集まり方・後半に落ちていないか・${t.place}や${t.wind}ごとの${t.average}を見て、次に直す所を探せます`,
         `練習の目標: 週に射つ本数を決めると、今週と今月の本数、続けて達成した週の数が${t.home}に出ます`,
+        `今日のメニュー: ${t.home}のボタンから、直近の練習と${t.diary}をもとに AI が書いた、今日の目標と気をつけることを見られます`,
         `${t.diary}: その日の調子や気づきを、${t.scoreLog}と並べて書き残せます`,
       ],
     },
@@ -39,7 +40,7 @@ export const guide = {
       title: "記録の持ち出し・AI",
       items: [
         `${t.settings}の「${t.export}」で、自分の${t.record}を SQLite のファイルでダウンロードできます`,
-        `${t.settings}の「AI のトークン」で、Claude・ChatGPT などの AI に自分の${t.record}を読ませられます`,
+        `${t.settings}の「AI のトークン」で、Claude・ChatGPT などの AI に自分の${t.record}を読ませたり、「AIコメント」や「今日のメニュー」を書いてもらったりできます`,
       ],
     },
     {

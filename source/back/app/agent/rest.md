@@ -1,7 +1,7 @@
 # archieves API の使い方(AI 向け)
 
 archieves はアーチェリーのスコアを記録するアプリです。この API で、トークンを発行した本人のスコアを読み、
-スコアに「AIコメント」(指摘・改善点)を書けます。MCP に対応した AI なら、`$ARCHIEVES_API_URL/mcp` に繋ぐ方が楽です(ツールとして使える)。
+スコアに「AIコメント」(指摘・改善点)と、その日の練習の「今日のメニュー」を書けます。MCP に対応した AI なら、`$ARCHIEVES_API_URL/mcp` に繋ぐ方が楽です(ツールとして使える)。
 
 ## 接続
 
@@ -33,4 +33,6 @@ archieves はアーチェリーのスコアを記録するアプリです。こ�
 | 日記 | `GET /diaries?year=YYYY&limit=N` |
 | 日記を取り込む | `POST /diaries/import`、`Content-Type: application/json`、本文 `{"diaries": [{"body": "...", "written_at": "YYYY-MM-DDTHH:MM:SS"}]}`(100 件まで) |
 | AIコメントを書く | `PUT /games/{game_id}/ai-comment`、`Content-Type: application/json`、本文 `{"body": "..."}` |
+| 今日のメニューを読む | `GET /today-menu`(まだ無ければ `menu` が null) |
+| 今日のメニューを書く | `PUT /today-menu`、`Content-Type: application/json`、本文 `{"body": "..."}` |
 

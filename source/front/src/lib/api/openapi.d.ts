@@ -1329,6 +1329,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/today-menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Today Menu
+         * @description 今日のメニュー。画面は、書いている間くり返し読む。
+         */
+        get: operations["get_today_menu_api_v1_today_menu_get"];
+        /**
+         * Save Today Menu
+         * @description AI(Claude Code など)が、本人のトークンで今日のメニューを書く。あれば上書きする。
+         *
+         *     本人の AI が書くので、AI の利用(users.ai_comment_enabled)は問わない。
+         */
+        put: operations["save_today_menu_api_v1_today_menu_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/today-menu/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Today Menu
+         * @description 本人が画面から、今日のメニューを書かせる・書き直させる。
+         */
+        post: operations["request_today_menu_api_v1_today_menu_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sight-marks": {
         parameters: {
             query?: never;
@@ -3036,6 +3082,46 @@ export interface components {
              * Format: date
              */
             recorded_on: string;
+        };
+        /**
+         * TodayMenuRead
+         * @description AI が書いた、その日の練習の目標・注意点。author は書いたトークンの名前。
+         */
+        TodayMenuRead: {
+            /**
+             * Menu Date
+             * Format: date
+             */
+            menu_date: string;
+            /** Body */
+            body: string;
+            /** Author */
+            author: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * TodayMenuStateRead
+         * @description 今日のメニューと、画面から頼んだ分の進み具合。
+         */
+        TodayMenuStateRead: {
+            /**
+             * Menu Date
+             * Format: date
+             */
+            menu_date: string;
+            menu: components["schemas"]["TodayMenuRead"] | null;
+            status: components["schemas"]["AiJobStatus"] | null;
+            /** Can Request */
+            can_request: boolean;
+        };
+        /** TodayMenuWrite */
+        TodayMenuWrite: {
+            /** Body */
+            body: string;
         };
         /** UserCreate */
         UserCreate: {
@@ -6153,6 +6239,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_today_menu_api_v1_today_menu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMenuStateRead"];
+                };
+            };
+        };
+    };
+    save_today_menu_api_v1_today_menu_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TodayMenuWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMenuRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_today_menu_api_v1_today_menu_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMenuStateRead"];
                 };
             };
         };

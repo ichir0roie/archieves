@@ -37,7 +37,7 @@ export const settings: typeof ja = {
   },
   accessTokens: {
     title: "AI tokens",
-    description: `Issue a token that lets an AI such as Claude or ChatGPT read your ${t.record.toLowerCase()}s (${t.game.toLowerCase()}s, ${t.round.toLowerCase()}s, ${t.end.toLowerCase()}s, arrows, ${t.comment.toLowerCase()}s, ${t.diary.toLowerCase()} and ${t.statistics.toLowerCase()}). A token can only read your own ${t.record.toLowerCase()}s and write the "AI comment" on a ${t.score.toLowerCase()}; it cannot change your ${t.record.toLowerCase()}s, see other people's data or change settings.`,
+    description: `Issue a token that lets an AI such as Claude or ChatGPT read your ${t.record.toLowerCase()}s (${t.game.toLowerCase()}s, ${t.round.toLowerCase()}s, ${t.end.toLowerCase()}s, arrows, ${t.comment.toLowerCase()}s, ${t.diary.toLowerCase()} and ${t.statistics.toLowerCase()}). A token can only read your own ${t.record.toLowerCase()}s, write the "AI comment" on a ${t.score.toLowerCase()} and "Today's menu" on the home screen, and import ${t.diary.toLowerCase()} entries; it cannot change your ${t.record.toLowerCase()}s, see other people's data or change settings.`,
     name: "Name",
     nameHint: "A name to tell where you gave the token.",
     defaultName: "Claude Code",

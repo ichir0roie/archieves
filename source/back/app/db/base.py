@@ -19,3 +19,4 @@ from app.db.models.practice_goal_model import PracticeGoal  # noqa: F401
 from app.db.models.sight_mark_model import SightMark  # noqa: F401
 from app.db.models.support_model import Announcement, ErrorReport, Feedback  # noqa: F401
 from app.db.models.system_model import Organization, Region, User  # noqa: F401
+from app.db.models.today_menu_model import TodayMenu  # noqa: F401

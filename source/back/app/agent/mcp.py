@@ -318,6 +318,32 @@ TOOLS = [
         ),
         read_only=False,
     ),
+    Tool(
+        name="get_today_menu",
+        title="今日のメニュー",
+        description=(
+            "今日(menu_date、日本時間)のメニュー(menu の body)と、書いた人(author)。"
+            "まだ書いていなければ menu は null。status・can_request はアプリの画面のためのもの。"
+        ),
+        input_schema=_object(),
+        to_request=lambda args: ApiRequest("GET", "/today-menu"),
+    ),
+    Tool(
+        name="write_today_menu",
+        title="今日のメニューを書く",
+        description=(
+            "今日(日本時間)の練習の目標・気をつけること・練習の流れを書く。"
+            "アプリのホームの「今日のメニュー」に出る。あれば上書きする。"
+            "先に list_game_sheets と list_diaries で直近の記録と日記を読む。"
+            "画面はマークダウンを解釈しないので、【見出し】と「・」の箇条書きの、ただの文で書く。"
+        ),
+        input_schema=_object(
+            {"body": {"type": "string", "minLength": 1, "maxLength": MAX_AI_COMMENT_LENGTH}},
+            ["body"],
+        ),
+        to_request=lambda args: ApiRequest("PUT", "/today-menu", body={"body": args.get("body")}),
+        read_only=False,
+    ),
 ]
 TOOLS_BY_NAME = {tool.name: tool for tool in TOOLS}
 

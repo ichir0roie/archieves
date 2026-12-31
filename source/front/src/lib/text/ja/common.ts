@@ -61,6 +61,7 @@ export const common = {
     scoreLog: t.scoreLog,
     analysis: t.statistics,
     goal: "練習の目標",
+    todayMenu: "今日のメニュー",
     profile: t.profile,
     ranking: t.ranking,
     announcements: t.announcement,

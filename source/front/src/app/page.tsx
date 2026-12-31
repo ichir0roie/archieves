@@ -15,6 +15,7 @@ import {
   SCORE_CARD_PATH,
   SIGNED_OUT_DESTINATIONS,
   START_GAME,
+  TODAY_MENU,
   destinationsFor,
 } from "@/lib/destinations";
 import { loadScoreSheetCache } from "@/lib/storage";
@@ -124,12 +125,20 @@ function SignedInHome() {
     };
   }, []);
   const otherDestinations = destinationsFor(isAdmin).filter(
-    (item) => item !== START_GAME,
+    (item) => item !== START_GAME && item !== TODAY_MENU,
   );
 
   return (
     <div className="page">
       <Hero subtitle={currentUser ? T.home.welcome(currentUser.name) : T.home.tagline} />
+
+      <Link
+        href={TODAY_MENU.href}
+        className="TodayMenuLink panel"
+      >
+        <span className="title">{T.nav[TODAY_MENU.label]}</span>
+        <span className="muted small">{T.todayMenu.lead}</span>
+      </Link>
 
       {goal && <PracticeGoalCard goal={goal} />}
 

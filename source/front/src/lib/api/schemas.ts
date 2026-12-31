@@ -62,6 +62,7 @@ export type ScoreStatistics = Schemas['ScoreStatistics'];
 export type GameKindOptions = Schemas['GameKindOptions'];
 export type PracticeGoalRead = Schemas['PracticeGoalRead'];
 export type PracticeGoalWrite = Schemas['PracticeGoalWrite'];
+export type TodayMenuStateRead = Schemas['TodayMenuStateRead'];
 export type PracticeWeek = Schemas['PracticeWeek'];
 export type SightMarkRead = Schemas['SightMarkRead'];
 export type SightMarkWrite = Schemas['SightMarkWrite'];

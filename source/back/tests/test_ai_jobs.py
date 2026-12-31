@@ -20,7 +20,7 @@ from app.crud import ai_job as ai_job_crud
 from app.crud import game as game_crud
 from app.db import AiJob, GameAiComment
 from app.main import app
-from app.services import ai_comments as ai_comment_service
+from app.services import ai_jobs as ai_job_service
 
 CLAIM = "/api/v1/worker/ai-jobs/claim"
 
@@ -293,7 +293,13 @@ def test_a_second_pending_job_for_a_game_is_ignored(s: Session, factories) -> No
     """同時に来た二つの終了が、どちらも「まだ無い」と見て積んでも、保存を落とさない。"""
     job = factories.AiJobFactory()
 
-    ai_job_crud.add_pending_ai_job(s, job.user_id, job.game_id, "1" * 64, datetime.now(UTC))
+    ai_job_crud.add_pending_ai_job(
+        s,
+        job.user_id,
+        datetime.now(UTC),
+        game_id=job.game_id,
+        fingerprint="1" * 64,
+    )
 
     assert [row.id for row in _jobs(s)] == [job.id]
 
@@ -358,11 +364,11 @@ def test_a_job_the_worker_dropped_is_handed_out_again_until_it_fails(
     now = datetime.now(UTC)
 
     for attempt in range(MAX_ATTEMPTS):
-        assert ai_comment_service.claim_job(s, now + LEASE * attempt) is not None
+        assert ai_job_service.claim_job(s, now + LEASE * attempt) is not None
         # 持ち時間のあいだは渡さない
-        assert ai_comment_service.claim_job(s, now + LEASE * attempt) is None
+        assert ai_job_service.claim_job(s, now + LEASE * attempt) is None
 
-    assert ai_comment_service.claim_job(s, now + LEASE * MAX_ATTEMPTS) is None
+    assert ai_job_service.claim_job(s, now + LEASE * MAX_ATTEMPTS) is None
     s.commit()
     job = _jobs(s)[0]
     assert (job.status, job.error) == (AiJobStatus.FAILED, "worker did not answer")
@@ -388,7 +394,7 @@ def test_a_failure_that_may_pass_is_tried_later(worker: TestClient, s: Session) 
     assert _state(worker, game_id)["status"] == "pending"
     # すぐには渡さない
     assert worker.post(CLAIM).json() is None
-    assert ai_comment_service.claim_job(s, datetime.now(UTC) + timedelta(minutes=3)) is not None
+    assert ai_job_service.claim_job(s, datetime.now(UTC) + timedelta(minutes=3)) is not None
     s.commit()
 
 

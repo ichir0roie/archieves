@@ -19,6 +19,7 @@ from app.api.v1.endpoints import (
     sight_marks,
     statistics,
     support,
+    today_menus,
     users,
     warm_up,
     worker,
@@ -31,7 +32,7 @@ api_router.include_router(guide.router, tags=["guide"])
 # ログインしていなくても読める。見る人の公開範囲に入る分だけを返す(endpoints/public.py)
 api_router.include_router(public.router, prefix="/public", tags=["public"])
 
-# AI コメントを書く Lambda だけが、専用の合言葉で呼ぶ(endpoints/worker.py)
+# AI コメント・今日のメニューを書く Lambda だけが、専用の合言葉で呼ぶ(endpoints/worker.py)
 api_router.include_router(worker.router, prefix="/worker", tags=["worker"])
 
 # ここから下は、画面からのログイン(AUTH_MODE ごとの get_current_user。app/core/security.py)か、
@@ -59,6 +60,7 @@ authenticated_router.include_router(
 authenticated_router.include_router(support.router, tags=["support"])
 authenticated_router.include_router(diaries.router, tags=["diaries"])
 authenticated_router.include_router(practice_goals.router, tags=["practice-goals"])
+authenticated_router.include_router(today_menus.router, tags=["today-menu"])
 authenticated_router.include_router(sight_marks.router, tags=["sight-marks"])
 authenticated_router.include_router(access_tokens.router, tags=["access-tokens"])
 authenticated_router.include_router(mcp.router, tags=["mcp"])

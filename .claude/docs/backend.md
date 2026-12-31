@@ -66,19 +66,19 @@ cd source/front && npm run types
 ## 認証
 
 - `AUTH_MODE=cognito`(既定)は、画面からのログインに Cognito の ID トークンを求める(`app/core/security.py`)。`mock` は `MOCK_USER_*` の利用者として通す(`Bearer mock-token-<sub>` なら、その sub の利用者。E2E が他人の行を作るため)。どちらにするかは import した時に決まる
-- 利用者が発行するトークン(`arc_...`。Claude Code などに渡す)は、どの `AUTH_MODE` でも `x-archieves-access-token` ヘッダーで受け、API が db(`access_tokens` の sha256)で確かめる。フロントの route handler が `Authorization: Bearer arc_...` をこのヘッダーに載せ替える。トークンは本人の記録を読む GET と、AI コメントを書く口(`PUT /games/{game_id}/ai-comment`)・日記を取り込む口(`POST /diaries/import`)だけに通す
+- 利用者が発行するトークン(`arc_...`。Claude Code などに渡す)は、どの `AUTH_MODE` でも `x-archieves-access-token` ヘッダーで受け、API が db(`access_tokens` の sha256)で確かめる。フロントの route handler が `Authorization: Bearer arc_...` をこのヘッダーに載せ替える。トークンは本人の記録を読む GET と、AI コメントを書く口(`PUT /games/{game_id}/ai-comment`)・今日のメニューを書く口(`PUT /today-menu`)・日記を取り込む口(`POST /diaries/import`)だけに通す
 - `authenticated_router` の入り口(`deps.authenticate`)は、ログインかトークンのどちらかがあることだけを求める。どちらを通すかは、エンドポイントごとに次の依存で決める(`app/api/deps.py`)。新しいエンドポイントには必ずどれかを付ける(`tests/test_ownership.py` の `test_every_endpoint_declares_who_it_lets_in` が付け忘れを落とす)
 
 | 依存 | 通すもの | 使うところ |
 | --- | --- | --- |
-| `deps.get_reader` | 画面からログインした本人と、本人が発行したトークン | 本人の記録を読む GET: `games`(`/games/{game_id}/sheet`・`/games/sheets` を含む)・`rounds`・`ends`・`points`・コメント・`trash/*`・`/statistics/*`・`/diaries`・`GET /users/me`・`/export/records.db`。`tests/test_ownership.py` の `TOKEN_READABLE_ROUTES` に並べる |
+| `deps.get_reader` | 画面からログインした本人と、本人が発行したトークン | 本人の記録を読む GET: `games`(`/games/{game_id}/sheet`・`/games/sheets` を含む)・`rounds`・`ends`・`points`・コメント・`trash/*`・`/statistics/*`・`/diaries`・`GET /today-menu`・`GET /users/me`・`/export/records.db`。`tests/test_ownership.py` の `TOKEN_READABLE_ROUTES` に並べる |
 | `deps.require_access_token` | 本人が発行したトークンだけ(画面からのログインは 401) | `POST /mcp`。`tests/test_ownership.py` の `TOKEN_ONLY_ROUTES` に並べる |
-| `deps.get_ai_commenter` | 本人が発行したトークンだけ(画面からのログインは 403)。トークンの名前を書いた人として残す | `PUT /games/{game_id}/ai-comment`。`tests/test_ownership.py` の `TOKEN_WRITABLE_ROUTES` に並べる |
+| `deps.get_ai_commenter` | 本人が発行したトークンだけ(画面からのログインは 403)。トークンの名前を書いた人として残す | `PUT /games/{game_id}/ai-comment`・`PUT /today-menu`。`tests/test_ownership.py` の `TOKEN_WRITABLE_ROUTES` に並べる |
 | `deps.get_diary_importer` | 本人が発行したトークンだけ(画面からのログインは 403) | `POST /diaries/import`(AI が別の所の日記を書いた日時ごと取り込む。同じ本文・日時は飛ばす)。`TOKEN_WRITABLE_ROUTES` に並べる |
 | `deps.get_me` | 画面からログインした本人(トークンは 403) | 上の書き込み全部、`PATCH/DELETE /users/me`、`/import`、`/feedbacks`、`/access-tokens` |
 | `deps.get_admin` | 画面からログインした管理者(`users.is_admin`。違えば 403) | `/admin/*` |
 | `deps.get_browser_claims` | 画面からのログイン(利用者の行が無くてもよい) | `/users/me/ensure`、`POST /error-reports`、`/organizations/*`、`/announcements`、`/warm-up` |
-| `deps.require_worker` | AI コメントを書く Lambda(`app/ai_worker.py`)だけ。利用者ではなく、API の合言葉の名前(`worker`)で見分ける。`worker` の鍵では、ほかのパスは通らない(`app/core/api_keys.py`) | `/worker/*`(`authenticated_router` の外。OpenAPI に載せない) |
+| `deps.require_worker` | AI コメント・今日のメニューを書く Lambda(`app/ai_worker.py`)だけ。利用者ではなく、API の合言葉の名前(`worker`)で見分ける。`worker` の鍵では、ほかのパスは通らない(`app/core/api_keys.py`) | `/worker/*`(`authenticated_router` の外。OpenAPI に載せない) |
 | `deps.get_optional_me` | ログインしていない人も。トークンは 403 | `/public/*`(`authenticated_router` の外) |
 
 - 本人の行(持ち主)は要求で受けない。`user_id` をクエリ・パス・本文に置かず、上の依存が返す本人(`me`)を使う。行を引くところは `deps.get_own_or_404(me, ...)`(持ち主が違えば 403)
@@ -93,7 +93,13 @@ cd source/front && npm run types
 - AI コメントの自動: `users.ai_comment_enabled` の人がゲームを終える(`PUT /games/sheet` の `finished`)と、`ai_jobs` に仕事を積む(`app/services/ai_comments.py`)。VPC の外の Lambda(`app/ai_worker.py`)が 1 分ごとに `/worker/ai-jobs/claim` で受け取り、Claude に書かせて `/worker/ai-jobs/{id}/result` で返す。画面は `GET /games/{game_id}/ai-comment/state` で進み具合を読み、`POST /games/{game_id}/ai-comment/request` で頼み直す
   - 書かないとき: 記録が前に書かせたときと同じ・本人が自動のコメントを消した・本人の AI がトークンで書いた(`game_ai_comments.is_auto` が false)・一日の上限
   - プロンプトは `app/agent/game_comment.md`、渡す材料は `app/services/ai_comment_material.py`。変えたら `debug/ai_comment/` の架空のゲームに書かせて読む(費用がかかる)
-  - 記録を外部(Anthropic)に送るので、`ai_comment_enabled` は同意した人だけ。画面からは変えられず、db の行を直に書き換える。ほかの利用者に開ける前に、プライバシーポリシー(`legal/`)に送り先を書き、本人が設定で選べるようにする
+- 今日のメニュー(`today_menus`): 直近のゲームと日記から AI が書く、その日(日本時間)の目標・気をつけること・練習の流れ。一人に一日一つ(書き直すと上書き)
+  - 画面から: `ai_comment_enabled` の人が `POST /today-menu/request` で頼むと、AI コメントと同じ `ai_jobs`(`menu_date` の行)に積み、同じ worker が書く。`GET /today-menu` で本文と進み具合を読む。一日の上限は AI コメントと別に数える(`MAX_MENUS_PER_DAY`)
+  - 本人の AI から: `PUT /today-menu`(MCP の `write_today_menu`)。`ai_comment_enabled` に関わらず書け、画面にも出る。こちらからは上書きしない
+  - プロンプトは `app/agent/today_menu.md`、材料は `app/services/today_menu_material.py`。変えたら `debug/ai_comment/`(`--kind today_menu`)で読む
+- AI の利用(`users.ai_comment_enabled`): こちらの費用で Claude API を呼ぶもの全部(AI コメントの自動・今日のメニューを画面から頼むこと)を、この一つの列で開け閉めする。新しく足すときも、仕事を積むときと worker に渡すときの両方でこれを見る
+  - 記録と日記を外部(Anthropic)に送るので、同意した人だけ。画面・API からは変えられず、応答にも載せず、db の行を直に書き換える(`UPDATE users SET ai_comment_enabled = true WHERE sub = '<Cognito の sub>';`)。ほかの利用者に開ける前に、プライバシーポリシー(`legal/`)に送り先を書く
+  - 本人の AI がトークン(MCP・REST)で読み書きする分は API キーを使わないので、これで止めない
 - AI から使う口: 利用者がリポジトリも Skill も持たずに、AI に繋いで頼むだけで動くようにする。使い方は API の側が渡す(`app/agent/`)
   - MCP(`POST /api/v1/mcp`、`app/agent/mcp.py`): Streamable HTTP の POST に JSON で答える(SSE・セッションは持たない)。トークンだけで通す(`deps.require_access_token`)。ツールはこの API の REST を中から呼び直すので、トークンで通る範囲も検証も REST と同じ。使い方は initialize の `instructions`(`mcp.md`+`records.md`)とツールの説明で渡す。ツールを足すときは `TOOLS` に足す
   - ヘッダーを付けられないコネクタ(claude.ai・ChatGPT)向けに、フロントの route handler が `/api/v1/mcp/<トークン>` も受け、トークンをヘッダーに載せ替えて `/api/v1/mcp` へ流す(API のログに URL のトークンを残さない)
@@ -171,5 +177,5 @@ Claude の API キーは作らない。関数のロール(`archieves-ai-worker`�
 
 6. GitHub の変数 `AI_WORKER_FUNCTION_NAME`(dev は `DEV_AI_WORKER_FUNCTION_NAME`)を置く
 
-- Claude Console の接続の確かめは、関数が実際にトークンを替えるまで通らない。関数が Claude を呼ぶのは仕事があるときだけなので、`ai_comment_enabled` の人がゲームを終えてから確かめる
+- Claude Console の接続の確かめは、関数が実際にトークンを替えるまで通らない。関数が Claude を呼ぶのは仕事があるときだけなので、`ai_comment_enabled` の人がゲームを終えるか、今日のメニューを開いてから確かめる
 - 繋ぎを断つときは、Claude Console で規則を止める

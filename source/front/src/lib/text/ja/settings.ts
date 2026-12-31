@@ -37,7 +37,7 @@ export const settings = {
   },
   accessTokens: {
     title: "AI のトークン",
-    description: `Claude・ChatGPT などの AI に、自分の${t.record}(${t.game}・${t.round}・${t.end}・矢・${t.comment}・${t.diary}・${t.statistics})を読ませるためのトークンを発行します。トークンでできるのは自分の${t.record}を読むことと、${t.score}の画面の「AIコメント」を書くことだけで、${t.record}の書き換え・他の人のデータ・設定には使えません。`,
+    description: `Claude・ChatGPT などの AI に、自分の${t.record}(${t.game}・${t.round}・${t.end}・矢・${t.comment}・${t.diary}・${t.statistics})を読ませるためのトークンを発行します。トークンでできるのは自分の${t.record}を読むことと、${t.score}の画面の「AIコメント」とホームの「今日のメニュー」を書くこと、${t.diary}を取り込むことだけで、${t.record}の書き換え・他の人のデータ・設定には使えません。`,
     name: "名前",
     nameHint: "どこに渡したかを見分けるための名前です。",
     defaultName: "Claude Code",
@@ -47,7 +47,7 @@ export const settings = {
     submitting: "発行中...",
     issuedTitle: "トークンを発行しました",
     issuedNote: "このトークンは今しか表示しません。コピーして、他の人に見せないところに保管してください。",
-    setupNote: "使う AI に合わせて、次のどれかを設定してください。設定すれば、AI に頼むだけで記録を読み、AIコメントを書きます。",
+    setupNote: "使う AI に合わせて、次のどれかを設定してください。設定すれば、AI に頼むだけで記録を読み、AIコメントや今日のメニューを書きます。",
     token: "トークン",
     mcpTitle: "MCP(Claude Code・Cursor・Gemini CLI・VS Code など)",
     mcpNote: "MCP のサーバー(HTTP)として URL を足し、ヘッダーに Authorization を付けます。",

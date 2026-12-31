@@ -6289,6 +6289,114 @@
         ]
       }
     },
+    "/api/v1/today-menu": {
+      "get": {
+        "tags": [
+          "today-menu"
+        ],
+        "summary": "Get Today Menu",
+        "description": "今日のメニュー。画面は、書いている間くり返し読む。",
+        "operationId": "get_today_menu_api_v1_today_menu_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayMenuStateRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "today-menu"
+        ],
+        "summary": "Save Today Menu",
+        "description": "AI(Claude Code など)が、本人のトークンで今日のメニューを書く。あれば上書きする。\n\n本人の AI が書くので、AI の利用(users.ai_comment_enabled)は問わない。",
+        "operationId": "save_today_menu_api_v1_today_menu_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TodayMenuWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayMenuRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/today-menu/request": {
+      "post": {
+        "tags": [
+          "today-menu"
+        ],
+        "summary": "Request Today Menu",
+        "description": "本人が画面から、今日のメニューを書かせる・書き直させる。",
+        "operationId": "request_today_menu_api_v1_today_menu_request_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayMenuStateRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/sight-marks": {
       "get": {
         "tags": [
@@ -11542,6 +11650,94 @@
         ],
         "title": "SightMarkWrite",
         "description": "目盛り帳に書く一行。同じ弓・距離・日の行があれば上書きする。"
+      },
+      "TodayMenuRead": {
+        "properties": {
+          "menu_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Menu Date"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "author": {
+            "type": "string",
+            "title": "Author"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "menu_date",
+          "body",
+          "author",
+          "updated_at"
+        ],
+        "title": "TodayMenuRead",
+        "description": "AI が書いた、その日の練習の目標・注意点。author は書いたトークンの名前。"
+      },
+      "TodayMenuStateRead": {
+        "properties": {
+          "menu_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Menu Date"
+          },
+          "menu": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayMenuRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiJobStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_request": {
+            "type": "boolean",
+            "title": "Can Request"
+          }
+        },
+        "type": "object",
+        "required": [
+          "menu_date",
+          "menu",
+          "status",
+          "can_request"
+        ],
+        "title": "TodayMenuStateRead",
+        "description": "今日のメニューと、画面から頼んだ分の進み具合。"
+      },
+      "TodayMenuWrite": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "TodayMenuWrite"
       },
       "UserCreate": {
         "properties": {

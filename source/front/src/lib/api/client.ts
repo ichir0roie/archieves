@@ -55,6 +55,7 @@ import type {
   PracticeGoalWrite,
   SightMarkRead,
   SightMarkWrite,
+  TodayMenuStateRead,
   GameKindOptions,
   GameSheetRead,
   AiCommentStateRead,
@@ -925,6 +926,35 @@ export function savePracticeGoal(goal: PracticeGoalWrite): Promise<PracticeGoalR
     },
     PRACTICE_GOAL_HANDLING,
   );
+}
+
+/** 今日のメニュー(目標と注意点)と、頼んだ分の進み具合 */
+export function getTodayMenu(): Promise<TodayMenuStateRead> {
+  return request('/today-menu');
+}
+
+/** 今日のメニューを、書いている間くり返し読む。失敗しても何もせず null を返す(getAiCommentState と同じ) */
+export async function pollTodayMenu(): Promise<TodayMenuStateRead | null> {
+  await refreshSession();
+  try {
+    const response = await fetch(`${API_BASE_URL}/today-menu`);
+    return response.ok ? ((await response.json()) as TodayMenuStateRead) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 今日のメニューを書かせる(あれば書き直させる)。書くのは裏で、進み具合は pollTodayMenu で読む。
+ * 別のタブで先に頼んでいたなど、今は頼めないとき(409)は、今の状態を返す
+ */
+export async function requestTodayMenu(): Promise<TodayMenuStateRead> {
+  try {
+    return await request('/today-menu/request', { method: 'POST' }, { expectedStatuses: [409] });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) return getTodayMenu();
+    throw error;
+  }
 }
 
 export function listFeedbacks(): Promise<FeedbackRead[]> {

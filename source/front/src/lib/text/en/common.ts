@@ -58,6 +58,7 @@ export const common: typeof ja = {
     scoreLog: t.scoreLog,
     analysis: t.statistics,
     goal: "Practice goal",
+    todayMenu: "Today's menu",
     profile: t.profile,
     ranking: t.ranking,
     announcements: t.announcement,

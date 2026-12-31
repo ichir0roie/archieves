@@ -80,8 +80,10 @@ class User(TimestampMixin, Base):
     # 直に INSERT しても埋まるよう、既定は db の側にも置く
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
-    # ゲームを終えたら AI コメントを自動で書かせる。記録を外部(Anthropic)に送るので、
-    # 送ることに同意した人だけ。画面にはまだ無く、is_admin と同じく db の行を直に書き換える
+    # AI の利用。こちらの費用で Claude API を呼ぶもの全部(ゲームを終えたときの AI コメントと、
+    # 今日のメニュー)をこれで開け閉めする。記録と日記を外部(Anthropic)に送るので、送ることに
+    # 同意した人だけ。画面からは変えられず、is_admin と同じく db の行を直に書き換える。
+    # 本人の AI がトークン(MCP)で読み書きする分は、これに関わらず使える
     ai_comment_enabled: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false()
     )

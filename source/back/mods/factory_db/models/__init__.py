@@ -34,3 +34,6 @@ from mods.factory_db.models.system_model import (  # noqa: F401
     RegionFactory,
     UserFactory,
 )
+from mods.factory_db.models.today_menu_model import (  # noqa: F401
+    TodayMenuFactory,
+)

@@ -1,4 +1,4 @@
-"""ゲームを終えたら AI コメントを自動で書かせる。仕事を積み、worker に渡し、返ったものを書く。
+"""ゲームを終えたら AI コメントを自動で書かせる。worker との受け渡しは ai_jobs.py。
 
 どの関数もコミットは呼ぶ側がする。
 """
@@ -11,16 +11,14 @@ from hashlib import sha256
 from sqlalchemy.orm import Session
 
 from app.core.ai_jobs import (
-    AI_JOB_ERROR_MAX_LENGTH,
     AUTO_COMMENT_AUTHOR,
     HISTORY_LIMIT,
-    LEASE,
-    MAX_ATTEMPTS,
     MAX_JOBS_PER_DAY,
-    RETRY_DELAY,
+    UNFINISHED_STATUSES,
+    AiJobKind,
     AiJobStatus,
 )
-from app.core.timezone import JST
+from app.core.timezone import jst_midnight
 from app.crud import ai_job as ai_job_crud
 from app.crud import comment as comment_crud
 from app.crud import game as game_crud
@@ -29,14 +27,6 @@ from app.services.ai_comment_material import build_material
 from app.services.game_sheet import read_game_sheet
 
 logger = logging.getLogger(__name__)
-
-_UNFINISHED = {AiJobStatus.PENDING, AiJobStatus.RUNNING}
-
-
-@dataclass(frozen=True)
-class ClaimedJob:
-    id: int
-    material: str
 
 
 @dataclass(frozen=True)
@@ -62,8 +52,13 @@ def _is_commentable(user: User, game: Game) -> bool:
 
 
 def _has_quota(s: Session, user: User, now: datetime) -> bool:
-    midnight = now.astimezone(JST).replace(hour=0, minute=0, second=0, microsecond=0)
-    return ai_job_crud.count_ai_jobs_since(s, user.id, midnight) < MAX_JOBS_PER_DAY
+    written = ai_job_crud.count_ai_jobs_since(
+        s,
+        user.id,
+        AiJobKind.GAME_COMMENT,
+        jst_midnight(now),
+    )
+    return written < MAX_JOBS_PER_DAY
 
 
 def enqueue_on_finish(s: Session, user: User, game: Game, now: datetime) -> None:
@@ -88,7 +83,13 @@ def enqueue_on_finish(s: Session, user: User, game: Game, now: datetime) -> None
     if not _has_quota(s, user, now):
         logger.warning(f"user {user.id} の今日の AI コメントは上限に達した")
         return
-    ai_job_crud.add_pending_ai_job(s, user.id, game.id, fingerprint, now)
+    ai_job_crud.add_pending_ai_job(
+        s,
+        user.id,
+        now,
+        game_id=game.id,
+        fingerprint=fingerprint,
+    )
 
 
 def read_state(s: Session, user: User, game: Game, now: datetime) -> AiCommentState:
@@ -97,7 +98,9 @@ def read_state(s: Session, user: User, game: Game, now: datetime) -> AiCommentSt
     return AiCommentState(
         status=status,
         can_request=(
-            status not in _UNFINISHED and _is_commentable(user, game) and _has_quota(s, user, now)
+            status not in UNFINISHED_STATUSES
+            and _is_commentable(user, game)
+            and _has_quota(s, user, now)
         ),
     )
 
@@ -106,72 +109,40 @@ def request_comment(s: Session, user: User, game: Game, now: datetime) -> bool:
     """本人が画面から頼む(書き直しを含む)。今は頼めなければ False。"""
     if not read_state(s, user, game, now).can_request:
         return False
-    ai_job_crud.add_pending_ai_job(s, user.id, game.id, _fingerprint(game), now)
+    ai_job_crud.add_pending_ai_job(
+        s,
+        user.id,
+        now,
+        game_id=game.id,
+        fingerprint=_fingerprint(game),
+    )
     return True
 
 
 def _commentable_game(s: Session, job: AiJob) -> Game | None:
     """積んだあとに、消した・設定を切った・別の AI が書いたゲームなら None。"""
-    game = game_crud.get_game_sheet(s, job.game_id)
+    game = None if job.game_id is None else game_crud.get_game_sheet(s, job.game_id)
     if game is None or not _is_commentable(s.get_one(User, job.user_id), game):
         return None
     return game
 
 
-def claim_job(s: Session, now: datetime) -> ClaimedJob | None:
-    """次の仕事を worker に渡す。無ければ None。"""
-    while (job := ai_job_crud.next_available_ai_job(s, now)) is not None:
-        if job.attempts >= MAX_ATTEMPTS:
-            # 渡すたびに worker が返さずに落ちた
-            job.status = AiJobStatus.FAILED
-            job.error = "worker did not answer"
-        elif (game := _commentable_game(s, job)) is None:
-            job.status = AiJobStatus.DONE
-        else:
-            job.status = AiJobStatus.RUNNING
-            job.attempts += 1
-            job.available_at = now + LEASE
-            s.flush()
-            recent = game_crud.list_game_sheets(
-                s,
-                job.user_id,
-                until=game.recorded_at,
-                limit=HISTORY_LIMIT + 1,
-            )
-            history = [other for other in recent if other.id != game.id][:HISTORY_LIMIT]
-            return ClaimedJob(id=job.id, material=build_material(game, history))
-        s.flush()
-    return None
+def build_job_material(s: Session, job: AiJob) -> str | None:
+    """worker に渡す材料。もう書かなくてよければ None。"""
+    game = _commentable_game(s, job)
+    if game is None:
+        return None
+    recent = game_crud.list_game_sheets(
+        s,
+        job.user_id,
+        until=game.recorded_at,
+        limit=HISTORY_LIMIT + 1,
+    )
+    history = [other for other in recent if other.id != game.id][:HISTORY_LIMIT]
+    return build_material(game, history)
 
 
-def save_result(
-    s: Session,
-    job: AiJob,
-    body: str,
-    input_tokens: int,
-    output_tokens: int,
-) -> None:
+def save_written(s: Session, job: AiJob, body: str) -> None:
     game = _commentable_game(s, job)
     if game is not None:
         comment_crud.save_game_ai_comment(s, game, body, AUTO_COMMENT_AUTHOR, is_auto=True)
-    job.status = AiJobStatus.DONE
-    job.error = None
-    job.input_tokens = input_tokens
-    job.output_tokens = output_tokens
-    s.flush()
-
-
-def save_failure(s: Session, job: AiJob, error: str, retryable: bool, now: datetime) -> None:
-    """書けなかった。待てば直りそうなら後で試し、そうでなければ失敗にする(本人が画面から頼み直せる)。"""
-    job.error = error[:AI_JOB_ERROR_MAX_LENGTH]
-    # 書いている間に頼み直していれば、そちらに任せる(待っている仕事はゲームごとに一つ)
-    if (
-        retryable
-        and job.attempts < MAX_ATTEMPTS
-        and not ai_job_crud.has_pending_ai_job(s, job.game_id)
-    ):
-        job.status = AiJobStatus.PENDING
-        job.available_at = now + RETRY_DELAY * job.attempts
-    else:
-        job.status = AiJobStatus.FAILED
-    s.flush()
