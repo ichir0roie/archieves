@@ -15,5 +15,4 @@ class AiJobFactory(BaseFactory):
     game = factory.SubFactory(GameFactory)
     game_id = factory.LazyAttribute(lambda o: o.game.id)
     user_id = factory.LazyAttribute(lambda o: o.game.user_id)
-    fingerprint = "0" * 64
     available_at = datetime(2026, 1, 1, tzinfo=UTC)

@@ -40,7 +40,7 @@ _OFF_CENTER_LABELS = {
 }
 
 
-def _label(value: str | None) -> str | None:
+def label(value: str | None) -> str | None:
     return None if value is None else _LABELS.get(value, value)
 
 
@@ -48,7 +48,7 @@ def _kind(game: Game, round_: Round) -> Kind:
     return game.bow_type, round_.distance_m, round_.target_type, round_.end_size
 
 
-def _points(rounds: Iterable[Round]) -> list[Point]:
+def points_of(rounds: Iterable[Round]) -> list[Point]:
     return [point for round_ in rounds for end in round_.ends for point in end.points]
 
 
@@ -56,10 +56,10 @@ def _average(points: list[Point]) -> float:
     return sum(scored_value(point.score) for point in points) / len(points)
 
 
-def _conditions(game: Game) -> str:
+def describe_conditions(game: Game) -> str:
     values = [
         game.place,
-        *map(_label, (game.venue, game.weather, game.wind_speed, game.wind_direction)),
+        *map(label, (game.venue, game.weather, game.wind_speed, game.wind_direction)),
     ]
     return "・".join(value for value in values if value) or "記録なし"
 
@@ -91,7 +91,7 @@ def _group(points: list[Point]) -> str:
     )
 
 
-def _summary(points: list[Point]) -> str:
+def summarize(points: list[Point]) -> str:
     total = sum(scored_value(point.score) for point in points)
     counts = {
         "X": sum(point.score >= X_SCORE for point in points),
@@ -118,7 +118,7 @@ def _end_line(end: End) -> str:
     return f"{line} メモ: {end.comment.body}" if end.comment else line
 
 
-def _halves(round_: Round) -> str | None:
+def describe_halves(round_: Round) -> str | None:
     """前半と後半。エンド数が奇数なら真ん中のエンドは除く(crud/statistics.py と同じ)。"""
     half = len(round_.ends) // 2
     first = [point for end in round_.ends[:half] for point in end.points]
@@ -136,10 +136,10 @@ def _round_block(game: Game, round_: Round) -> str:
         f"### ラウンド{round_.number}: {round_.distance_m}m・{round_.target_type}・"
         f"1エンド{round_.end_size}本",
     ]
-    points = _points([round_])
+    points = points_of([round_])
     if points:
-        lines.append(_summary(points))
-    halves = _halves(round_)
+        lines.append(summarize(points))
+    halves = describe_halves(round_)
     if halves:
         lines.append(halves)
     if round_.comment:
@@ -150,13 +150,15 @@ def _round_block(game: Game, round_: Round) -> str:
 
 def _history_block(kind: Kind, history: list[Game]) -> str:
     bow_type, distance_m, target_type, end_size = kind
-    bow = _label(bow_type) or "弓の記録なし"
+    bow = label(bow_type) or "弓の記録なし"
     title = f"### {bow}・{distance_m}m・{target_type}・1エンド{end_size}本"
     lines = []
     for game in history:
-        points = _points(round_ for round_ in game.rounds if _kind(game, round_) == kind)
+        points = points_of(round_ for round_ in game.rounds if _kind(game, round_) == kind)
         if points:
-            lines.append(f"{game.recorded_at} {_summary(points)}、状況: {_conditions(game)}")
+            lines.append(
+                f"{game.recorded_at} {summarize(points)}、状況: {describe_conditions(game)}"
+            )
     return "\n".join([title, *(lines or ["同じ条件のゲームは無い"])])
 
 
@@ -169,8 +171,8 @@ def build_material(game: Game, history: list[Game]) -> str:
             "\n".join(
                 [
                     f"日付: {game.recorded_at}",
-                    f"弓: {_label(game.bow_type) or '記録なし'}",
-                    f"状況: {_conditions(game)}",
+                    f"弓: {label(game.bow_type) or '記録なし'}",
+                    f"状況: {describe_conditions(game)}",
                     f"本人のメモ: {game.comment.body if game.comment else 'なし'}",
                 ]
             ),

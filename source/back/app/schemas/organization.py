@@ -1,6 +1,7 @@
+from datetime import datetime
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.names import (
     MAX_ORGANIZATION_DESCRIPTION_LENGTH,
@@ -70,11 +71,19 @@ class OrganizationUpdate(BaseModel):
     homepage_url: str | None = Field(default=None, max_length=MAX_URL_LENGTH)
     location: str | None = Field(default=None, max_length=MAX_ORGANIZATION_LOCATION_LENGTH)
     parent_organization_id: int | None = None
+    ai_enabled: bool | None = None
 
     @field_validator("homepage_url")
     @classmethod
     def _http_url(cls, value: str | None) -> str | None:
         return _check_http_url(value)
+
+    @field_validator("ai_enabled")
+    @classmethod
+    def _ai_enabled_not_null(cls, value: bool | None) -> bool:
+        if value is None:
+            raise ValueError("ai_enabled cannot be null")
+        return value
 
     @field_validator("name")
     @classmethod
@@ -96,6 +105,52 @@ class OrganizationRead(OrganizationBase, ResponseModel):
 
 
 class AdminOrganizationRead(OrganizationRead):
-    """管理者の一覧の組織。所属している利用者の数を足す"""
+    """管理者の一覧の組織。所属している利用者と、承認を待っている申請の数を足す"""
 
     user_count: int
+    request_count: int
+    # 所属の人みんなに AI の利用を開けてある
+    ai_enabled: bool
+
+
+class MyOrganizationWrite(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    # 組織の名前。null なら所属から抜け、申請も取り下げる
+    name: str | None = Field(min_length=1, max_length=MAX_ORGANIZATION_NAME_LENGTH)
+
+
+class MyOrganizationRead(ResponseModel):
+    organization: OrganizationSummary | None
+    # 所属の組織に入る人を決められる
+    is_manager: bool
+    # 承認を待っている組織
+    requested_organization: OrganizationSummary | None
+    # 自分が決める、承認を待っている申請の数。管理する人でなければ 0
+    pending_requests: int
+
+
+class OrganizationRequestRead(ResponseModel):
+    id: int
+    user_id: int
+    user_name: str
+    user_nickname: str | None
+    created_at: datetime
+
+
+class OrganizationMemberRead(ResponseModel):
+    user_id: int
+    user_name: str
+    user_nickname: str | None
+    is_manager: bool
+
+
+class OrganizationMemberUpdate(BaseModel):
+    is_manager: bool
+
+
+class OrganizationMembersRead(ResponseModel):
+    """組織を管理する人が見る、承認を待っている申請とメンバー。"""
+
+    requests: list[OrganizationRequestRead]
+    members: list[OrganizationMemberRead]

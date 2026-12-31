@@ -1,4 +1,4 @@
-"""ゲームを終えたら AI コメントを自動で書かせる: 仕事を積む・worker に渡す・返ったものを書く。"""
+"""画面から頼まれた AI コメントを書かせる: 仕事を積む・worker に渡す・返ったものを書く。"""
 
 from collections.abc import Generator
 from datetime import UTC, date, datetime, timedelta
@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.core.ai_billing import AiFunding
 from app.core.ai_jobs import (
     AUTO_COMMENT_AUTHOR,
     LEASE,
@@ -20,7 +21,7 @@ from app.crud import ai_job as ai_job_crud
 from app.crud import game as game_crud
 from app.db import AiJob, GameAiComment
 from app.main import app
-from app.services import ai_comments as ai_comment_service
+from app.services import ai_jobs as ai_job_service
 
 CLAIM = "/api/v1/worker/ai-jobs/claim"
 
@@ -28,6 +29,7 @@ CLAIM = "/api/v1/worker/ai-jobs/claim"
 @pytest.fixture(autouse=True)
 def _enabled(s: Session, current_user) -> None:
     current_user.ai_comment_enabled = True
+    current_user.ai_consented_at = datetime.now(UTC)
     s.flush()
 
 
@@ -67,15 +69,25 @@ def _sheet(score: int = 9, **fields: object) -> dict:
                 ],
             }
         ],
-        "finished": True,
         **fields,
     }
 
 
-def _finish(client: TestClient, **fields: object) -> int:
+def _save(client: TestClient, **fields: object) -> int:
     response = client.put("/api/v1/games/sheet", json=_sheet(**fields))
     assert response.status_code == 200
     return response.json()["id"]
+
+
+def _request(client: TestClient, game_id: int) -> int:
+    return client.post(f"/api/v1/games/{game_id}/ai-comment/request").status_code
+
+
+def _ask(client: TestClient, **fields: object) -> int:
+    """ゲームを保存して、画面から頼む。"""
+    game_id = _save(client, **fields)
+    assert _request(client, game_id) == 200
+    return game_id
 
 
 def _jobs(s: Session) -> list[AiJob]:
@@ -88,11 +100,22 @@ def _state(client: TestClient, game_id: int) -> dict:
     return response.json()
 
 
+def _progress(client: TestClient, game_id: int) -> tuple[str | None, bool]:
+    state = _state(client, game_id)
+    return state["status"], state["can_request"]
+
+
+def _result(body: str) -> dict:
+    """worker が返す、書いたものと使ったトークン。"""
+    usage = {"model": "claude-opus-5-6", "input_tokens": 100, "output_tokens": 20}
+    return {"body": body, "usages": [usage]}
+
+
 def _write(worker: TestClient, body: str = "よく集まっています") -> None:
     job = worker.post(CLAIM).json()
     response = worker.post(
         f"/api/v1/worker/ai-jobs/{job['id']}/result",
-        json={"body": body, "input_tokens": 100, "output_tokens": 20},
+        json=_result(body),
     )
     assert response.status_code == 204
 
@@ -101,77 +124,69 @@ def _comment(client: TestClient, game_id: int) -> dict | None:
     return client.get(f"/api/v1/games/{game_id}/sheet").json()["ai_comment"]
 
 
-# ---- 終了で積む ----
+# ---- 画面から頼む ----
 
 
-def test_finishing_a_game_gets_a_comment_written(worker: TestClient, s: Session) -> None:
-    game_id = _finish(worker)
-    assert _state(worker, game_id) == {"status": "pending", "can_request": False}
+def test_i_ask_for_a_comment_from_the_screen(worker: TestClient, s: Session) -> None:
+    game_id = _ask(worker)
+    # 待っているあいだは、もう一度は頼めない
+    assert _request(worker, game_id) == 409
+    assert _progress(worker, game_id) == ("pending", False)
 
     job = worker.post(CLAIM).json()
     assert "18m・40cm・1エンド1本" in job["material"]
-    assert _state(worker, game_id) == {"status": "running", "can_request": False}
+    assert _progress(worker, game_id) == ("running", False)
     # 渡した仕事は、もう一度は渡さない
     assert worker.post(CLAIM).json() is None
 
     response = worker.post(
         f"/api/v1/worker/ai-jobs/{job['id']}/result",
-        json={"body": "よく集まっています", "input_tokens": 100, "output_tokens": 20},
+        json=_result("よく集まっています"),
     )
     assert response.status_code == 204
-    assert _state(worker, game_id) == {"status": "done", "can_request": True}
+    assert _progress(worker, game_id) == ("done", True)
     comment = _comment(worker, game_id)
     assert comment is not None
     assert (comment["body"], comment["author"]) == ("よく集まっています", AUTO_COMMENT_AUTHOR)
-    assert (_jobs(s)[0].input_tokens, _jobs(s)[0].output_tokens) == (100, 20)
 
 
-def test_saving_without_finishing_does_not_ask_for_a_comment(
-    client: TestClient, s: Session
+@pytest.mark.parametrize("complimentary", [True, False])
+def test_nothing_is_written_until_i_ask(
+    client: TestClient, s: Session, current_user, complimentary: bool
 ) -> None:
-    game_id = _finish(client, finished=False)
-
-    assert _jobs(s) == []
-    assert _state(client, game_id) == {"status": None, "can_request": True}
-
-
-def test_nothing_is_asked_for_a_user_who_has_not_enabled_it(
-    client: TestClient, s: Session, current_user
-) -> None:
-    current_user.ai_comment_enabled = False
+    """無料で開けた人だけ自動で書くと、有料の人の方が使いにくくなる。"""
+    current_user.ai_comment_enabled = complimentary
     s.flush()
 
-    game_id = _finish(client)
+    game_id = _save(client)
 
     assert _jobs(s) == []
-    assert _state(client, game_id) == {"status": None, "can_request": False}
+    assert _progress(client, game_id) == (None, True)
 
 
-def test_nothing_is_asked_for_a_game_without_arrows(client: TestClient, s: Session) -> None:
-    _finish(client, rounds=[])
+def test_i_cannot_ask_without_my_consent(client: TestClient, s: Session, current_user) -> None:
+    current_user.ai_consented_at = None
+    s.flush()
 
+    game_id = _save(client)
+
+    assert _progress(client, game_id) == (None, False)
+    assert _request(client, game_id) == 409
     assert _jobs(s) == []
 
 
-def test_finishing_again_with_the_same_record_does_not_rewrite(
-    worker: TestClient, s: Session
-) -> None:
-    game_id = _finish(worker, finished=False)
-    sheet = worker.get(f"/api/v1/games/{game_id}/sheet").json()
-    sheet["finished"] = True
-    worker.put("/api/v1/games/sheet", json=sheet)
-    _write(worker)
+def test_i_cannot_ask_about_a_game_without_arrows(client: TestClient, s: Session) -> None:
+    game_id = _save(client, rounds=[])
 
-    worker.put("/api/v1/games/sheet", json=sheet)
-
-    assert len(_jobs(s)) == 1
+    assert _request(client, game_id) == 409
+    assert _jobs(s) == []
 
 
-def test_finishing_again_with_other_scores_rewrites(worker: TestClient, s: Session) -> None:
-    game_id = _finish(worker)
+def test_a_comment_can_be_rewritten(worker: TestClient, s: Session) -> None:
+    game_id = _ask(worker)
     _write(worker, "一回目")
 
-    _finish(worker, score=5)
+    _ask(worker, score=5)
     _write(worker, "二回目")
 
     comment = _comment(worker, game_id)
@@ -180,24 +195,19 @@ def test_finishing_again_with_other_scores_rewrites(worker: TestClient, s: Sessi
     assert len(_jobs(s)) == 2
 
 
-def test_a_waiting_job_takes_the_newest_record(worker: TestClient, s: Session) -> None:
-    _finish(worker, score=9)
-    _finish(worker, score=5)
+def test_a_waiting_job_takes_the_newest_record(worker: TestClient) -> None:
+    _ask(worker, score=9)
+    _save(worker, score=5)
 
-    assert len(_jobs(s)) == 1
     assert "合計 5点" in worker.post(CLAIM).json()["material"]
 
 
-def test_a_comment_i_deleted_does_not_come_back(worker: TestClient, s: Session) -> None:
-    game_id = _finish(worker)
+def test_a_comment_i_deleted_can_be_asked_again(worker: TestClient) -> None:
+    game_id = _ask(worker)
     _write(worker)
     worker.delete(f"/api/v1/games/{game_id}/ai-comment")
 
-    _finish(worker, score=5)
-
-    assert len(_jobs(s)) == 1
-    # 本人が画面から頼めば書く
-    assert worker.post(f"/api/v1/games/{game_id}/ai-comment/request").status_code == 200
+    assert _request(worker, game_id) == 200
     _write(worker, "頼み直した")
     comment = _comment(worker, game_id)
     assert comment is not None
@@ -212,26 +222,24 @@ def _write_with_my_own_ai(s: Session, game_id: int, user_id: int) -> None:
 def test_a_comment_from_my_own_ai_is_not_overwritten(
     worker: TestClient, s: Session, current_user
 ) -> None:
-    game_id = _finish(worker, finished=False)
+    game_id = _save(worker)
     _write_with_my_own_ai(s, game_id, current_user.id)
 
-    _finish(worker, score=5)
-
-    assert _jobs(s) == []
     assert _state(worker, game_id)["can_request"] is False
-    assert worker.post(f"/api/v1/games/{game_id}/ai-comment/request").status_code == 409
+    assert _request(worker, game_id) == 409
+    assert _jobs(s) == []
 
 
 def test_a_comment_my_own_ai_wrote_meanwhile_is_kept(
     worker: TestClient, s: Session, current_user
 ) -> None:
-    game_id = _finish(worker)
+    game_id = _ask(worker)
     job = worker.post(CLAIM).json()
     _write_with_my_own_ai(s, game_id, current_user.id)
 
     worker.post(
         f"/api/v1/worker/ai-jobs/{job['id']}/result",
-        json={"body": "自動", "input_tokens": 1, "output_tokens": 1},
+        json=_result("自動"),
     )
 
     comment = _comment(worker, game_id)
@@ -245,7 +253,7 @@ def test_my_own_ai_can_overwrite_an_automatic_comment(
 ) -> None:
     from app.core.security import ACCESS_TOKEN_HEADER
 
-    game_id = _finish(worker)
+    game_id = _ask(worker)
     _write(worker)
 
     worker.put(
@@ -261,7 +269,7 @@ def test_my_own_ai_can_overwrite_an_automatic_comment(
 def test_the_number_of_jobs_a_day_is_limited(
     client: TestClient, s: Session, current_user, factories
 ) -> None:
-    game_id = _finish(client, finished=False)
+    game_id = _save(client)
     other = factories.GameFactory(user=current_user)
     factories.AiJobFactory.create_batch(
         MAX_JOBS_PER_DAY,
@@ -270,15 +278,13 @@ def test_the_number_of_jobs_a_day_is_limited(
         created_at=datetime.now(UTC),
     )
 
-    _finish(client, score=5)
-
-    assert len(_jobs(s)) == MAX_JOBS_PER_DAY
     assert _state(client, game_id)["can_request"] is False
-    assert client.post(f"/api/v1/games/{game_id}/ai-comment/request").status_code == 409
+    assert _request(client, game_id) == 409
+    assert len(_jobs(s)) == MAX_JOBS_PER_DAY
 
 
 def test_jobs_of_another_day_do_not_count(client: TestClient, s: Session, factories) -> None:
-    game_id = _finish(client, finished=False)
+    game_id = _save(client)
     factories.AiJobFactory.create_batch(
         MAX_JOBS_PER_DAY,
         game=game_crud.get_game(s, game_id),
@@ -290,28 +296,19 @@ def test_jobs_of_another_day_do_not_count(client: TestClient, s: Session, factor
 
 
 def test_a_second_pending_job_for_a_game_is_ignored(s: Session, factories) -> None:
-    """同時に来た二つの終了が、どちらも「まだ無い」と見て積んでも、保存を落とさない。"""
+    """同時に来た二つの頼みが、どちらも「まだ無い」と見て積んでも、落とさない。"""
     job = factories.AiJobFactory()
 
-    ai_job_crud.add_pending_ai_job(s, job.user_id, job.game_id, "1" * 64, datetime.now(UTC))
+    ai_job_crud.add_pending_ai_job(
+        s,
+        job.user_id,
+        datetime.now(UTC),
+        funding=AiFunding.COMPLIMENTARY,
+        organization_id=None,
+        game_id=job.game_id,
+    )
 
     assert [row.id for row in _jobs(s)] == [job.id]
-
-
-# ---- 画面から頼む ----
-
-
-def test_i_ask_for_a_comment_from_the_screen(client: TestClient, s: Session) -> None:
-    game_id = _finish(client, finished=False)
-    url = f"/api/v1/games/{game_id}/ai-comment/request"
-
-    response = client.post(url)
-
-    assert response.status_code == 200
-    assert response.json() == {"status": "pending", "can_request": False}
-    # 待っているあいだは、もう一度は頼めない
-    assert client.post(url).status_code == 409
-    assert len(_jobs(s)) == 1
 
 
 def test_the_state_of_a_missing_game_is_not_found(client: TestClient) -> None:
@@ -333,7 +330,7 @@ def test_the_material_compares_with_earlier_games_of_the_same_kind(
             end_size=1,
         )
         factories.PointFactory(end__round=round_, score=7)
-    _finish(worker)
+    _ask(worker)
 
     history = worker.post(CLAIM).json()["material"].split("## 同じ条件の直近のゲーム")[1]
 
@@ -344,7 +341,7 @@ def test_the_material_compares_with_earlier_games_of_the_same_kind(
 
 
 def test_a_game_deleted_while_waiting_is_skipped(worker: TestClient, s: Session) -> None:
-    game_id = _finish(worker)
+    game_id = _ask(worker)
     worker.delete(f"/api/v1/games/{game_id}")
 
     assert worker.post(CLAIM).json() is None
@@ -354,15 +351,15 @@ def test_a_game_deleted_while_waiting_is_skipped(worker: TestClient, s: Session)
 def test_a_job_the_worker_dropped_is_handed_out_again_until_it_fails(
     client: TestClient, s: Session
 ) -> None:
-    _finish(client)
+    _ask(client)
     now = datetime.now(UTC)
 
     for attempt in range(MAX_ATTEMPTS):
-        assert ai_comment_service.claim_job(s, now + LEASE * attempt) is not None
+        assert ai_job_service.claim_job(s, now + LEASE * attempt) is not None
         # 持ち時間のあいだは渡さない
-        assert ai_comment_service.claim_job(s, now + LEASE * attempt) is None
+        assert ai_job_service.claim_job(s, now + LEASE * attempt) is None
 
-    assert ai_comment_service.claim_job(s, now + LEASE * MAX_ATTEMPTS) is None
+    assert ai_job_service.claim_job(s, now + LEASE * MAX_ATTEMPTS) is None
     s.commit()
     job = _jobs(s)[0]
     assert (job.status, job.error) == (AiJobStatus.FAILED, "worker did not answer")
@@ -381,32 +378,31 @@ def _fail(worker: TestClient, *, retryable: bool) -> None:
 
 
 def test_a_failure_that_may_pass_is_tried_later(worker: TestClient, s: Session) -> None:
-    game_id = _finish(worker)
+    game_id = _ask(worker)
 
     _fail(worker, retryable=True)
 
     assert _state(worker, game_id)["status"] == "pending"
     # すぐには渡さない
     assert worker.post(CLAIM).json() is None
-    assert ai_comment_service.claim_job(s, datetime.now(UTC) + timedelta(minutes=3)) is not None
+    assert ai_job_service.claim_job(s, datetime.now(UTC) + timedelta(minutes=3)) is not None
     s.commit()
 
 
 def test_a_failure_that_will_not_pass_can_be_asked_again(worker: TestClient, s: Session) -> None:
-    game_id = _finish(worker)
+    game_id = _ask(worker)
 
     _fail(worker, retryable=False)
 
-    assert _state(worker, game_id) == {"status": "failed", "can_request": True}
-    # 終了し直しても、同じ記録のまま頼み直す
-    _finish(worker)
+    assert _progress(worker, game_id) == ("failed", True)
+    assert _request(worker, game_id) == 200
     assert [job.status for job in _jobs(s)] == [AiJobStatus.FAILED, AiJobStatus.PENDING]
 
 
-def test_a_retry_gives_way_to_a_newer_job(worker: TestClient, s: Session) -> None:
-    _finish(worker)
+def test_a_retry_gives_way_to_a_newer_job(worker: TestClient, s: Session, factories) -> None:
+    game_id = _ask(worker)
     job = worker.post(CLAIM).json()
-    _finish(worker, score=5)
+    factories.AiJobFactory(game=game_crud.get_game(s, game_id))
 
     response = worker.post(
         f"/api/v1/worker/ai-jobs/{job['id']}/failure",
@@ -419,7 +415,7 @@ def test_a_retry_gives_way_to_a_newer_job(worker: TestClient, s: Session) -> Non
 
 def test_a_late_answer_is_refused(worker: TestClient, factories) -> None:
     job = factories.AiJobFactory(status=AiJobStatus.DONE)
-    result = {"body": "x", "input_tokens": 1, "output_tokens": 1}
+    result = _result("x")
 
     assert worker.post(f"/api/v1/worker/ai-jobs/{job.id}/result", json=result).status_code == 409
     assert worker.post("/api/v1/worker/ai-jobs/999999999/result", json=result).status_code == 404
@@ -444,7 +440,8 @@ def test_the_material_of_a_full_record(worker: TestClient) -> None:
         {"number": 1, "score": 0, "x": None, "y": None, "recorded_at": "2026-02-10"}
     ]
     round_["ends"] = [first, second]
-    worker.put("/api/v1/games/sheet", json=sheet)
+    game_id = worker.put("/api/v1/games/sheet", json=sheet).json()["id"]
+    assert _request(worker, game_id) == 200
 
     material = worker.post(CLAIM).json()["material"]
 

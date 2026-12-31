@@ -2,7 +2,7 @@
 
 - get_me: 画面からログインした本人。書き込み・設定・トークンの発行など
 - get_reader: get_me に加え、本人が発行したトークン(Claude Code など)。本人の記録を読む GET だけ
-- get_ai_commenter: 本人が発行したトークンだけ。AI コメントを書く口
+- get_ai_commenter: 本人が発行したトークンだけ。AI コメント・今日のメニューを書く口
 - get_diary_importer: 本人が発行したトークンだけ。日記を取り込む口
 - require_access_token: 本人が発行したトークンだけ。MCP の口
   (中で REST を呼び直し、そちらが改めて確かめる)
@@ -121,8 +121,9 @@ def require_access_token(
 def get_ai_commenter(
     found: tuple[AccessToken, User] | None = Depends(get_access_token),
 ) -> tuple[AccessToken, User]:
-    """AI コメントを書く、トークンとその持ち主。トークンで書く口なので、画面からのログインは 403。
+    """AI コメント・今日のメニューを書く、トークンとその持ち主。
 
+    トークンで書く口なので、画面からのログインは 403。
     トークンで書けるのは、ここと get_diary_importer(日記の取り込み)だけ。
     """
     if found is None:

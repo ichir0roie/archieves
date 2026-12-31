@@ -61,6 +61,7 @@ export const common = {
     scoreLog: t.scoreLog,
     analysis: t.statistics,
     goal: "練習の目標",
+    todayMenu: "今日のメニュー",
     profile: t.profile,
     ranking: t.ranking,
     announcements: t.announcement,
@@ -71,6 +72,8 @@ export const common = {
     adminFeedback: `${t.feedback}の確認`,
     adminOrganizations: `${t.organization}の管理`,
     adminErrorReports: "エラーの確認",
+    adminAiUsage: "AI の費用",
+    adminFinances: "運営の収支",
     signOut: "サインアウト",
   },
   options: {

@@ -3,6 +3,8 @@
 from mods.factory_db.base_class import *  # noqa: F401
 from mods.factory_db.models import (  # noqa: F401
     AiJobFactory,
+    AiSubscriptionFactory,
+    AiUsageFactory,
     AnnouncementFactory,
     DiaryFactory,
     EndCommentFactory,
@@ -13,11 +15,13 @@ from mods.factory_db.models import (  # noqa: F401
     GameFactory,
     MatchFactory,
     OrganizationFactory,
+    OrganizationRequestFactory,
     PointFactory,
     PracticeGoalFactory,
     RegionFactory,
     RoundCommentFactory,
     RoundFactory,
     SightMarkFactory,
+    TodayMenuFactory,
     UserFactory,
 )

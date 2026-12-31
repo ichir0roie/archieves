@@ -12,6 +12,10 @@ import type {
   AdminFeedbackRead,
   AdminOrganizationRead,
   AdminPendingCounts,
+  AiBillingRead,
+  AiSettingRead,
+  FinancesRead,
+  AiUsageReport,
   AnnouncementRead,
   BowType,
   DiaryCreate,
@@ -35,7 +39,9 @@ import type {
   MatchDetail,
   MatchRead,
   MatchUpdate,
+  MyOrganizationRead,
   OrganizationCreate,
+  OrganizationMembersRead,
   OrganizationRead,
   OrganizationSummary,
   OrganizationUpdate,
@@ -55,6 +61,7 @@ import type {
   PracticeGoalWrite,
   SightMarkRead,
   SightMarkWrite,
+  TodayMenuStateRead,
   GameKindOptions,
   GameSheetRead,
   AiCommentStateRead,
@@ -312,14 +319,119 @@ export function createOrganization(organization: OrganizationCreate): Promise<Or
   });
 }
 
-/** Looks up an organization by exact name, creating it if none exists yet. */
-export function findOrCreateOrganization(
-  organization: OrganizationCreate,
-): Promise<OrganizationRead> {
-  return request('/organizations/find-or-create', {
-    method: 'POST',
-    body: JSON.stringify(organization),
+/** 本人の所属と、承認を待っている組織 */
+export function getMyOrganization(): Promise<MyOrganizationRead> {
+  return request('/users/me/organization');
+}
+
+/** 所属を名前で選ぶ。今ある組織なら承認を待ち、まだ無い組織なら作って入る。null なら抜ける */
+export function chooseMyOrganization(name: string | null): Promise<MyOrganizationRead> {
+  return request('/users/me/organization', {
+    method: 'PUT',
+    body: JSON.stringify({ name }),
   });
+}
+
+/** 組織のメンバーと、承認を待っている申請。組織を管理する人と管理者だけが読める(ほかは null) */
+export async function getOrganizationMembers(
+  organizationId: number,
+): Promise<OrganizationMembersRead | null> {
+  try {
+    return await request(`/organizations/${organizationId}/members`, undefined, {
+      expectedStatuses: [403],
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return null;
+    throw error;
+  }
+}
+
+// ほかの管理する人が先に片付けた(404)、管理から外された(403)ときは、画面に残して知らせる
+const MEMBER_HANDLING = { stayOnPageStatuses: [403, 404] };
+
+export function approveOrganizationRequest(
+  organizationId: number,
+  requestId: number,
+): Promise<OrganizationMembersRead> {
+  return request(
+    `/organizations/${organizationId}/requests/${requestId}/approve`,
+    { method: 'POST' },
+    MEMBER_HANDLING,
+  );
+}
+
+export function rejectOrganizationRequest(
+  organizationId: number,
+  requestId: number,
+): Promise<OrganizationMembersRead> {
+  return request(
+    `/organizations/${organizationId}/requests/${requestId}`,
+    { method: 'DELETE' },
+    MEMBER_HANDLING,
+  );
+}
+
+/** 組織を管理する人にする・外す */
+export function setOrganizationManager(
+  organizationId: number,
+  userId: number,
+  isManager: boolean,
+): Promise<OrganizationMembersRead> {
+  return request(
+    `/organizations/${organizationId}/members/${userId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ is_manager: isManager }),
+    },
+    MEMBER_HANDLING,
+  );
+}
+
+export function removeOrganizationMember(
+  organizationId: number,
+  userId: number,
+): Promise<OrganizationMembersRead> {
+  return request(
+    `/organizations/${organizationId}/members/${userId}`,
+    { method: 'DELETE' },
+    MEMBER_HANDLING,
+  );
+}
+
+/** 組織のサブスクと請求。組織を管理する人でも管理者でもなければ null */
+export async function getOrganizationAiBilling(
+  organizationId: number,
+): Promise<AiBillingRead | null> {
+  try {
+    return await request(`/organizations/${organizationId}/ai-subscription`, undefined, {
+      expectedStatuses: [403],
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return null;
+    throw error;
+  }
+}
+
+export function saveOrganizationAiSubscription(
+  organizationId: number,
+  maxUsd: number,
+): Promise<AiBillingRead> {
+  return request(
+    `/organizations/${organizationId}/ai-subscription`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ max_usd: maxUsd }),
+    },
+    MEMBER_HANDLING,
+  );
+}
+
+export function cancelOrganizationAiSubscription(organizationId: number): Promise<AiBillingRead> {
+  return request(
+    `/organizations/${organizationId}/ai-subscription`,
+    { method: 'DELETE' },
+    MEMBER_HANDLING,
+  );
 }
 
 export function getOrganization(organizationId: number): Promise<OrganizationRead> {
@@ -656,7 +768,7 @@ export function deleteGameComment(gameId: number): Promise<void> {
 }
 
 /**
- * 自動の AI コメントの進み具合。書いている間くり返し読むので、失敗しても何もせず null を返す。
+ * 画面から頼んだ AI コメントの進み具合。書いている間くり返し読むので、失敗しても何もせず null を返す。
  * request を通すと、エラーを集積に送ってホームへ戻してしまう
  */
 export async function getAiCommentState(gameId: number): Promise<AiCommentStateRead | null> {
@@ -669,7 +781,7 @@ export async function getAiCommentState(gameId: number): Promise<AiCommentStateR
   }
 }
 
-/** AI コメントを自動で書かせる(あれば書き直させる)。書くのは裏で、進み具合は getAiCommentState で読む。 */
+/** AI コメントを API に書かせる(あれば書き直させる)。書くのは裏で、進み具合は getAiCommentState で読む。 */
 export function requestAiComment(gameId: number): Promise<AiCommentStateRead> {
   return request(`/games/${gameId}/ai-comment/request`, { method: 'POST' });
 }
@@ -927,6 +1039,35 @@ export function savePracticeGoal(goal: PracticeGoalWrite): Promise<PracticeGoalR
   );
 }
 
+/** 今日のメニュー(目標と注意点)と、頼んだ分の進み具合 */
+export function getTodayMenu(): Promise<TodayMenuStateRead> {
+  return request('/today-menu');
+}
+
+/** 今日のメニューを、書いている間くり返し読む。失敗しても何もせず null を返す(getAiCommentState と同じ) */
+export async function pollTodayMenu(): Promise<TodayMenuStateRead | null> {
+  await refreshSession();
+  try {
+    const response = await fetch(`${API_BASE_URL}/today-menu`);
+    return response.ok ? ((await response.json()) as TodayMenuStateRead) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 今日のメニューを書かせる(あれば書き直させる)。書くのは裏で、進み具合は pollTodayMenu で読む。
+ * 別のタブで先に頼んでいたなど、今は頼めないとき(409)は、今の状態を返す
+ */
+export async function requestTodayMenu(): Promise<TodayMenuStateRead> {
+  try {
+    return await request('/today-menu/request', { method: 'POST' }, { expectedStatuses: [409] });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) return getTodayMenu();
+    throw error;
+  }
+}
+
 export function listFeedbacks(): Promise<FeedbackRead[]> {
   return request('/feedbacks');
 }
@@ -962,6 +1103,58 @@ export function listErrorReports(): Promise<AdminErrorReportRead[]> {
 
 export function resolveErrorReport(errorReportId: number): Promise<AdminErrorReportRead> {
   return request(`/admin/error-reports/${errorReportId}/resolve`, { method: 'PUT' });
+}
+
+/** Claude API の費用。month(YYYY-MM。省けば今月)の利用者ごとの内訳が付く。管理者だけが読める */
+export function getAiUsage(month?: string): Promise<AiUsageReport> {
+  return request(`/admin/ai-usage${month === undefined ? '' : `?month=${month}`}`);
+}
+
+/** 記録を送ることへの本人の同意と、無料枠の残り、サブスク */
+export function getAiSetting(): Promise<AiSettingRead> {
+  return request('/users/me/ai');
+}
+
+export function saveAiConsent(consented: boolean): Promise<AiSettingRead> {
+  return request('/users/me/ai', {
+    method: 'PUT',
+    body: JSON.stringify({ consented }),
+  });
+}
+
+/** サブスクを申し込む・上限を変える・解約を取り消す */
+export function saveAiSubscription(maxUsd: number): Promise<AiSettingRead> {
+  return request('/users/me/ai/subscription', {
+    method: 'PUT',
+    body: JSON.stringify({ max_usd: maxUsd }),
+  });
+}
+
+export function cancelAiSubscription(): Promise<AiSettingRead> {
+  return request('/users/me/ai/subscription', { method: 'DELETE' });
+}
+
+/** 運営の収支。管理者が費用を入れた月だけが並ぶ */
+export function getFinances(): Promise<FinancesRead> {
+  return request('/finances');
+}
+
+/** 管理者が、終わった月(YYYY-MM)の費用を入れて収支を公開する */
+export function saveMonthlyCost(
+  month: string,
+  costs: { aws_usd: string; fee_usd: string; maintenance_usd: string },
+): Promise<FinancesRead> {
+  return request(`/admin/finances/${month}`, {
+    method: 'PUT',
+    body: JSON.stringify(costs),
+  });
+}
+
+export function addTip(amountUsd: number): Promise<FinancesRead> {
+  return request('/users/me/tips', {
+    method: 'POST',
+    body: JSON.stringify({ amount_usd: amountUsd }),
+  });
 }
 
 export function getPendingCounts(): Promise<AdminPendingCounts> {

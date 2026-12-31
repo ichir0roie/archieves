@@ -56,15 +56,29 @@ cd source/back && .venv/bin/python debug/test_env/run_test_api_server.py
 ```
 
 - `archieves_test_api` は pytest と同じく、マイグレーションのバージョンが変わったときだけ作り直す(`--reset` で必ず作り直す)。前の E2E の行は残るが、spec はそのテストが作ったもので確かめるので差し支えない。`AUTH_MODE=mock` で `:8080` を聞く(`--port` / `--db` で変えられる)
-- それから `source/front` で `npm run test:e2e`(画面で見ながらなら `npm run test:e2e:ui`)。`playwright.config.ts` が `next dev` を `:13100`・ビルド先 `.next-test`・`NEXT_PUBLIC_AUTH_MODE=mock`・`ARCHIEVES_API_URL=http://127.0.0.1:8080` で起こす。ユーザの `next dev`(`:3100`・`.next`)とは別なので、使い回されない。API の向け先は `ARCHIEVES_API_URL`、画面のポートは `ARCHIEVES_E2E_WEB_PORT` で変えられる
+- それから `source/front` で E2E を回す。手元(CLI・VS Code)では、必ずメモリの上限を付けた別の枠で起こす(下の「手元のメモリ」)。web のセッションと CI は `npm run test:e2e` のまま:
+
+```
+systemd-run --user --scope -q -p MemoryMax=4G -p MemorySwapMax=0 npm run test:e2e -- --reporter=list
+```
+
+- 画面で見ながらなら `npm run test:e2e:ui`。`playwright.config.ts` が、ビルドしたもの(`next build` のあと `next start`)を `:13100`・ビルド先 `.next-test`・`NEXT_PUBLIC_AUTH_MODE=mock`・`ARCHIEVES_API_URL=http://127.0.0.1:8080` で起こす。ユーザの `next dev`(`:3100`・`.next`)とは別。API の向け先は `ARCHIEVES_API_URL`、画面のポートは `ARCHIEVES_E2E_WEB_PORT` で変えられる
 - API の合言葉まで確かめるときは、API を `API_KEYS=web=<鍵>` で起こし、E2E に `ARCHIEVES_API_KEY=<鍵>` を渡す
-- 前の E2E の `next dev`(:13100)が残っていると使い回される。API の向け先を変えたときは止めてから回す
+- `:13100` に前のサーバーが残っていると、使い回さずに失敗する。止めてから回す
 - どの画面も `AuthGate` を通り、API に行の無い利用者を `/profile/settings` へ飛ばす。spec は `ensureRegistered(page)` から始める。利用者にデータが要る画面(スコアログ・統計・ランキング)は `e2e/recordGame.ts` で一試合を記録してから見る
 - spec は一つの API の db に対して並べて走る。数・件数ではなく、そのテストが作ったもの(返った試合の id、一意の名前)で確かめる
 - どの spec も同じモックの利用者(`local-dev-user`)で動く。プロフィールを保存するテストは、並べると互いの保存を上書きするので、`e2e/profile-settings.spec.ts` に集めて一つずつ(`mode: "serial"`)走らせる
-- テストの時間切れは 120 秒、expect は 15 秒に上げてある。Turbopack は route を初めて開いたときにコンパイルするので、既定(30 秒 / 5 秒)では空の `.next-test` で何も壊れていなくても切れる
-- 空の `.next-test` での最初の一回は、並べてコンパイルするので、いくつもの route を回す spec(`navigation.spec.ts`)が `読み込み中...` のまま切れることがある。不具合と決める前に、温まったキャッシュでもう一度回す。本当に壊れていればまた落ちる。このために時間切れをさらに上げない
+- テストの時間切れは 120 秒、expect は 15 秒に上げてある。時間切れで落ちたら、不具合と決める前に、ほかの重い処理(pytest・ビルド)が並んでいなかったか、メモリが足りていたかを見て、E2E だけで回し直す。本当に壊れていればまた落ちる。このために時間切れをさらに上げない
 - 役割や文字で指せない要素を spec から指すときは、コンポーネントに意味の分かる class(`.ScoreLogGame`・`.ScoreSheet`)を足してそれで選ぶ
+
+### 手元のメモリ
+
+E2E を既定の並列数で回し、メモリが足りなくなって、systemd-oomd が VS Code ごと落としたことがある(ユーザの作業も Claude のセッションも止まる)。
+
+- 並列数は `playwright.config.ts` が決める(手元は 3、`photo-mode.spec.ts` だけ 1)。`--workers` で増やさない
+- 上限付きの枠(`systemd-run`)で起こすと、足りなくなっても止まるのは E2E だけで済む
+- 回す前に `free -m` の available を見る。4000 を切っていたら回さず、何が使っているかをユーザに伝える。`/tmp` は tmpfs でメモリを食うので、`du -sh /tmp/claude-*/s/*` も見る(ほかのセッションのものは、ユーザに確かめずに消さない)
+- E2E は、pytest・pyright・ビルド・`tools.dev` と並べて回さない。バックエンドの網羅テストが済んでから始める
 
 ## 画面を起こす
 

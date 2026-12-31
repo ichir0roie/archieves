@@ -8,7 +8,6 @@ from app.schemas.base import ResponseModel
 class UserBase(BaseModel):
     name: str
     nickname: str | None = None
-    organization_id: int | None = None
     region_id: int | None = None
 
 
@@ -22,7 +21,6 @@ class UserCreate(UserBase):
 class UserUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=MAX_USER_NAME_LENGTH)
     nickname: str | None = Field(default=None, max_length=MAX_NICKNAME_LENGTH)
-    organization_id: int | None = None
     region_id: int | None = None
     profile_visibility: Visibility | None = None
     ranking_visibility: Visibility | None = None
@@ -52,6 +50,8 @@ class MeRead(UserBase, ResponseModel):
 
     id: int
     sub: str | None = None
+    # 承認された所属。選ぶのは PUT /users/me/organization
+    organization_id: int | None
     is_admin: bool
     profile_visibility: Visibility
     ranking_visibility: Visibility

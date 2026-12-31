@@ -59,6 +59,7 @@ export const support: typeof ja = {
     description: "Organizations are added automatically when someone types a new affiliation. Fix names, locations and homepages here. Tap one to edit.",
     empty: "No organizations yet",
     userCount: (n: number) => `${n} ${n === 1 ? "member" : "members"}`,
+    requestCount: (n: number) => `${n} ${n === 1 ? "request" : "requests"}`,
     id: (id: number) => `#${id}`,
     editTitle: (name: string) => `Edit ${name}`,
     name: "Name",
@@ -69,8 +70,35 @@ export const support: typeof ja = {
     descriptionField: "Description",
     parent: "Parent organization",
     noParent: "None",
+    aiEnabled: "Using AI",
+    aiEnabledHint: "When open, every member of this organization can use AI for free (we pay the cost). It does not reach organizations below.",
+    aiOff: "Closed",
+    aiOn: "Open",
+    aiEnabledShort: "Free AI",
+    members: (requests: number) =>
+      requests > 0
+        ? `Manage members (${requests} ${requests === 1 ? "request" : "requests"})`
+        : "Manage members",
     nameRequired: "Enter a name",
     saving: "Saving...",
+  },
+  adminAiUsage: {
+    title: "AI costs",
+    description: "Estimated Claude API costs (tokens used × unit price). Check the billed amount in the Claude Console.",
+    byMonth: "By month",
+    byUser: "By user",
+    empty: "No usage in this month",
+    noMonths: "No usage yet",
+    calls: (calls: number, failed: number) =>
+      `${calls} ${calls === 1 ? "call" : "calls"}${failed > 0 ? ` (${failed} failed)` : ""}`,
+    tokens: (input: string, output: string) => `${input} input / ${output} output tokens`,
+    kinds: (comments: number, menus: number) => `AI comments ${comments}, today's menus ${menus}`,
+    unpriced: (n: number) => `${n} ${n === 1 ? "call" : "calls"} to models with no known price are not included`,
+    deletedUser: "Deleted accounts",
+    invoices: "Closed bills",
+    invoiceParts: (users: number, uses: number) =>
+      `${users} ${users === 1 ? "person" : "people"}, ${uses} ${uses === 1 ? "use" : "uses"}`,
+    userId: (id: number) => `(id ${id})`,
   },
   announcements: {
     title: t.announcement,

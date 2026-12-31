@@ -66,7 +66,7 @@ class EndComment(CommentMixin, Base):
 class GameAiComment(TimestampMixin, Base):
     """AI(Claude Code など)がゲームに付けた指摘・改善点。ゲームごとに一つ。
 
-    本人のトークンか、ゲームを終えたときの自動(app/services/ai_comments.py)で書く。
+    本人のトークンか、画面から頼まれた API(app/services/ai_comments.py)が書く。
     書き直すと上書きする。本人のコメント(GameComment)とは分けて持ち、
     スコアの公開ページには載せない。
     """
@@ -81,9 +81,9 @@ class GameAiComment(TimestampMixin, Base):
     )
     body: Mapped[str] = mapped_column(String(MAX_AI_COMMENT_LENGTH))
     # 書いたトークンの名前(access_tokens.name)。トークンを失効させても残す。
-    # 自動なら AUTO_COMMENT_AUTHOR
+    # API が書いたものなら AUTO_COMMENT_AUTHOR
     author: Mapped[str] = mapped_column(String(MAX_NAME_LENGTH))
-    # 自動で書いたもの。本人が頼んで書かせたものを、自動で上書きしないために分ける
+    # 画面から頼まれて API が書いたもの。本人の AI が書いたものを上書きしないために分ける
     is_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     game: Mapped[Game] = relationship(back_populates="ai_comment", lazy="noload")

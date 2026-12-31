@@ -33,6 +33,7 @@ export const guide: typeof ja = {
         "Write comments on a game, round or end from the comment icon",
         `${t.statistics}: follow your score trend, and find what to work on from your arrow groups, how scores change over a round, and averages by place or wind`,
         "Practice goal: set how many arrows to shoot in a week, and the home screen shows your count for the week and month and your streak",
+        "Today's menu: from the button on the home screen, see goals and points to watch today, written by AI from your recent practice and diary",
         `${t.diary}: keep notes on how the day went alongside your scores`,
       ],
     },
@@ -40,7 +41,7 @@ export const guide: typeof ja = {
       title: "Export and AI",
       items: [
         `Download your records as an SQLite file from \"${t.export}\" in ${t.settings}`,
-        `Let AI such as Claude or ChatGPT read your records with \"AI tokens\" in ${t.settings}`,
+        `Let AI such as Claude or ChatGPT read your records and write AI comments and today's menu with \"AI tokens\" in ${t.settings}`,
       ],
     },
     {

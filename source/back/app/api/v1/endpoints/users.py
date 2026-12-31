@@ -7,8 +7,6 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.core.errors import NotFoundError
-from app.crud import organization as organization_crud
 from app.crud import user as user_crud
 from app.db import User
 from app.schemas.user import MeRead, UserCreate, UserUpdate
@@ -17,24 +15,12 @@ from app.services.photo_storage import PhotoStorage, get_photo_storage, user_pre
 router = APIRouter()
 
 
-def _check_organization_exists(
-    s: Session,
-    organization_id: int | None,
-) -> None:
-    if (
-        organization_id is not None
-        and organization_crud.get_organization(s, organization_id) is None
-    ):
-        raise NotFoundError("Organization not found")
-
-
 @router.post("/me/ensure", response_model=MeRead)
 def ensure_current_user(
     user_in: UserCreate,
     claims: deps.Claims = Depends(deps.get_browser_claims),
     s: Session = Depends(deps.get_session),
 ) -> MeRead:
-    _check_organization_exists(s, user_in.organization_id)
     result = user_crud.get_or_create_user(s, user_in, sub=claims.sub)
     s.commit()
     return result
@@ -53,7 +39,6 @@ def update_my_user(
     me: User = Depends(deps.get_me),
     s: Session = Depends(deps.get_session),
 ) -> MeRead:
-    _check_organization_exists(s, user_in.organization_id)
     result = user_crud.update_user(s, me, user_in)
     s.commit()
     return result

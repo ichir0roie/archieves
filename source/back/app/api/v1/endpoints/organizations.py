@@ -5,6 +5,7 @@ from app.api import deps
 from app.api.pagination import Limit, Skip
 from app.core.errors import NotFoundError, UnprocessableError
 from app.crud import organization as organization_crud
+from app.crud import organization_member as member_crud
 from app.db import Organization
 from app.schemas.organization import (
     AdminOrganizationRead,
@@ -81,21 +82,6 @@ def create_organization(
     return result
 
 
-@router.post(
-    "/find-or-create",
-    response_model=OrganizationRead,
-    dependencies=[Depends(deps.get_browser_claims)],
-)
-def find_or_create_organization(
-    organization_in: OrganizationCreate,
-    s: Session = Depends(deps.get_session),
-) -> OrganizationRead:
-    _check_parent_organization_exists(s, organization_in.parent_organization_id)
-    result = organization_crud.get_or_create_organization(s, organization_in)
-    s.commit()
-    return result
-
-
 @router.get(
     "/{organization_id}",
     response_model=OrganizationRead,
@@ -113,16 +99,22 @@ def get_organization(
     )
 
 
-# 管理者が組織を直す。組織はだれでも作れる(所属に名前を打てば find-or-create で増える)ので、
+# 管理者が組織を直す。組織はだれでも作れる(所属に無い名前を打てば増える)ので、
 # 名前・所在・ホームページなどの手入れは管理者がする
 admin_router = APIRouter()
 
 
-def _to_admin_read(organization: Organization, user_count: int) -> AdminOrganizationRead:
+def _to_admin_read(
+    organization: Organization,
+    user_count: int,
+    request_count: int,
+) -> AdminOrganizationRead:
     return AdminOrganizationRead.model_validate(
         {
             **OrganizationRead.model_validate(organization).model_dump(),
             "user_count": user_count,
+            "request_count": request_count,
+            "ai_enabled": organization.ai_enabled,
         }
     )
 
@@ -136,8 +128,8 @@ def list_admin_organizations(
     s: Session = Depends(deps.get_session),
 ) -> list[AdminOrganizationRead]:
     return [
-        _to_admin_read(organization, user_count)
-        for organization, user_count in organization_crud.list_organizations_with_user_count(s)
+        _to_admin_read(*row)
+        for row in organization_crud.list_organizations_with_counts(s)
     ]
 
 
@@ -170,5 +162,6 @@ def update_organization(
             )
     result = organization_crud.update_organization(s, organization, organization_in)
     user_count = organization_crud.count_users(s, result.id)
+    request_count = member_crud.count_requests(s, result.id)
     s.commit()
-    return _to_admin_read(result, user_count)
+    return _to_admin_read(result, user_count, request_count)

@@ -292,13 +292,15 @@ TOKEN_READABLE_ROUTES = {
     "/api/v1/statistics/ends/summary",
     "/api/v1/statistics/points/summary",
     "/api/v1/practice-goal",
+    "/api/v1/today-menu",
     "/api/v1/sight-marks",
     "/api/v1/diaries",
     "/api/v1/diaries/years",
 }
-# トークンで書ける口(AI コメント)。画面からのログインでは書けない
+# トークンで書ける口(AI コメント・今日のメニュー・日記の取り込み)。画面からのログインでは書けない
 TOKEN_WRITABLE_ROUTES = {
     ("PUT", "/api/v1/games/{game_id}/ai-comment"),
+    ("PUT", "/api/v1/today-menu"),
     ("POST", "/api/v1/diaries/import"),
 }
 # トークンだけで繋ぐ口(MCP)。中で REST を呼び直し、どこまで通すかはそちらが決める

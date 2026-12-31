@@ -164,7 +164,6 @@ test("scores stay on this device until 終了, which writes the whole game at on
   await startGame(page, { endSize: 3, roundSize: 2, gameSize: 2 });
   const writes: Array<string> = [];
   const sheets: Array<{
-    finished: boolean;
     rounds: Array<{ ends: Array<{ points: Array<{ shot_at: string }> }> }>;
   }> = [];
   page.on("request", (request) => {
@@ -183,8 +182,6 @@ test("scores stay on this device until 終了, which writes the whole game at on
 
   await finishSheet(page);
   expect(writes).toEqual(["PUT /api/v1/games/sheet"]);
-  // 終了の印。API はこれが付いた保存でだけ、AI コメントを自動で書かせる
-  expect(sheets[0].finished).toBe(true);
   // 矢ごとに記録した時刻も送る
   const shotAt = sheets[0].rounds[0].ends[0].points.map((point) => Date.parse(point.shot_at));
   expect(shotAt).toHaveLength(3);
