@@ -12,18 +12,13 @@ import {
 
 const POLL_INTERVAL_MS = 5_000;
 
-/** 今日のメニューを読む。まだ頼んでいなければ、開いたときにそのまま頼む(頼めない人には何もしない) */
-async function openTodayMenu(): Promise<TodayMenuStateRead> {
-  const state = await getTodayMenu();
-  // 一度失敗したものは、開くたびに頼み直さず、ボタンに任せる
-  const isFirst = state.menu === null && state.status === null;
-  return isFirst && state.can_request ? requestTodayMenu() : state;
-}
-
-/** 今日のメニュー。書いている間は読み直しを続ける。画面に戻ったときも読み直す(日付が変わっていることがある) */
+/**
+ * 今日のメニュー。書かせるのはボタン(ask)だけで、開いただけでは頼まない。
+ * 書いている間は読み直しを続ける。画面に戻ったときも読み直す(日付が変わっていることがある)
+ */
 export function useTodayMenu() {
   const [reloadKey, setReloadKey] = useState(0);
-  const loaded = useLoad(openTodayMenu, [reloadKey]);
+  const loaded = useLoad(getTodayMenu, [reloadKey]);
   const [state, setState] = useState<TodayMenuStateRead | null>(null);
   const [requestError, setRequestError] = useState<ErrorDetails | null>(null);
   const [requesting, setRequesting] = useState(false);

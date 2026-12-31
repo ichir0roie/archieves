@@ -12,7 +12,9 @@ import type {
   AdminFeedbackRead,
   AdminOrganizationRead,
   AdminPendingCounts,
+  AiBillingRead,
   AiSettingRead,
+  FinancesRead,
   AiUsageReport,
   AnnouncementRead,
   BowType,
@@ -396,6 +398,42 @@ export function removeOrganizationMember(
   );
 }
 
+/** 組織のサブスクと請求。組織を管理する人でも管理者でもなければ null */
+export async function getOrganizationAiBilling(
+  organizationId: number,
+): Promise<AiBillingRead | null> {
+  try {
+    return await request(`/organizations/${organizationId}/ai-subscription`, undefined, {
+      expectedStatuses: [403],
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return null;
+    throw error;
+  }
+}
+
+export function saveOrganizationAiSubscription(
+  organizationId: number,
+  maxUsd: number,
+): Promise<AiBillingRead> {
+  return request(
+    `/organizations/${organizationId}/ai-subscription`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ max_usd: maxUsd }),
+    },
+    MEMBER_HANDLING,
+  );
+}
+
+export function cancelOrganizationAiSubscription(organizationId: number): Promise<AiBillingRead> {
+  return request(
+    `/organizations/${organizationId}/ai-subscription`,
+    { method: 'DELETE' },
+    MEMBER_HANDLING,
+  );
+}
+
 export function getOrganization(organizationId: number): Promise<OrganizationRead> {
   return request(`/organizations/${organizationId}`);
 }
@@ -730,7 +768,7 @@ export function deleteGameComment(gameId: number): Promise<void> {
 }
 
 /**
- * 自動の AI コメントの進み具合。書いている間くり返し読むので、失敗しても何もせず null を返す。
+ * 画面から頼んだ AI コメントの進み具合。書いている間くり返し読むので、失敗しても何もせず null を返す。
  * request を通すと、エラーを集積に送ってホームへ戻してしまう
  */
 export async function getAiCommentState(gameId: number): Promise<AiCommentStateRead | null> {
@@ -743,7 +781,7 @@ export async function getAiCommentState(gameId: number): Promise<AiCommentStateR
   }
 }
 
-/** AI コメントを自動で書かせる(あれば書き直させる)。書くのは裏で、進み具合は getAiCommentState で読む。 */
+/** AI コメントを API に書かせる(あれば書き直させる)。書くのは裏で、進み具合は getAiCommentState で読む。 */
 export function requestAiComment(gameId: number): Promise<AiCommentStateRead> {
   return request(`/games/${gameId}/ai-comment/request`, { method: 'POST' });
 }
@@ -1072,7 +1110,7 @@ export function getAiUsage(month?: string): Promise<AiUsageReport> {
   return request(`/admin/ai-usage${month === undefined ? '' : `?month=${month}`}`);
 }
 
-/** AI の利用を開けてあるかと、記録を送ることへの本人の同意 */
+/** 記録を送ることへの本人の同意と、無料枠の残り、サブスク */
 export function getAiSetting(): Promise<AiSettingRead> {
   return request('/users/me/ai');
 }
@@ -1081,6 +1119,41 @@ export function saveAiConsent(consented: boolean): Promise<AiSettingRead> {
   return request('/users/me/ai', {
     method: 'PUT',
     body: JSON.stringify({ consented }),
+  });
+}
+
+/** サブスクを申し込む・上限を変える・解約を取り消す */
+export function saveAiSubscription(maxUsd: number): Promise<AiSettingRead> {
+  return request('/users/me/ai/subscription', {
+    method: 'PUT',
+    body: JSON.stringify({ max_usd: maxUsd }),
+  });
+}
+
+export function cancelAiSubscription(): Promise<AiSettingRead> {
+  return request('/users/me/ai/subscription', { method: 'DELETE' });
+}
+
+/** 運営の収支。管理者が費用を入れた月だけが並ぶ */
+export function getFinances(): Promise<FinancesRead> {
+  return request('/finances');
+}
+
+/** 管理者が、終わった月(YYYY-MM)の費用を入れて収支を公開する */
+export function saveMonthlyCost(
+  month: string,
+  costs: { aws_usd: string; fee_usd: string; maintenance_usd: string },
+): Promise<FinancesRead> {
+  return request(`/admin/finances/${month}`, {
+    method: 'PUT',
+    body: JSON.stringify(costs),
+  });
+}
+
+export function addTip(amountUsd: number): Promise<FinancesRead> {
+  return request('/users/me/tips', {
+    method: 'POST',
+    body: JSON.stringify({ amount_usd: amountUsd }),
   });
 }
 

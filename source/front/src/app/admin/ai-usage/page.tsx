@@ -6,26 +6,9 @@ import BackButton from "@/components/BackButton";
 import PageHeader from "@/components/PageHeader";
 import { useLoad } from "@/hooks/useLoad";
 import { getAiUsage } from "@/lib/api";
-import { useT, type Texts } from "@/lib/text";
-
-/** 一回が 1 セントほどなので、セントの下まで出す */
-function formatCost(T: Texts, usd: number): string {
-  return new Intl.NumberFormat(T.intlLocale, {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 3,
-  }).format(usd);
-}
-
-/** month は YYYY-MM */
-function formatMonth(T: Texts, month: string): string {
-  return new Intl.DateTimeFormat(T.intlLocale, {
-    year: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  }).format(new Date(`${month}-01`));
-}
+import { formatMonth } from "@/lib/formatMonth";
+import { formatUsd } from "@/lib/formatUsd";
+import { useT } from "@/lib/text";
 
 /** 管理者が見る、Claude API の費用。月を押すと、その月の利用者ごとの内訳に変わる */
 export default function Page() {
@@ -48,7 +31,7 @@ export default function Page() {
             <h2>{formatMonth(T, report.month)}</h2>
             {total ? (
               <>
-                <span className="cost">{formatCost(T, total.cost_usd)}</span>
+                <span className="cost">{formatUsd(T, total.cost_usd)}</span>
                 <span className="muted small">
                   {texts.calls(total.calls, total.failed_calls)}
                   {" · "}
@@ -82,7 +65,28 @@ export default function Page() {
                         {texts.kinds(user.game_comments, user.today_menus)}
                       </span>
                     </span>
-                    <span className="side">{formatCost(T, user.cost_usd)}</span>
+                    <span className="side">{formatUsd(T, user.cost_usd)}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {report.invoices.length > 0 && (
+            <section className="stack tight">
+              <h2>{texts.invoices}</h2>
+              <div className="AiUsageInvoices row-list">
+                {report.invoices.map((invoice, index) => (
+                  <div key={index}>
+                    <span className="main">
+                      <span>
+                        {invoice.organization_name ?? invoice.user_name ?? texts.deletedUser}
+                      </span>
+                      <span className="muted small">
+                        {texts.invoiceParts(invoice.user_count, invoice.uses)}
+                      </span>
+                    </span>
+                    <span className="side">{formatUsd(T, invoice.total_usd)}</span>
                   </div>
                 ))}
               </div>
@@ -108,7 +112,7 @@ export default function Page() {
                         {texts.calls(row.calls, row.failed_calls)}
                       </span>
                     </span>
-                    <span className="side">{formatCost(T, row.cost_usd)}</span>
+                    <span className="side">{formatUsd(T, row.cost_usd)}</span>
                   </button>
                 ))}
               </div>

@@ -19,6 +19,9 @@ export const MATCH_LIST_PATH = "/match/list";
 export const MATCH_NEW_PATH = "/match/new";
 export const MATCH_PATH = "/match";
 
+/** 運営の収支。ほかの人は設定の画面から開き、メニューには管理者(毎月の費用を入れる)にだけ出す */
+export const FINANCES_PATH = "/finances";
+
 /** 練習の目標の画面。メニューのほか、ホームの今週の目標からも開く */
 export const GOAL_PATH = "/goal";
 
@@ -47,6 +50,7 @@ export const DESTINATIONS: ReadonlyArray<Destination> = [
   { href: "/admin/error-reports", label: "adminErrorReports", adminOnly: true },
   { href: "/admin/organizations", label: "adminOrganizations", adminOnly: true },
   { href: "/admin/ai-usage", label: "adminAiUsage", adminOnly: true },
+  { href: FINANCES_PATH, label: "adminFinances", adminOnly: true },
 ];
 
 /** ログインしていない人のメニューに並べる行き先(lib/auth/openPaths.ts の、ログインなしで開ける画面) */

@@ -4,6 +4,7 @@ import Link from "next/link";
 import AccessTokens from "@/components/AccessTokens";
 import AccountDeletion from "@/components/AccountDeletion";
 import AiConsent from "@/components/AiConsent";
+import { FINANCES_PATH } from "@/lib/destinations";
 import BackButton from "@/components/BackButton";
 import PageHeader from "@/components/PageHeader";
 import ExportFileImport from "@/components/ExportFileImport";
@@ -97,6 +98,7 @@ export default function Page() {
       <section className="panel stack tight">
         <h2>{T.legal.title}</h2>
         <LegalLinks withLicense />
+        <Link href={FINANCES_PATH}>{T.finances.title}</Link>
       </section>
 
       <ExportFileImport />

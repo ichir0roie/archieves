@@ -4,6 +4,7 @@ from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.core.ai_billing import AiFunding
 from app.core.ai_jobs import AiJobKind, AiJobStatus
 from app.db import AiJob
 
@@ -56,8 +57,9 @@ def add_pending_ai_job(
     user_id: int,
     now: datetime,
     *,
+    funding: AiFunding,
+    organization_id: int | None,
     game_id: int | None = None,
-    fingerprint: str | None = None,
     menu_date: date | None = None,
 ) -> None:
     """待っている仕事を足す。game_id か menu_date のどちらか一つを渡す。
@@ -68,9 +70,10 @@ def add_pending_ai_job(
         user_id=user_id,
         game_id=game_id,
         menu_date=menu_date,
-        fingerprint=fingerprint,
         status=AiJobStatus.PENDING,
         attempts=0,
+        funding=funding,
+        organization_id=organization_id,
         available_at=now,
     )
     s.execute(stmt.on_conflict_do_nothing())

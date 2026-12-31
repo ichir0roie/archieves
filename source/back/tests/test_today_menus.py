@@ -94,6 +94,10 @@ def test_i_ask_for_a_menu_and_it_is_written(worker: TestClient) -> None:
         "status": None,
         "can_request": True,
         "needs_consent": False,
+        "funding": "complimentary",
+        "free_remaining": 10,
+        "raises_to_usd": None,
+        "limit_reached": False,
     }
 
     asked = worker.post(REQUEST)
@@ -123,11 +127,11 @@ def test_asking_again_overwrites_the_menu(worker: TestClient, s: Session) -> Non
     assert [menu.body for menu in s.scalars(select(TodayMenu))] == ["二回目"]
 
 
-def test_a_menu_cannot_be_asked_unless_ai_is_enabled(
+def test_a_menu_cannot_be_asked_without_my_consent(
     client: TestClient, s: Session, current_user, factories
 ) -> None:
     factories.DiaryFactory(user=current_user)
-    assert current_user.ai_comment_enabled is False
+    assert current_user.ai_consented_at is None
 
     assert _progress(client) == (None, False)
     assert client.post(REQUEST).status_code == 409
@@ -197,11 +201,11 @@ def test_a_menu_of_another_day_is_not_shown(client: TestClient, current_user, fa
 
 
 @pytest.mark.usefixtures("enabled")
-def test_a_menu_is_skipped_when_ai_is_disabled_meanwhile(
+def test_a_menu_is_skipped_when_i_withdraw_meanwhile(
     worker: TestClient, s: Session, current_user
 ) -> None:
     worker.post(REQUEST)
-    current_user.ai_comment_enabled = False
+    current_user.ai_consented_at = None
     s.flush()
 
     assert worker.post(CLAIM).json() is None

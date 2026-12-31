@@ -8,6 +8,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
+from app.core.ai_billing import AiFunding
 from app.core.ai_jobs import (
     AUTO_COMMENT_AUTHOR,
     MAX_MENUS_PER_DAY,
@@ -23,7 +24,7 @@ from app.crud import diary as diary_crud
 from app.crud import game as game_crud
 from app.crud import today_menu as today_menu_crud
 from app.db import AiJob, TodayMenu, User
-from app.services.ai_access import can_use_ai, is_available
+from app.services.ai_access import charged_organization_id, read_allowance
 from app.services.practice_goals import read_goal
 from app.services.today_menu_material import build_material
 
@@ -37,11 +38,15 @@ class TodayMenuState:
     status: AiJobStatus | None
     can_request: bool
     needs_consent: bool
+    funding: AiFunding | None
+    free_remaining: int
+    raises_to_usd: int | None
+    limit_reached: bool
 
 
-def _is_writable(s: Session, user: User, menu: TodayMenu | None) -> bool:
+def _is_writable(menu: TodayMenu | None) -> bool:
     """こちらで書いてよいか。本人の AI が書いたメニューは上書きしない。"""
-    return (menu is None or menu.is_auto) and can_use_ai(s, user)
+    return menu is None or menu.is_auto
 
 
 def _has_records(s: Session, user: User) -> bool:
@@ -65,34 +70,48 @@ def read_state(s: Session, user: User, now: datetime) -> TodayMenuState:
     menu = today_menu_crud.get_today_menu(s, user.id, today)
     latest = ai_job_crud.get_latest_menu_job(s, user.id, today)
     status = None if latest is None else AiJobStatus(latest.status)
+    allowance = read_allowance(s, user, now)
+    is_writable = _is_writable(menu)
     return TodayMenuState(
         menu_date=today,
         menu=menu,
         status=status,
         can_request=(
             status not in UNFINISHED_STATUSES
-            and _is_writable(s, user, menu)
+            and is_writable
+            and allowance.can_use
             and _has_records(s, user)
             and _has_quota(s, user, now)
         ),
-        needs_consent=user.ai_consented_at is None and is_available(s, user),
+        needs_consent=is_writable and not allowance.consented,
+        funding=allowance.funding,
+        free_remaining=allowance.free_remaining,
+        raises_to_usd=allowance.raises_to_usd,
+        limit_reached=is_writable and allowance.limit_reached,
     )
 
 
 def request_menu(s: Session, user: User, now: datetime) -> bool:
     """本人が画面から頼む(書き直しを含む)。今は頼めなければ False。"""
     state = read_state(s, user, now)
-    if not state.can_request:
+    if not state.can_request or state.funding is None:
         return False
-    ai_job_crud.add_pending_ai_job(s, user.id, now, menu_date=state.menu_date)
+    ai_job_crud.add_pending_ai_job(
+        s,
+        user.id,
+        now,
+        funding=state.funding,
+        organization_id=charged_organization_id(user, state.funding),
+        menu_date=state.menu_date,
+    )
     return True
 
 
 def _writable_date(s: Session, job: AiJob) -> date | None:
-    """積んだあとに、設定を切った・本人の AI が書いた日なら None。"""
+    """積んだあとに、本人の AI が書いた日なら None。"""
     assert job.menu_date is not None  # 仕事の種類(AiJob.kind)で、メニューの仕事だけが来る
     menu = today_menu_crud.get_today_menu(s, job.user_id, job.menu_date)
-    return job.menu_date if _is_writable(s, s.get_one(User, job.user_id), menu) else None
+    return job.menu_date if _is_writable(menu) else None
 
 
 def build_job_material(s: Session, job: AiJob) -> str | None:
@@ -113,14 +132,17 @@ def build_job_material(s: Session, job: AiJob) -> str | None:
     )
 
 
-def save_written(s: Session, job: AiJob, body: str) -> None:
+def save_written(s: Session, job: AiJob, body: str) -> bool:
+    """書いたものを残す。もう要らなくなっていれば捨てて False。"""
     menu_date = _writable_date(s, job)
-    if menu_date is not None:
-        today_menu_crud.save_today_menu(
-            s,
-            job.user_id,
-            menu_date,
-            body,
-            AUTO_COMMENT_AUTHOR,
-            is_auto=True,
-        )
+    if menu_date is None:
+        return False
+    today_menu_crud.save_today_menu(
+        s,
+        job.user_id,
+        menu_date,
+        body,
+        AUTO_COMMENT_AUTHOR,
+        is_auto=True,
+    )
+    return True

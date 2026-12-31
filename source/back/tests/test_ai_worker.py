@@ -66,11 +66,14 @@ def claude(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 @pytest.fixture()
 def api(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """API の代わり。jobs を順に渡し、返ったものを calls に溜める。"""
-    state: dict[str, Any] = {"jobs": [], "calls": []}
+    state: dict[str, Any] = {"jobs": [], "calls": [], "closed": 0}
 
     def call_api(path: str, payload: dict[str, Any]) -> Any:
         if path == "/ai-jobs/claim":
             return state["jobs"].pop(0) if state["jobs"] else None
+        if path == "/ai-invoices/close":
+            state["closed"] += 1
+            return 0
         state["calls"].append((path, payload))
         return None
 
@@ -112,6 +115,12 @@ def test_the_schedule_writes_every_waiting_comment(claude: dict, api: dict) -> N
             ],
         },
     )
+
+
+def test_the_months_are_closed_even_without_a_job(claude: dict, api: dict) -> None:
+    ai_worker.run()
+
+    assert api["closed"] == 1
 
 
 def test_every_model_that_ran_is_reported(claude: dict) -> None:

@@ -7,6 +7,7 @@ from app.api.v1.endpoints import (
     comments,
     diaries,
     exports,
+    finances,
     games,
     guide,
     health,
@@ -61,6 +62,7 @@ authenticated_router.include_router(exports.router, tags=["exports"])
 authenticated_router.include_router(
     statistics.router, prefix="/statistics", tags=["statistics"]
 )
+authenticated_router.include_router(finances.router, tags=["finances"])
 authenticated_router.include_router(support.router, tags=["support"])
 authenticated_router.include_router(diaries.router, tags=["diaries"])
 authenticated_router.include_router(practice_goals.router, tags=["practice-goals"])

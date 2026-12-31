@@ -1,15 +1,15 @@
-"""ゲームを終えたら AI コメントを自動で書かせる。worker との受け渡しは ai_jobs.py。
+"""本人が画面から頼んだゲームに、AI コメントを書かせる。worker との受け渡しは ai_jobs.py。
 
+こちらから勝手には書かない。無料で開けてある人だけ自動で書くと、有料にした人の方が使いにくくなる。
 どの関数もコミットは呼ぶ側がする。
 """
 
-import logging
 from dataclasses import dataclass
 from datetime import datetime
-from hashlib import sha256
 
 from sqlalchemy.orm import Session
 
+from app.core.ai_billing import AiFunding
 from app.core.ai_jobs import (
     AUTO_COMMENT_AUTHOR,
     HISTORY_LIMIT,
@@ -23,32 +23,26 @@ from app.crud import ai_job as ai_job_crud
 from app.crud import comment as comment_crud
 from app.crud import game as game_crud
 from app.db import AiJob, Game, User
-from app.services.ai_access import can_use_ai
+from app.services.ai_access import charged_organization_id, read_allowance
 from app.services.ai_comment_material import build_material
-from app.services.game_sheet import read_game_sheet
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class AiCommentState:
-    """ゲームの画面に出す、自動の AI コメントの進み具合。"""
+    """ゲームの画面に出す、頼んだ AI コメントの進み具合。"""
 
     status: AiJobStatus | None
     can_request: bool
+    funding: AiFunding | None
+    free_remaining: int
+    raises_to_usd: int | None
+    limit_reached: bool
 
 
-def _fingerprint(game: Game) -> str:
-    sheet = read_game_sheet(game).model_dump_json(exclude={"ai_comment", "client_key"})
-    return sha256(sheet.encode()).hexdigest()
-
-
-def _is_commentable(s: Session, user: User, game: Game) -> bool:
-    """自動で書いてよいゲームか。本人が AI に頼んで書かせたコメントは上書きしない。"""
-    return (
-        any(end.points for round_ in game.rounds for end in round_.ends)
-        and (game.ai_comment is None or game.ai_comment.is_auto)
-        and can_use_ai(s, user)
+def _is_commentable(game: Game) -> bool:
+    """こちらで書いてよいゲームか。本人の AI がトークンで書いたコメントは上書きしない。"""
+    return any(end.points for round_ in game.rounds for end in round_.ends) and (
+        game.ai_comment is None or game.ai_comment.is_auto
     )
 
 
@@ -62,68 +56,46 @@ def _has_quota(s: Session, user: User, now: datetime) -> bool:
     return written < MAX_JOBS_PER_DAY
 
 
-def enqueue_on_finish(s: Session, user: User, game: Game, now: datetime) -> None:
-    """ゲームを終えたときに仕事を積む。書かなくてよいときは何もしない。
-
-    game は記録を丸ごと読み込んだもの。
-    """
-    if not _is_commentable(s, user, game):
-        return
-    fingerprint = _fingerprint(game)
-    latest = ai_job_crud.get_latest_ai_job(s, game.id)
-    if latest is not None and latest.status != AiJobStatus.FAILED:
-        # 書いたのに無いのは、本人が消したから。勝手に書き直さない
-        deleted = latest.status == AiJobStatus.DONE and game.ai_comment is None
-        if deleted or latest.fingerprint == fingerprint:
-            return
-        if latest.status == AiJobStatus.PENDING:
-            # 材料は worker に渡すときに作るので、待っている仕事がそのまま新しい記録で書く
-            latest.fingerprint = fingerprint
-            s.flush()
-            return
-    if not _has_quota(s, user, now):
-        logger.warning(f"user {user.id} の今日の AI コメントは上限に達した")
-        return
-    ai_job_crud.add_pending_ai_job(
-        s,
-        user.id,
-        now,
-        game_id=game.id,
-        fingerprint=fingerprint,
-    )
-
-
 def read_state(s: Session, user: User, game: Game, now: datetime) -> AiCommentState:
     latest = ai_job_crud.get_latest_ai_job(s, game.id)
     status = None if latest is None else AiJobStatus(latest.status)
+    allowance = read_allowance(s, user, now)
+    is_commentable = _is_commentable(game)
     return AiCommentState(
         status=status,
         can_request=(
             status not in UNFINISHED_STATUSES
-            and _is_commentable(s, user, game)
+            and is_commentable
+            and allowance.can_use
             and _has_quota(s, user, now)
         ),
+        funding=allowance.funding,
+        free_remaining=allowance.free_remaining,
+        raises_to_usd=allowance.raises_to_usd,
+        limit_reached=is_commentable and allowance.limit_reached,
     )
 
 
 def request_comment(s: Session, user: User, game: Game, now: datetime) -> bool:
     """本人が画面から頼む(書き直しを含む)。今は頼めなければ False。"""
-    if not read_state(s, user, game, now).can_request:
+    state = read_state(s, user, game, now)
+    if not state.can_request or state.funding is None:
         return False
     ai_job_crud.add_pending_ai_job(
         s,
         user.id,
         now,
+        funding=state.funding,
+        organization_id=charged_organization_id(user, state.funding),
         game_id=game.id,
-        fingerprint=_fingerprint(game),
     )
     return True
 
 
 def _commentable_game(s: Session, job: AiJob) -> Game | None:
-    """積んだあとに、消した・設定を切った・別の AI が書いたゲームなら None。"""
+    """積んだあとに、消した・別の AI が書いたゲームなら None。"""
     game = None if job.game_id is None else game_crud.get_game_sheet(s, job.game_id)
-    if game is None or not _is_commentable(s, s.get_one(User, job.user_id), game):
+    if game is None or not _is_commentable(game):
         return None
     return game
 
@@ -143,7 +115,10 @@ def build_job_material(s: Session, job: AiJob) -> str | None:
     return build_material(game, history)
 
 
-def save_written(s: Session, job: AiJob, body: str) -> None:
+def save_written(s: Session, job: AiJob, body: str) -> bool:
+    """書いたものを残す。もう要らなくなっていれば捨てて False。"""
     game = _commentable_game(s, job)
-    if game is not None:
-        comment_crud.save_game_ai_comment(s, game, body, AUTO_COMMENT_AUTHOR, is_auto=True)
+    if game is None:
+        return False
+    comment_crud.save_game_ai_comment(s, game, body, AUTO_COMMENT_AUTHOR, is_auto=True)
+    return True

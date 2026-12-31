@@ -95,6 +95,9 @@ export const support: typeof ja = {
     kinds: (comments: number, menus: number) => `AI comments ${comments}, today's menus ${menus}`,
     unpriced: (n: number) => `${n} ${n === 1 ? "call" : "calls"} to models with no known price are not included`,
     deletedUser: "Deleted accounts",
+    invoices: "Closed bills",
+    invoiceParts: (users: number, uses: number) =>
+      `${users} ${users === 1 ? "person" : "people"}, ${uses} ${uses === 1 ? "use" : "uses"}`,
     userId: (id: number) => `(id ${id})`,
   },
   announcements: {

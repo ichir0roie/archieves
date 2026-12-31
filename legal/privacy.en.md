@@ -11,6 +11,8 @@ The operator of Archieves (the "Service"; the "Operator") handles your informati
 - What you record: scores, where your arrows landed, comments and diary entries
 - What you send through Feedback: the message and the email address you give for a reply
 - AI usage: when AI was used, for what, the amount of text, the cost, and the user it was for
+- AI subscription (only if you subscribe): when you subscribed and canceled, the limit you chose, and the number of uses and bill for each month
+- Tips (only if you add one): when and how much
 - Error information: the screen, the request and the error that occurred, and the user who was signed in at the time
 - Stored on your device: settings such as language and menu position, and records you are entering but have not sent yet. These stay in your browser and are not sent to the Operator
 - Information that keeps you signed in (cookies and tokens)
@@ -49,7 +51,7 @@ Only if you agree under "Using AI" on the Settings screen, we send the following
 - To: Anthropic, PBC (United States of America), which provides the AI Claude. It handles the information under [Anthropic's Privacy Policy](https://www.anthropic.com/legal/privacy) and its commercial terms
 - What we send: your game records (scores, arrow positions, dates, places, weather, bow type and so on), comments, diary entries, practice goals, and comments AI wrote before
 - What we do not send: your name, nickname, email address and affiliation. However, anything you wrote in comments and diary entries is sent as it is
-- When: when you finish a game, and when you open Today's menu or ask for a rewrite
+- When: when you ask AI with a button on the screen
 
 You can withdraw your consent on the same screen at any time. After that, nothing more is sent. If you do not agree, you can still use everything except the features that use AI.
 
@@ -77,7 +79,7 @@ You can delete your account and all of your data with "Delete account" on the Se
 
 We keep your information while your account exists. Deleting your account immediately deletes your records, diary entries, comments, feedback and error information along with it. Error information may be deleted once it is no longer needed for fixing bugs.
 
-Only AI usage is kept, to account for costs, in a form that no longer shows whose it was (the link to the user is removed).
+Only AI usage, the monthly bills of subscriptions and the amounts of tips are kept, to account for costs and billing, in a form that no longer shows whose it was (the link to the user is removed).
 
 ## 10. Changes to this policy
 

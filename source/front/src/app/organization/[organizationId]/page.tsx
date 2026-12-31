@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import ExternalLink from "@/components/ExternalLink";
 import BackButton from "@/components/BackButton";
+import OrganizationAiPlan from "@/components/OrganizationAiPlan";
 import OrganizationMembers from "@/components/OrganizationMembers";
 import PageHeader from "@/components/PageHeader";
 import { getOrganization } from "@/lib/api";
@@ -62,7 +63,12 @@ export default function Page() {
         </section>
       )}
 
-      {organization && <OrganizationMembers organizationId={organization.id} />}
+      {organization && (
+        <>
+          <OrganizationMembers organizationId={organization.id} />
+          <OrganizationAiPlan organizationId={organization.id} />
+        </>
+      )}
       <BackButton />
     </div>
   );

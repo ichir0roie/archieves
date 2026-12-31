@@ -13,6 +13,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.ai_billing import AI_FUNDING_MAX_LENGTH, AiFunding
 from app.core.ai_jobs import (
     AI_JOB_ERROR_MAX_LENGTH,
     AI_JOB_STATUS_MAX_LENGTH,
@@ -62,9 +63,6 @@ class AiJob(TimestampMixin, Base):
     )
     # 日本時間の日付
     menu_date: Mapped[date | None] = mapped_column(Date, default=None)
-    # 頼んだ時のゲームの記録の sha256。同じ中身で終了し直しても、もう一度は書かせない。
-    # メニューは本人が頼んだときだけ書くので、持たない
-    fingerprint: Mapped[str | None] = mapped_column(String(64), default=None)
     status: Mapped[str] = mapped_column(
         String(AI_JOB_STATUS_MAX_LENGTH), default=AiJobStatus.PENDING
     )
@@ -72,6 +70,15 @@ class AiJob(TimestampMixin, Base):
     # この時刻を過ぎたら worker に渡してよい。待っている仕事は試す時刻、渡した仕事は持ち時間の終わり
     available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(String(AI_JOB_ERROR_MAX_LENGTH), default=None)
+
+    # 費用を何でまかなうか。積むときに決め、worker に渡すときに決め直す
+    funding: Mapped[str] = mapped_column(
+        String(AI_FUNDING_MAX_LENGTH), default=AiFunding.COMPLIMENTARY
+    )
+    # organization のときの、払う組織
+    organization_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("organizations.id", ondelete="SET NULL"), default=None
+    )
 
     @property
     def kind(self) -> AiJobKind:

@@ -63,8 +63,6 @@ class GameSheetWrite(GameWriteFields):
     match_id: str | None = None
     comment: str | None = Field(default=None, max_length=MAX_COMMENT_LENGTH)
     rounds: list[RoundSheetWrite] = Field(default=[], max_length=_MAX_ITEMS)
-    # 入力を終えた(途中の保存ではない)。AI コメントを自動で書かせるきっかけにする
-    finished: bool = False
 
 
 class EndSheetRead(ResponseModel):

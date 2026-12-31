@@ -3,6 +3,7 @@ from decimal import Decimal
 from sqlalchemy import BigInteger, Boolean, ForeignKey, Index, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.ai_billing import AI_FUNDING_MAX_LENGTH, AiFunding
 from app.core.ai_jobs import AI_JOB_KIND_MAX_LENGTH
 from app.core.ai_prices import MODEL_NAME_MAX_LENGTH
 from app.db.base_class import Base, TimestampMixin
@@ -34,3 +35,11 @@ class AiUsage(TimestampMixin, Base):
     cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 6), default=None)
     # 書いたものを使えたか
     succeeded: Mapped[bool] = mapped_column(Boolean)
+    # 費用を何でまかなったか
+    funding: Mapped[str] = mapped_column(
+        String(AI_FUNDING_MAX_LENGTH), default=AiFunding.COMPLIMENTARY
+    )
+    # organization のときの、払う組織
+    organization_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("organizations.id", ondelete="SET NULL"), index=True, default=None
+    )

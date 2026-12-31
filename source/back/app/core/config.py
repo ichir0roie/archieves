@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     # 空なら確かめない(手元・テスト)。本番では必ず渡す
     API_KEYS: str = ""
 
+    # AI の利用のサブスク(app/services/ai_billing.py)を受け付ける。支払いのサービスに繋ぐまで、
+    # 本番では True にしない(払ってもらえないまま使わせてしまう)。False でも無料枠は使える
+    BILLING_ENABLED: bool = False
+
     # Cognito user pool backing authentication. Endpoints that depend on
     # app.core.security.get_current_user verify the bearer token against
     # this pool's JWKS, matching all_diary_backend's auth approach.

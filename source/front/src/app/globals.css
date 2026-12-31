@@ -70,7 +70,7 @@ h2 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
 
 /* ---- 入力 ---- */
 input, select, textarea, button { font: inherit; color: inherit; }
-input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="email"], input[type="date"], select, textarea {
+input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="email"], input[type="date"], input[type="month"], select, textarea {
   width: 100%; padding: 0.55rem 0.65rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
 }
 textarea { min-height: 8rem; resize: vertical; line-height: 1.7; }
@@ -239,7 +239,7 @@ main { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior
 .TodayMenuLink { display: flex; flex-direction: column; gap: 0.2rem; color: var(--ink); border: 2px solid var(--accent); text-align: center; }
 .TodayMenuLink:hover { text-decoration: none; filter: brightness(1.03); }
 .TodayMenuLink .title { font-size: 1.1rem; font-weight: 700; }
-.TodayMenu p { margin: 0; }
+.TodayMenu p, .AiConsent p, .AiPlan p, .TipPanel p { margin: 0; }
 
 /* ホームの行き先のボタン。2 列に並べる */
 .HomeMenu { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -739,6 +739,17 @@ a.match-card:active { background: color-mix(in srgb, var(--accent) 6%, var(--pan
 .qr-scanner-frame { position: absolute; inset: 15%; border: 3px solid rgba(255, 255, 255, 0.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35); pointer-events: none; }
 
 /* AI の費用(app/admin/ai-usage) */
+.amounts { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; }
+.amounts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.amounts dt { color: var(--muted); }
+.amounts dd { margin: 0; text-align: right; }
+.amounts .total { font-size: 1.4rem; font-weight: 700; }
+.amounts .balance { border-top: 1px solid var(--line); padding-top: 0.35rem; }
+.AiPlanTiers > button { flex-shrink: 0; }
+.AiPlanTiers > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 700; }
+.TipAmounts { display: flex; gap: 0.5rem; }
+.TipAmounts > button { flex: 1; padding-inline: 0; }
+.AiPlanTerms { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; padding-left: 1.2rem; }
 .AiUsageTotal .cost { font-size: 1.8rem; font-weight: 700; }
 .AiUsageMonths > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 700; }
 

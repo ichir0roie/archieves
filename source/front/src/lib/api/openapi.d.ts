@@ -172,6 +172,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/ai/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save My Ai Subscription
+         * @description 本人のサブスクを申し込む・上限を変える・解約を取り消す。
+         */
+        put: operations["save_my_ai_subscription_api_v1_users_me_ai_subscription_put"];
+        post?: never;
+        /**
+         * Cancel My Ai Subscription
+         * @description 今月の終わりで解約する。
+         */
+        delete: operations["cancel_my_ai_subscription_api_v1_users_me_ai_subscription_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/ai-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Organization Ai Subscription
+         * @description 組織のサブスクと請求。だれがいくら使ったかは載せない。
+         */
+        get: operations["get_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_get"];
+        /**
+         * Save Organization Ai Subscription
+         * @description 組織のサブスクを申し込む・上限を変える・解約を取り消す。
+         */
+        put: operations["save_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_put"];
+        post?: never;
+        /** Cancel Organization Ai Subscription */
+        delete: operations["cancel_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/ai-usage": {
         parameters: {
             query?: never;
@@ -991,7 +1040,7 @@ export interface paths {
         };
         /**
          * Get Game Ai Comment State
-         * @description 自動の AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。
+         * @description 画面から頼んだ AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。
          */
         get: operations["get_game_ai_comment_state_api_v1_games__game_id__ai_comment_state_get"];
         put?: never;
@@ -1200,6 +1249,63 @@ export interface paths {
         get: operations["get_point_score_statistics_api_v1_statistics_points_summary_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Finances
+         * @description 運営の収支。管理者が費用を入れた月だけを、利用者みんなに見せる。
+         */
+        get: operations["get_finances_api_v1_finances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/finances/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Monthly Cost
+         * @description 終わった月の費用を入れて(直して)、収支を公開する。
+         */
+        put: operations["save_monthly_cost_api_v1_admin_finances__month__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/tips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add My Tip */
+        post: operations["add_my_tip_api_v1_users_me_tips_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1698,6 +1804,21 @@ export interface components {
              */
             expires_at: string;
         };
+        /** AdminAiInvoiceRead */
+        AdminAiInvoiceRead: {
+            /** Month */
+            month: string;
+            /** User Count */
+            user_count: number;
+            /** Uses */
+            uses: number;
+            /** Total Usd */
+            total_usd: number;
+            /** User Name */
+            user_name: string | null;
+            /** Organization Name */
+            organization_name: string | null;
+        };
         /**
          * AdminErrorReportRead
          * @description 管理者が見るエラー。登録の前の利用者からのものは利用者の欄が空。
@@ -1794,6 +1915,15 @@ export interface components {
             /** Organization Requests */
             organization_requests: number;
         };
+        /** AiBillingRead */
+        AiBillingRead: {
+            /** Accepts Subscription */
+            accepts_subscription: boolean;
+            price: components["schemas"]["AiPriceRead"];
+            plan: components["schemas"]["AiPlanRead"] | null;
+            /** Invoices */
+            invoices: components["schemas"]["AiInvoiceRead"][];
+        };
         /**
          * AiCommentRead
          * @description AI がゲームに付けた指摘・改善点。author は書いたトークンの名前。
@@ -1813,12 +1943,19 @@ export interface components {
         };
         /**
          * AiCommentStateRead
-         * @description 自動の AI コメントの進み具合。
+         * @description 画面から頼んだ AI コメントの進み具合。
          */
         AiCommentStateRead: {
             status: components["schemas"]["AiJobStatus"] | null;
             /** Can Request */
             can_request: boolean;
+            funding: components["schemas"]["AiFunding"] | null;
+            /** Free Remaining */
+            free_remaining: number;
+            /** Raises To Usd */
+            raises_to_usd: number | null;
+            /** Limit Reached */
+            limit_reached: boolean;
         };
         /** AiCommentWrite */
         AiCommentWrite: {
@@ -1826,24 +1963,127 @@ export interface components {
             body: string;
         };
         /**
+         * AiFunding
+         * @description AI の利用の費用を、何でまかなうか。
+         * @enum {string}
+         */
+        AiFunding: "complimentary" | "free" | "organization" | "subscription";
+        /** AiInvoiceRead */
+        AiInvoiceRead: {
+            /** Month */
+            month: string;
+            /** User Count */
+            user_count: number;
+            /** Uses */
+            uses: number;
+            /** Total Usd */
+            total_usd: number;
+        };
+        /**
          * AiJobStatus
          * @enum {string}
          */
         AiJobStatus: "pending" | "running" | "done" | "failed";
         /**
+         * AiPlanRead
+         * @description 今月のサブスク。額はドル。
+         */
+        AiPlanRead: {
+            /** Month */
+            month: string;
+            /** User Count */
+            user_count: number;
+            /** Uses */
+            uses: number;
+            /** Max Usd */
+            max_usd: number;
+            /** Total Usd */
+            total_usd: number;
+            /** Is Ending */
+            is_ending: boolean;
+        };
+        /**
+         * AiPriceRead
+         * @description 料金。額はドル。
+         */
+        AiPriceRead: {
+            /**
+             * Free Uses
+             * @default 10
+             */
+            free_uses: number;
+            /**
+             * Tiers
+             * @default [
+             *       {
+             *         "max_uses": 15,
+             *         "monthly_usd": 1
+             *       },
+             *       {
+             *         "max_uses": 30,
+             *         "monthly_usd": 2
+             *       },
+             *       {
+             *         "max_uses": 60,
+             *         "monthly_usd": 3
+             *       },
+             *       {
+             *         "max_uses": 100,
+             *         "monthly_usd": 4
+             *       },
+             *       {
+             *         "monthly_usd": 5
+             *       }
+             *     ]
+             */
+            tiers: components["schemas"]["AiPriceTierRead"][];
+            /**
+             * Max Comments Per Day
+             * @default 10
+             */
+            max_comments_per_day: number;
+            /**
+             * Max Menus Per Day
+             * @default 3
+             */
+            max_menus_per_day: number;
+        };
+        /** AiPriceTierRead */
+        AiPriceTierRead: {
+            /** Max Uses */
+            max_uses: number | null;
+            /** Monthly Usd */
+            monthly_usd: number;
+        };
+        /**
          * AiSettingRead
          * @description AI の利用(こちらの費用で Claude に書かせるもの)の、本人の状態。
          */
         AiSettingRead: {
-            /** Available */
-            available: boolean;
             /** Consented */
             consented: boolean;
+            /** Complimentary */
+            complimentary: boolean;
+            /** Free Limit */
+            free_limit: number;
+            /** Free Remaining */
+            free_remaining: number;
+            /** Organization Subscribes */
+            organization_subscribes: boolean;
+            billing: components["schemas"]["AiBillingRead"];
         };
         /** AiSettingWrite */
         AiSettingWrite: {
             /** Consented */
             consented: boolean;
+        };
+        /**
+         * AiSubscriptionWrite
+         * @description 申し込む・上限を変える・解約を取り消す。
+         */
+        AiSubscriptionWrite: {
+            /** Max Usd */
+            max_usd: number;
         };
         /** AiUsageByUser */
         AiUsageByUser: {
@@ -1896,6 +2136,8 @@ export interface components {
             months: components["schemas"]["AiUsageMonth"][];
             /** Users */
             users: components["schemas"]["AiUsageByUser"][];
+            /** Invoices */
+            invoices: components["schemas"]["AdminAiInvoiceRead"][];
         };
         /**
          * AnalysisCondition
@@ -2290,6 +2532,15 @@ export interface components {
             /** Reply */
             reply: string;
         };
+        /** FinancesRead */
+        FinancesRead: {
+            /** Months */
+            months: components["schemas"]["MonthlyFinanceRead"][];
+            /** Accepts Tips */
+            accepts_tips: boolean;
+            /** My Tip Usd */
+            my_tip_usd: number;
+        };
         /** GameCommentRead */
         GameCommentRead: {
             /** Body */
@@ -2522,11 +2773,6 @@ export interface components {
              * @default []
              */
             rounds: components["schemas"]["RoundSheetWrite"][];
-            /**
-             * Finished
-             * @default false
-             */
-            finished: boolean;
         };
         /** GameUpdate */
         GameUpdate: {
@@ -2734,6 +2980,37 @@ export interface components {
             ranking_visibility: components["schemas"]["Visibility"];
             score_visibility: components["schemas"]["Visibility"];
             diary_visibility: components["schemas"]["Visibility"];
+        };
+        /** MonthlyCostWrite */
+        MonthlyCostWrite: {
+            /** Aws Usd */
+            aws_usd: number | string;
+            /** Fee Usd */
+            fee_usd: number | string;
+            /** Maintenance Usd */
+            maintenance_usd: number | string;
+        };
+        /**
+         * MonthlyFinanceRead
+         * @description 一か月の収支(ドル)。
+         */
+        MonthlyFinanceRead: {
+            /** Month */
+            month: string;
+            /** Subscription Usd */
+            subscription_usd: number;
+            /** Tip Usd */
+            tip_usd: number;
+            /** Ai Usd */
+            ai_usd: number;
+            /** Aws Usd */
+            aws_usd: number;
+            /** Fee Usd */
+            fee_usd: number;
+            /** Maintenance Usd */
+            maintenance_usd: number;
+            /** Balance Usd */
+            balance_usd: number;
         };
         /** MyOrganizationRead */
         MyOrganizationRead: {
@@ -3331,6 +3608,11 @@ export interface components {
              */
             recorded_on: string;
         };
+        /** TipWrite */
+        TipWrite: {
+            /** Amount Usd */
+            amount_usd: number;
+        };
         /**
          * TodayMenuRead
          * @description AI が書いた、その日の練習の目標・注意点。author は書いたトークンの名前。
@@ -3367,6 +3649,13 @@ export interface components {
             can_request: boolean;
             /** Needs Consent */
             needs_consent: boolean;
+            funding: components["schemas"]["AiFunding"] | null;
+            /** Free Remaining */
+            free_remaining: number;
+            /** Raises To Usd */
+            raises_to_usd: number | null;
+            /** Limit Reached */
+            limit_reached: boolean;
         };
         /** TodayMenuWrite */
         TodayMenuWrite: {
@@ -3767,6 +4056,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiSettingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_my_ai_subscription_api_v1_users_me_ai_subscription_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSubscriptionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_my_ai_subscription_api_v1_users_me_ai_subscription_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingRead"];
+                };
+            };
+        };
+    };
+    get_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiBillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSubscriptionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiBillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiBillingRead"];
                 };
             };
             /** @description Validation Error */
@@ -6278,6 +6717,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScoreStatistics"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_finances_api_v1_finances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancesRead"];
+                };
+            };
+        };
+    };
+    save_monthly_cost_api_v1_admin_finances__month__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonthlyCostWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_my_tip_api_v1_users_me_tips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TipWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancesRead"];
                 };
             };
             /** @description Validation Error */

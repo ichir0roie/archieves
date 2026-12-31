@@ -4,6 +4,7 @@
 
 from app.db.base_class import Base  # noqa: F401
 from app.db.models.access_token_model import AccessToken  # noqa: F401
+from app.db.models.ai_billing_model import AiInvoice, AiSubscription  # noqa: F401
 from app.db.models.ai_job_model import AiJob  # noqa: F401
 from app.db.models.ai_usage_model import AiUsage  # noqa: F401
 from app.db.models.comment_model import (  # noqa: F401
@@ -13,6 +14,7 @@ from app.db.models.comment_model import (  # noqa: F401
     RoundComment,
 )
 from app.db.models.diary_model import Diary  # noqa: F401
+from app.db.models.finance_model import MonthlyCost, Tip  # noqa: F401
 from app.db.models.game_model import End, Game, Point, Round  # noqa: F401
 from app.db.models.match_model import Match  # noqa: F401
 from app.db.models.photo_model import EndPhoto  # noqa: F401

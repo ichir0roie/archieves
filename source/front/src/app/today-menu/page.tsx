@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import AiFundingNote from "@/components/AiFundingNote";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import BackButton from "@/components/BackButton";
 import PageHeader from "@/components/PageHeader";
@@ -10,8 +11,8 @@ import { useT } from "@/lib/text";
 
 /**
  * 今日のメニュー。直近の練習と日記から AI が書いた、今日の目標と気をつけること。
- * AI の利用を開けてあって同意した人には、開いたときに API が書かせる(同意がまだなら、設定の画面へ案内する)。ほかの人には、本人の AI がトークン(MCP)で書いたものを出し、
- * まだ無ければその頼み方を出す
+ * AI の利用に同意した人は、ボタンで API に書かせる。同意がまだなら、
+ * 設定の画面へ案内する。画面から頼めない人には、本人の AI がトークン(MCP)で書く頼み方も出す
  */
 export default function Page() {
   const T = useT();
@@ -56,15 +57,17 @@ export default function Page() {
             </p>
           )}
           {failed && <p className="muted small">{T.todayMenu.failed}</p>}
+          {!menu && !writing && !failed && <p>{T.todayMenu.empty}</p>}
           {needsConsent && (
             <div className="TodayMenuConsent stack tight">
               <p>{T.todayMenu.needsConsent}</p>
+              <AiFundingNote state={state} />
               <Link href="/settings#ai">{T.todayMenu.openConsent}</Link>
             </div>
           )}
-          {!menu && !writing && !canRequest && !needsConsent && (
+          {!menu && !writing && state.limit_reached && <AiFundingNote state={state} />}
+          {!menu && !writing && !canRequest && (
             <div className="TodayMenuHowTo stack tight">
-              <p>{T.todayMenu.empty}</p>
               <p className="muted small">{T.todayMenu.howTo}</p>
               <Link href="/settings">{T.todayMenu.openSettings}</Link>
             </div>
@@ -78,6 +81,7 @@ export default function Page() {
               {menu ? T.todayMenu.rewrite : T.todayMenu.write}
             </button>
           )}
+          {canRequest && <AiFundingNote state={state} />}
         </section>
       )}
       <BackButton />

@@ -43,7 +43,7 @@ class Organization(TimestampMixin, Base):
         BigInteger, ForeignKey("organizations.id", ondelete="SET NULL"), index=True, default=None
     )
 
-    # 所属の人みんなに AI の利用(services/ai_access.py)を開ける。下の組織には及ばない。
+    # 所属の人みんなに AI の利用(services/ai_access.py)を無料で開ける。下の組織には及ばない。
     # 管理者だけが変える
     ai_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
@@ -103,8 +103,9 @@ class User(TimestampMixin, Base):
     # 直に INSERT しても埋まるよう、既定は db の側にも置く
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
-    # AI の利用(services/ai_access.py)を、この人に開ける。画面からは変えられず、is_admin と同じく
-    # db の行を直に書き換える。所属の人みんなに開けるなら organizations.ai_enabled
+    # AI の利用(services/ai_access.py)を、この人に無料で開ける(回数を数えない)。
+    # 画面からは変えられず、is_admin と同じく db の行を直に書き換える。
+    # 所属の人みんなに開けるなら organizations.ai_enabled
     ai_comment_enabled: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default=false()
     )

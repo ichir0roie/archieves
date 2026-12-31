@@ -11,6 +11,10 @@ type State = {
   status: string | null;
   can_request: boolean;
   needs_consent: boolean;
+  funding: string | null;
+  free_remaining: number;
+  raises_to_usd: number | null;
+  limit_reached: boolean;
 };
 
 const NO_MENU: State = {
@@ -19,6 +23,22 @@ const NO_MENU: State = {
   status: null,
   can_request: false,
   needs_consent: false,
+  funding: "free",
+  free_remaining: 10,
+  raises_to_usd: null,
+  limit_reached: false,
+};
+
+const NO_BILLING = {
+  accepts_subscription: false,
+  price: {
+    free_uses: 10,
+    tiers: [{ max_uses: null, monthly_usd: 1 }],
+    max_comments_per_day: 10,
+    max_menus_per_day: 3,
+  },
+  plan: null,
+  invoices: [],
 };
 
 /** 応答を差し替える。返した state を書き換えると、次に読んだときから変わる */
@@ -66,7 +86,7 @@ test("本人の AI がトークン(MCP)で書いたメニューを、ホーム�
   }
 });
 
-test("AI の利用を開けていない人には、頼むボタンを出さず、自分の AI への頼み方を出す", async ({ page }) => {
+test("画面から頼めない人には、頼むボタンを出さず、自分の AI への頼み方を出す", async ({ page }) => {
   await ensureRegistered(page);
   const mock = await mockTodayMenu(page, {});
 
@@ -78,20 +98,26 @@ test("AI の利用を開けていない人には、頼むボタンを出さず�
   expect(mock.requests).toBe(0);
 });
 
-test("AI の利用を開けてあっても、同意がまだなら書かせず、設定へ案内する", async ({ page }) => {
+test("同意がまだなら書かせず、設定へ案内する", async ({ page }) => {
   await ensureRegistered(page);
   const mock = await mockTodayMenu(page, { needs_consent: true });
   await page.route("**/api/v1/users/me/ai", (route) =>
     route.fulfill({
       json: {
-        available: true,
         consented: route.request().method() === "PUT",
+        complimentary: false,
+        free_limit: 10,
+        free_remaining: 10,
+        organization_subscribes: false,
+        billing: NO_BILLING,
       },
     }),
   );
 
   await page.goto("/today-menu");
-  await expect(page.locator(".TodayMenuHowTo")).toHaveCount(0);
+  await expect(page.locator(".TodayMenuConsent")).toContainText("あと 10 回");
+  // 自分の AI に頼む分には、同意は要らない
+  await expect(page.locator(".TodayMenuHowTo")).toBeVisible();
   expect(mock.requests).toBe(0);
 
   await page.locator(".TodayMenuConsent").getByRole("link").click();
@@ -101,12 +127,19 @@ test("AI の利用を開けてあっても、同意がまだなら書かせず�
   await expect(consent.getByRole("button", { name: "同意を取り消す" })).toBeVisible();
 });
 
-test("AI の利用を開けてある人が開くと、そのまま書かせ、書けたら開き直さなくても出る", async ({ page }) => {
+test("無料で開けてある人でも、開いただけでは書かせず、ボタンで頼むと、開き直さなくても出る", async ({ page }) => {
   await ensureRegistered(page);
-  const mock = await mockTodayMenu(page, { can_request: true });
+  const mock = await mockTodayMenu(page, { can_request: true, funding: "complimentary" });
 
   await page.goto("/today-menu");
   const panel = page.locator(".TodayMenu");
+  const write = panel.getByRole("button", { name: "AI に書いてもらう" });
+  await expect(write).toBeVisible();
+  // 回数を数えない人には、残りを出さない
+  await expect(panel.locator(".AiFundingNote")).toHaveCount(0);
+  expect(mock.requests).toBe(0);
+
+  await write.click();
   await expect(panel.getByRole("status")).toContainText("AI が今日のメニューを書いています");
   await expect(panel.locator(".TodayMenuHowTo")).toHaveCount(0);
 
@@ -114,19 +147,54 @@ test("AI の利用を開けてある人が開くと、そのまま書かせ、�
     ...mock.state,
     menu: {
       menu_date: NO_MENU.menu_date,
-      body: "自動の本文",
+      body: "頼んだ本文",
       author: "Claude",
       updated_at: "2026-01-05T00:00:00Z",
     },
     status: "done",
     can_request: true,
   };
-  await expect(panel.locator(".TodayMenuText")).toHaveText("自動の本文");
+  await expect(panel.locator(".TodayMenuText")).toHaveText("頼んだ本文");
   await expect(panel.getByRole("status")).toHaveCount(0);
 
   await panel.getByRole("button", { name: "書き直してもらう" }).click();
   await expect(panel.getByRole("status")).toContainText("AI が書き直しています");
-  await expect(panel.locator(".TodayMenuText")).toHaveText("自動の本文");
+  await expect(panel.locator(".TodayMenuText")).toHaveText("頼んだ本文");
+});
+
+test("無料枠の人には、残りの回数を添えたボタンを出す", async ({ page }) => {
+  await ensureRegistered(page);
+  const mock = await mockTodayMenu(page, { can_request: true, free_remaining: 4 });
+
+  await page.goto("/today-menu");
+  await expect(page.locator(".AiFundingNote")).toContainText("あと 4 回");
+  await expect(page.getByRole("button", { name: "AI に書いてもらう" })).toBeVisible();
+  expect(mock.requests).toBe(0);
+});
+
+test("次の一回で月額が上がる人には、頼む前にその額を知らせる", async ({ page }) => {
+  await ensureRegistered(page);
+  await mockTodayMenu(page, {
+    can_request: true,
+    funding: "subscription",
+    free_remaining: 0,
+    raises_to_usd: 2,
+  });
+
+  await page.goto("/today-menu");
+  await expect(page.locator(".AiFundingNote")).toContainText("今月の月額が $2 になります");
+  await expect(page.getByRole("button", { name: "AI に書いてもらう" })).toBeVisible();
+});
+
+test("使える分を使い切ったら、ボタンの代わりに設定への案内を出す", async ({ page }) => {
+  await ensureRegistered(page);
+  await mockTodayMenu(page, { funding: null, free_remaining: 0, limit_reached: true });
+
+  await page.goto("/today-menu");
+  const panel = page.locator(".TodayMenu");
+  await expect(panel.locator(".AiLimitReached")).toContainText("使い切りました");
+  await expect(panel.locator(".AiLimitReached").getByRole("link")).toHaveAttribute("href", "/settings#ai");
+  await expect(panel.getByRole("button")).toHaveCount(0);
 });
 
 test("書けなかったときは、開いただけでは頼み直さず、ボタンで頼み直せる", async ({ page }) => {

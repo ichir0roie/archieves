@@ -266,6 +266,8 @@ def run() -> WorkerResult:
         call_api(f"/ai-jobs/{job['id']}/result", comment.model_dump())
         logger.info(f"job {job['id']}: {comment.usages}")
         result.written += 1
+    # VPC の中には決まった時刻に動くものが無いので、毎分起きるこの関数が、月の締めも頼む
+    call_api("/ai-invoices/close", {})
     return result
 
 

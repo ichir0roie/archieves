@@ -579,6 +579,242 @@
         ]
       }
     },
+    "/api/v1/users/me/ai/subscription": {
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Save My Ai Subscription",
+        "description": "本人のサブスクを申し込む・上限を変える・解約を取り消す。",
+        "operationId": "save_my_ai_subscription_api_v1_users_me_ai_subscription_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSubscriptionWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Cancel My Ai Subscription",
+        "description": "今月の終わりで解約する。",
+        "operationId": "cancel_my_ai_subscription_api_v1_users_me_ai_subscription_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/ai-subscription": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Get Organization Ai Subscription",
+        "description": "組織のサブスクと請求。だれがいくら使ったかは載せない。",
+        "operationId": "get_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiBillingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Save Organization Ai Subscription",
+        "description": "組織のサブスクを申し込む・上限を変える・解約を取り消す。",
+        "operationId": "save_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_put",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSubscriptionWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiBillingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Cancel Organization Ai Subscription",
+        "operationId": "cancel_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiBillingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/ai-usage": {
       "get": {
         "tags": [
@@ -4271,7 +4507,7 @@
           "comments"
         ],
         "summary": "Get Game Ai Comment State",
-        "description": "自動の AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。",
+        "description": "画面から頼んだ AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。",
         "operationId": "get_game_ai_comment_state_api_v1_games__game_id__ai_comment_state_get",
         "security": [
           {
@@ -5998,6 +6234,147 @@
         }
       }
     },
+    "/api/v1/finances": {
+      "get": {
+        "tags": [
+          "finances"
+        ],
+        "summary": "Get Finances",
+        "description": "運営の収支。管理者が費用を入れた月だけを、利用者みんなに見せる。",
+        "operationId": "get_finances_api_v1_finances_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancesRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/finances/{month}": {
+      "put": {
+        "tags": [
+          "finances"
+        ],
+        "summary": "Save Monthly Cost",
+        "description": "終わった月の費用を入れて(直して)、収支を公開する。",
+        "operationId": "save_monthly_cost_api_v1_admin_finances__month__put",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonthlyCostWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancesRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/tips": {
+      "post": {
+        "tags": [
+          "finances"
+        ],
+        "summary": "Add My Tip",
+        "operationId": "add_my_tip_api_v1_users_me_tips_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancesRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/feedbacks": {
       "get": {
         "tags": [
@@ -7284,6 +7661,58 @@
         ],
         "title": "AccessTokenRead"
       },
+      "AdminAiInvoiceRead": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "user_count": {
+            "type": "integer",
+            "title": "User Count"
+          },
+          "uses": {
+            "type": "integer",
+            "title": "Uses"
+          },
+          "total_usd": {
+            "type": "integer",
+            "title": "Total Usd"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "user_count",
+          "uses",
+          "total_usd",
+          "user_name",
+          "organization_name"
+        ],
+        "title": "AdminAiInvoiceRead"
+      },
       "AdminErrorReportRead": {
         "properties": {
           "id": {
@@ -7604,6 +8033,42 @@
         "title": "AdminPendingCounts",
         "description": "管理者が片付けるものの件数。ホームと意見の確認ページに出す。"
       },
+      "AiBillingRead": {
+        "properties": {
+          "accepts_subscription": {
+            "type": "boolean",
+            "title": "Accepts Subscription"
+          },
+          "price": {
+            "$ref": "#/components/schemas/AiPriceRead"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiPlanRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/AiInvoiceRead"
+            },
+            "type": "array",
+            "title": "Invoices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accepts_subscription",
+          "price",
+          "plan",
+          "invoices"
+        ],
+        "title": "AiBillingRead"
+      },
       "AiCommentRead": {
         "properties": {
           "game_id": {
@@ -7649,15 +8114,48 @@
           "can_request": {
             "type": "boolean",
             "title": "Can Request"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiFunding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "free_remaining": {
+            "type": "integer",
+            "title": "Free Remaining"
+          },
+          "raises_to_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raises To Usd"
+          },
+          "limit_reached": {
+            "type": "boolean",
+            "title": "Limit Reached"
           }
         },
         "type": "object",
         "required": [
           "status",
-          "can_request"
+          "can_request",
+          "funding",
+          "free_remaining",
+          "raises_to_usd",
+          "limit_reached"
         ],
         "title": "AiCommentStateRead",
-        "description": "自動の AI コメントの進み具合。"
+        "description": "画面から頼んだ AI コメントの進み具合。"
       },
       "AiCommentWrite": {
         "properties": {
@@ -7674,6 +8172,45 @@
         ],
         "title": "AiCommentWrite"
       },
+      "AiFunding": {
+        "type": "string",
+        "enum": [
+          "complimentary",
+          "free",
+          "organization",
+          "subscription"
+        ],
+        "title": "AiFunding",
+        "description": "AI の利用の費用を、何でまかなうか。"
+      },
+      "AiInvoiceRead": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "user_count": {
+            "type": "integer",
+            "title": "User Count"
+          },
+          "uses": {
+            "type": "integer",
+            "title": "Uses"
+          },
+          "total_usd": {
+            "type": "integer",
+            "title": "Total Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "user_count",
+          "uses",
+          "total_usd"
+        ],
+        "title": "AiInvoiceRead"
+      },
       "AiJobStatus": {
         "type": "string",
         "enum": [
@@ -7684,21 +8221,160 @@
         ],
         "title": "AiJobStatus"
       },
-      "AiSettingRead": {
+      "AiPlanRead": {
         "properties": {
-          "available": {
-            "type": "boolean",
-            "title": "Available"
+          "month": {
+            "type": "string",
+            "title": "Month"
           },
-          "consented": {
+          "user_count": {
+            "type": "integer",
+            "title": "User Count"
+          },
+          "uses": {
+            "type": "integer",
+            "title": "Uses"
+          },
+          "max_usd": {
+            "type": "integer",
+            "title": "Max Usd"
+          },
+          "total_usd": {
+            "type": "integer",
+            "title": "Total Usd"
+          },
+          "is_ending": {
             "type": "boolean",
-            "title": "Consented"
+            "title": "Is Ending"
           }
         },
         "type": "object",
         "required": [
-          "available",
-          "consented"
+          "month",
+          "user_count",
+          "uses",
+          "max_usd",
+          "total_usd",
+          "is_ending"
+        ],
+        "title": "AiPlanRead",
+        "description": "今月のサブスク。額はドル。"
+      },
+      "AiPriceRead": {
+        "properties": {
+          "free_uses": {
+            "type": "integer",
+            "title": "Free Uses",
+            "default": 10
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/AiPriceTierRead"
+            },
+            "type": "array",
+            "title": "Tiers",
+            "default": [
+              {
+                "max_uses": 15,
+                "monthly_usd": 1
+              },
+              {
+                "max_uses": 30,
+                "monthly_usd": 2
+              },
+              {
+                "max_uses": 60,
+                "monthly_usd": 3
+              },
+              {
+                "max_uses": 100,
+                "monthly_usd": 4
+              },
+              {
+                "monthly_usd": 5
+              }
+            ]
+          },
+          "max_comments_per_day": {
+            "type": "integer",
+            "title": "Max Comments Per Day",
+            "default": 10
+          },
+          "max_menus_per_day": {
+            "type": "integer",
+            "title": "Max Menus Per Day",
+            "default": 3
+          }
+        },
+        "type": "object",
+        "required": [
+          "free_uses",
+          "tiers",
+          "max_comments_per_day",
+          "max_menus_per_day"
+        ],
+        "title": "AiPriceRead",
+        "description": "料金。額はドル。"
+      },
+      "AiPriceTierRead": {
+        "properties": {
+          "max_uses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Uses"
+          },
+          "monthly_usd": {
+            "type": "integer",
+            "title": "Monthly Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_uses",
+          "monthly_usd"
+        ],
+        "title": "AiPriceTierRead"
+      },
+      "AiSettingRead": {
+        "properties": {
+          "consented": {
+            "type": "boolean",
+            "title": "Consented"
+          },
+          "complimentary": {
+            "type": "boolean",
+            "title": "Complimentary"
+          },
+          "free_limit": {
+            "type": "integer",
+            "title": "Free Limit"
+          },
+          "free_remaining": {
+            "type": "integer",
+            "title": "Free Remaining"
+          },
+          "organization_subscribes": {
+            "type": "boolean",
+            "title": "Organization Subscribes"
+          },
+          "billing": {
+            "$ref": "#/components/schemas/AiBillingRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "consented",
+          "complimentary",
+          "free_limit",
+          "free_remaining",
+          "organization_subscribes",
+          "billing"
         ],
         "title": "AiSettingRead",
         "description": "AI の利用(こちらの費用で Claude に書かせるもの)の、本人の状態。"
@@ -7715,6 +8391,22 @@
           "consented"
         ],
         "title": "AiSettingWrite"
+      },
+      "AiSubscriptionWrite": {
+        "properties": {
+          "max_usd": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Max Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_usd"
+        ],
+        "title": "AiSubscriptionWrite",
+        "description": "申し込む・上限を変える・解約を取り消す。"
       },
       "AiUsageByUser": {
         "properties": {
@@ -7850,13 +8542,21 @@
             },
             "type": "array",
             "title": "Users"
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/AdminAiInvoiceRead"
+            },
+            "type": "array",
+            "title": "Invoices"
           }
         },
         "type": "object",
         "required": [
           "month",
           "months",
-          "users"
+          "users",
+          "invoices"
         ],
         "title": "AiUsageReport",
         "description": "Claude API の費用。月ごとの合計(新しい順)と、month の利用者ごとの内訳(多い順)。"
@@ -8955,6 +9655,32 @@
         ],
         "title": "FeedbackReply"
       },
+      "FinancesRead": {
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthlyFinanceRead"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "accepts_tips": {
+            "type": "boolean",
+            "title": "Accepts Tips"
+          },
+          "my_tip_usd": {
+            "type": "integer",
+            "title": "My Tip Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "months",
+          "accepts_tips",
+          "my_tip_usd"
+        ],
+        "title": "FinancesRead"
+      },
       "GameCommentRead": {
         "properties": {
           "body": {
@@ -9875,11 +10601,6 @@
             "maxItems": 1000,
             "title": "Rounds",
             "default": []
-          },
-          "finished": {
-            "type": "boolean",
-            "title": "Finished",
-            "default": false
           }
         },
         "type": "object",
@@ -10595,6 +11316,105 @@
         ],
         "title": "MeRead",
         "description": "本人の行。sub・管理者かどうか・公開範囲は本人にだけ返す。\n\n他人に見せる形は schemas/profile.py の PublicUserRead。"
+      },
+      "MonthlyCostWrite": {
+        "properties": {
+          "aws_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,8}|(?=[\\d.]{1,11}0*$)\\d{0,8}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Aws Usd"
+          },
+          "fee_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,8}|(?=[\\d.]{1,11}0*$)\\d{0,8}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Fee Usd"
+          },
+          "maintenance_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,8}|(?=[\\d.]{1,11}0*$)\\d{0,8}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Maintenance Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aws_usd",
+          "fee_usd",
+          "maintenance_usd"
+        ],
+        "title": "MonthlyCostWrite"
+      },
+      "MonthlyFinanceRead": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "subscription_usd": {
+            "type": "number",
+            "title": "Subscription Usd"
+          },
+          "tip_usd": {
+            "type": "number",
+            "title": "Tip Usd"
+          },
+          "ai_usd": {
+            "type": "number",
+            "title": "Ai Usd"
+          },
+          "aws_usd": {
+            "type": "number",
+            "title": "Aws Usd"
+          },
+          "fee_usd": {
+            "type": "number",
+            "title": "Fee Usd"
+          },
+          "maintenance_usd": {
+            "type": "number",
+            "title": "Maintenance Usd"
+          },
+          "balance_usd": {
+            "type": "number",
+            "title": "Balance Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "subscription_usd",
+          "tip_usd",
+          "ai_usd",
+          "aws_usd",
+          "fee_usd",
+          "maintenance_usd",
+          "balance_usd"
+        ],
+        "title": "MonthlyFinanceRead",
+        "description": "一か月の収支(ドル)。"
       },
       "MyOrganizationRead": {
         "properties": {
@@ -12489,6 +13309,21 @@
         "title": "SightMarkWrite",
         "description": "目盛り帳に書く一行。同じ弓・距離・日の行があれば上書きする。"
       },
+      "TipWrite": {
+        "properties": {
+          "amount_usd": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Amount Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount_usd"
+        ],
+        "title": "TipWrite"
+      },
       "TodayMenuRead": {
         "properties": {
           "menu_date": {
@@ -12554,6 +13389,35 @@
           "needs_consent": {
             "type": "boolean",
             "title": "Needs Consent"
+          },
+          "funding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AiFunding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "free_remaining": {
+            "type": "integer",
+            "title": "Free Remaining"
+          },
+          "raises_to_usd": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raises To Usd"
+          },
+          "limit_reached": {
+            "type": "boolean",
+            "title": "Limit Reached"
           }
         },
         "type": "object",
@@ -12562,7 +13426,11 @@
           "menu",
           "status",
           "can_request",
-          "needs_consent"
+          "needs_consent",
+          "funding",
+          "free_remaining",
+          "raises_to_usd",
+          "limit_reached"
         ],
         "title": "TodayMenuStateRead",
         "description": "今日のメニューと、画面から頼んだ分の進み具合。"

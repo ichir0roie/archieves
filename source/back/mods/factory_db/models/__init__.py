@@ -1,3 +1,6 @@
+from mods.factory_db.models.ai_billing_model import (  # noqa: F401
+    AiSubscriptionFactory,
+)
 from mods.factory_db.models.ai_job_model import (  # noqa: F401
     AiJobFactory,
 )

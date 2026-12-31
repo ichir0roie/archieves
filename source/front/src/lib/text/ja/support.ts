@@ -94,6 +94,8 @@ export const support = {
     kinds: (comments: number, menus: number) => `AIコメント ${comments} 回・今日のメニュー ${menus} 回`,
     unpriced: (n: number) => `単価の分からないモデルの ${n} 回は、金額に入っていません`,
     deletedUser: "アカウントを消した人",
+    invoices: "締めた請求",
+    invoiceParts: (users: number, uses: number) => `${users} 人・${uses} 回`,
     userId: (id: number) => `(id ${id})`,
   },
   announcements: {

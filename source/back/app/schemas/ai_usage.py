@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 
 from app.core.ai_prices import MODEL_NAME_MAX_LENGTH
+from app.schemas.ai_billing import AdminAiInvoiceRead
 from app.schemas.base import ResponseModel
 
 
@@ -44,3 +45,5 @@ class AiUsageReport(ResponseModel):
     month: str
     months: list[AiUsageMonth]
     users: list[AiUsageByUser]
+    # month を締めた請求。今月の分はまだ無い
+    invoices: list[AdminAiInvoiceRead]

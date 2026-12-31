@@ -6,16 +6,16 @@ from sqlalchemy.orm import Session
 
 from app.core.ai_jobs import AiJobKind
 from app.core.ai_prices import cost_usd
-from app.db import AiUsage, User
+from app.db import AiJob, AiUsage, User
 from app.schemas.ai_usage import AiUsageByUser, AiUsageMonth, ClaudeUsage
 
-_MONTH = func.to_char(func.timezone("Asia/Tokyo", AiUsage.created_at), "YYYY-MM")
+# 使った月(日本時間の YYYY-MM)
+USAGE_MONTH = func.to_char(func.timezone("Asia/Tokyo", AiUsage.created_at), "YYYY-MM")
 
 
 def add_ai_usages(
     s: Session,
-    user_id: int,
-    kind: AiJobKind,
+    job: AiJob,
     usages: Sequence[ClaudeUsage],
     *,
     succeeded: bool,
@@ -24,11 +24,13 @@ def add_ai_usages(
     for i, usage in enumerate(usages, start=1):
         s.add(
             AiUsage(
-                user_id=user_id,
-                kind=kind,
+                user_id=job.user_id,
+                kind=job.kind,
                 **usage.model_dump(),
                 cost_usd=cost_usd(**usage.model_dump()),
                 succeeded=succeeded and i == len(usages),
+                funding=job.funding,
+                organization_id=job.organization_id,
             )
         )
     s.flush()
@@ -50,7 +52,7 @@ def _totals() -> list[ColumnElement[Any]]:
 
 def list_usage_months(s: Session, limit: int) -> list[AiUsageMonth]:
     """使った月ごとの合計。新しい順。"""
-    month = _MONTH.label("month")
+    month = USAGE_MONTH.label("month")
     stmt = select(month, *_totals()).group_by(month).order_by(month.desc()).limit(limit)
     return [AiUsageMonth.model_validate(row) for row in s.execute(stmt)]
 
@@ -71,8 +73,8 @@ def list_usage_by_user(s: Session, month: str) -> list[AiUsageByUser]:
             *totals,
         )
         .outerjoin(User, User.id == AiUsage.user_id)
-        .where(_MONTH == month)
+        .where(USAGE_MONTH == month)
         .group_by(AiUsage.user_id, User.name)
-        .order_by(totals[-1].desc(), AiUsage.user_id)
+        .order_by(func.coalesce(func.sum(AiUsage.cost_usd), 0).desc(), AiUsage.user_id)
     )
     return [AiUsageByUser.model_validate(row) for row in s.execute(stmt)]

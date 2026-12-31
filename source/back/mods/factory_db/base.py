@@ -3,6 +3,7 @@
 from mods.factory_db.base_class import *  # noqa: F401
 from mods.factory_db.models import (  # noqa: F401
     AiJobFactory,
+    AiSubscriptionFactory,
     AiUsageFactory,
     AnnouncementFactory,
     DiaryFactory,

@@ -93,19 +93,32 @@ cd source/front && npm run types
 - 利用者の行がまだ無いログインは、`get_me`・`get_reader` で 404(`Current user not registered`。`app/core/errors.py` の `CURRENT_USER_NOT_REGISTERED`)になる。他人の行が無いときの `User not found` と分け、フロントはこれを受けると登録の画面へ送る。先に `/users/me/ensure` で作る
 - トークン(`/access-tokens`): 発行・一覧・失効は画面からログインした本人だけ。平文は発行の応答にだけ載せ、db には sha256 と見分け用の頭だけを置く。期限は 1〜365 日(既定 90)、一人 10 本まで(越えたら 409)。失効は行ごと消す
 - AI コメント(`game_ai_comments`): Claude Code などが本人のトークンで、ゲームに一つ書く指摘・改善点(書き直すと上書き)。読むのは `GameSheetRead.ai_comment`、消すのは本人の画面から(`DELETE /games/{game_id}/ai-comment`)。スコアの公開ページには載せない。Claude Code は `GET /games/sheets`(`recorded_on` でその日、`until`・`limit` で直近 N 件の記録を丸ごと)を読んで書く。画面では読む・消すだけにする
-- AI コメントの自動: AI の利用ができる人(下の「AI の利用」)がゲームを終える(`PUT /games/sheet` の `finished`)と、`ai_jobs` に仕事を積む(`app/services/ai_comments.py`)。VPC の外の Lambda(`app/ai_worker.py`)が 1 分ごとに `/worker/ai-jobs/claim` で受け取り、Claude に書かせて `/worker/ai-jobs/{id}/result` で返す。画面は `GET /games/{game_id}/ai-comment/state` で進み具合を読み、`POST /games/{game_id}/ai-comment/request` で頼み直す
-  - 書かないとき: 記録が前に書かせたときと同じ・本人が自動のコメントを消した・本人の AI がトークンで書いた(`game_ai_comments.is_auto` が false)・一日の上限
+- AI コメントを API に書かせる: AI の利用ができる人(下の「AI の利用」)が画面から頼む(`POST /games/{game_id}/ai-comment/request`)と、`ai_jobs` に仕事を積む(`app/services/ai_comments.py`)。VPC の外の Lambda(`app/ai_worker.py`)が 1 分ごとに `/worker/ai-jobs/claim` で受け取り、Claude に書かせて `/worker/ai-jobs/{id}/result` で返す。画面は `GET /games/{game_id}/ai-comment/state` で進み具合を読む
+  - 頼めないとき: 矢の無いゲーム・本人の AI がトークンで書いた(`game_ai_comments.is_auto` が false)・一日の上限
   - プロンプトは `app/agent/game_comment.md`、渡す材料は `app/services/ai_comment_material.py`。変えたら `debug/ai_comment/` の架空のゲームに書かせて読む(費用がかかる)
 - 今日のメニュー(`today_menus`): 直近のゲームと日記から AI が書く、その日(日本時間)の目標・気をつけること・練習の流れ。一人に一日一つ(書き直すと上書き)
   - 画面から: AI の利用ができる人が `POST /today-menu/request` で頼むと、AI コメントと同じ `ai_jobs`(`menu_date` の行)に積み、同じ worker が書く。`GET /today-menu` で本文と進み具合を読む。一日の上限は AI コメントと別に数える(`MAX_MENUS_PER_DAY`)
   - 本人の AI から: `PUT /today-menu`(MCP の `write_today_menu`)。AI の利用に関わらず書け、画面にも出る。こちらからは上書きしない
   - プロンプトは `app/agent/today_menu.md`、材料は `app/services/today_menu_material.py`。変えたら `debug/ai_comment/`(`--kind today_menu`)で読む
-- AI の利用(`app/services/ai_access.py` の `can_use_ai`): こちらの費用で Claude API を呼ぶもの全部(AI コメントの自動・今日のメニューを画面から頼むこと)を、ここで開け閉めする。新しく足すときも、仕事を積むときと worker に渡すときの両方でこれを見る。権利と同意の両方が要る
-  - 権利(無料で使わせる相手): 本人(`users.ai_comment_enabled`)か、所属の組織(`organizations.ai_enabled`)。本人の分は画面・API からは変えられず、db の行を直に書き換える(`UPDATE users SET ai_comment_enabled = true WHERE sub = '<Cognito の sub>';`)。組織の分は管理者が「組織の管理」の画面で変え、下の組織には及ばない
+- AI の利用(`app/services/ai_access.py` の `read_allowance`): こちらの費用で Claude API を呼ぶもの全部(AI コメント・今日のメニューを API に書かせること)を、ここで開け閉めする。新しく足すときも、仕事を積むときと worker に渡すときの両方でこれを見る。本人の同意と、費用をまかなうもの(`AiFunding`)の両方が要る
+  - 費用をまかなうもの: 無料で開けてある(`complimentary`)→ 無料枠(`free`)→ 所属の組織のサブスク(`organization`)→ 本人のサブスク(`subscription`)の順に、最初に使えるもの。仕事を積むときに決め(`ai_jobs.funding`)、worker に渡すときに決め直す
+  - 書くのは、だれの分も、画面のボタンで頼まれたときだけ。無料で開けた人だけ自動で書く、のような差を付けない(有料にすると使いにくくなる、は禁止)
+  - 無料で開ける相手: 本人(`users.ai_comment_enabled`)か、所属の組織(`organizations.ai_enabled`)。本人の分は画面・API からは変えられず、db の行を直に書き換える(`UPDATE users SET ai_comment_enabled = true WHERE sub = '<Cognito の sub>';`)。組織の分は管理者が「組織の管理」の画面で変え、下の組織には及ばない
   - 同意(`users.ai_consented_at`): 記録と日記を外部(Anthropic)に送るので、本人が設定の画面で同意する(`PUT /users/me/ai`)。送るもの・送り先を変えるときは、設定の画面の文言(`text/*/settings.ts` の `ai`)とプライバシーポリシー(`legal/`)も直す
   - 本人の AI がトークン(MCP・REST)で読み書きする分は API キーを使わないので、これで止めない
 - AI の費用(`ai_usages`): Claude を一回動かすたびに一行。worker が返すトークンの数(`usages`。失敗して捨てた分・断られて別のモデルが書き直した分も)に、`app/core/ai_prices.py` の単価を掛けて残す。アカウントを消しても、だれの分かだけを外して残す。管理者は `GET /admin/ai-usage`(画面は `/admin/ai-usage`)で月ごと・利用者ごとに見る
   - 見積もりなので、請求額は Claude Console で確かめる。worker のモデルを変えるとき・単価が変わったときは `ai_prices.py` を直す(単価の無いモデルは `cost_usd` が null になり、warning がログに出る)
+- AI の料金(`app/core/ai_billing.py` に数字と式、`app/services/ai_billing.py` に処理): 額はすべてドル
+  - 無料枠は一人、月に 10 回。書けて残った分だけを数え、途中の仕事は仮に数える
+  - サブスクは、その月の回数(無料枠の 10 回も含む)で月額の段が決まる: 15 回まで $1、30 回まで $2、60 回まで $3、100 回まで $4、それより上は $5(`PRICE_TIERS`)。使うほど 1 回あたりは安く、こちらに残る額は増えるように組んである。段や単価を変えたら `tests/test_ai_billing.py` の `test_using_more_costs_less_each_and_leaves_us_more` で確かめる
+  - 段は自動で上がるが、払う人が申し込むときに選んだ上限(`max_usd`)より上には行かず、その段の回数で止まる。上がる一回の前に、頼むボタンのそばで知らせる(`raises_to_usd`)
+  - 組織が払うときは、その月に組織の分を使った人それぞれの月額を足す(上限は一人あたり)。申し込むのは組織を管理する人だけ(管理者は、見る・解約するだけ)。だれが何回使ったかは、組織を管理する人にも見せない
+  - 月は日本時間。解約しても月の終わりまで使え、その月の分は請求する。月の途中の申し込みも日割りにしない
+  - 月の締め(`ai_invoices`): worker が毎分 `POST /worker/ai-invoices/close` を呼び、終わった月の額を一度だけ残す。アカウントを消した人の、まだ締めていない月は請求しない
+  - `BILLING_ENABLED`(既定 False): 支払いのサービスにはまだ繋いでいない。False の間はサブスクを受け付けず、画面にも出さず、締めもしない(無料枠は使える)。本番で True にする前に、支払いのサービスを繋いで `ai_invoices` と `tips` を請求する・特定商取引法の表示を出す・規約とプライバシーポリシーに支払いのことを書く
+- 運営の収支(`app/services/finances.py`、画面は `/finances`): 月ごとの、入った額(サブスク・おひねり)と出た額(AI・AWS・決済の手数料・運用保守)をログインした人みんなに見せる。AI は `ai_usages`、サブスクは `ai_invoices` から数え、AWS・手数料・運用保守は、管理者が月が終わったあとに同じ画面で入れる(`PUT /admin/finances/{month}`)。入れた月だけが公開される
+  - AWS の額は、前払いを月割りにした額(Cost Explorer の Amortized cost)を入れる。RDS は 3 年分を前払いしているので、請求額のままだと実際より安く見える
+  - おひねり(`tips`): 任意の額。払っても使える機能は変えない。`BILLING_ENABLED` が False の間は受け付けず、画面にも出さない
 - AI から使う口: 利用者がリポジトリも Skill も持たずに、AI に繋いで頼むだけで動くようにする。使い方は API の側が渡す(`app/agent/`)
   - MCP(`POST /api/v1/mcp`、`app/agent/mcp.py`): Streamable HTTP の POST に JSON で答える(SSE・セッションは持たない)。トークンだけで通す(`deps.require_access_token`)。ツールはこの API の REST を中から呼び直すので、トークンで通る範囲も検証も REST と同じ。使い方は initialize の `instructions`(`mcp.md`+`records.md`)とツールの説明で渡す。ツールを足すときは `TOOLS` に足す
   - ヘッダーを付けられないコネクタ(claude.ai・ChatGPT)向けに、フロントの route handler が `/api/v1/mcp/<トークン>` も受け、トークンをヘッダーに載せ替えて `/api/v1/mcp` へ流す(API のログに URL のトークンを残さない)
@@ -183,5 +196,5 @@ Claude の API キーは作らない。関数のロール(`archieves-ai-worker`�
 
 6. GitHub の変数 `AI_WORKER_FUNCTION_NAME`(dev は `DEV_AI_WORKER_FUNCTION_NAME`)を置く
 
-- Claude Console の接続の確かめは、関数が実際にトークンを替えるまで通らない。関数が Claude を呼ぶのは仕事があるときだけなので、AI の利用ができる人がゲームを終えるか、今日のメニューを開いてから確かめる
+- Claude Console の接続の確かめは、関数が実際にトークンを替えるまで通らない。関数が Claude を呼ぶのは仕事があるときだけなので、画面から AI コメントか今日のメニューを頼んでから確かめる
 - 繋ぎを断つときは、Claude Console で規則を止める

@@ -921,13 +921,8 @@ export class ScoreManager {
    * 呼んでいる間は手元の記録を変えない前提(画面は保存中の操作を止める)。
    */
   async save() {
-    await this.send(false);
-  }
-
-  /** finished は入力の終了。API は、終えたゲームにだけ AI コメントを自動で書かせる */
-  private async send(finished: boolean) {
     if (this.isEmpty && this.sheet.id === null) return;
-    this.applySaved(await saveGameSheet({ ...this.toSheetWrite(), finished }));
+    this.applySaved(await saveGameSheet(this.toSheetWrite()));
     this.dirty = false;
     this.persist();
   }
@@ -941,7 +936,7 @@ export class ScoreManager {
     if (this.isEmpty) {
       if (this.sheet.id !== null) await deleteGame(this.sheet.id);
     } else {
-      await this.send(true);
+      await this.save();
       gameId = this.sheet.id;
     }
     clearScoreSheetCache(this.sub);

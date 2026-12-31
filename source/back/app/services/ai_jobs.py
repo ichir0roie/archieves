@@ -18,8 +18,9 @@ from app.core.ai_jobs import (
     AiJobStatus,
 )
 from app.crud import ai_job as ai_job_crud
-from app.db import AiJob
+from app.db import AiJob, User
 from app.services import ai_comments, today_menus
+from app.services.ai_access import charged_organization_id, read_allowance
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,20 @@ _WRITERS = {
 }
 
 
+def _fund(s: Session, job: AiJob, now: datetime) -> bool:
+    """費用を何でまかなうかを、渡す時の状態で決め直す。
+
+    待つ間に同意を取り消した・使い切ったら False。
+    """
+    user = s.get_one(User, job.user_id)
+    allowance = read_allowance(s, user, now, job=job)
+    if not allowance.consented or allowance.funding is None:
+        return False
+    job.funding = allowance.funding
+    job.organization_id = charged_organization_id(user, allowance.funding)
+    return True
+
+
 def claim_job(s: Session, now: datetime) -> ClaimedJob | None:
     """次の仕事を worker に渡す。無ければ None。"""
     while (job := ai_job_crud.next_available_ai_job(s, now)) is not None:
@@ -42,7 +57,10 @@ def claim_job(s: Session, now: datetime) -> ClaimedJob | None:
             # 渡すたびに worker が返さずに落ちた
             job.status = AiJobStatus.FAILED
             job.error = "worker did not answer"
-        elif (material := _WRITERS[job.kind].build_job_material(s, job)) is None:
+        elif (
+            not _fund(s, job, now)
+            or (material := _WRITERS[job.kind].build_job_material(s, job)) is None
+        ):
             job.status = AiJobStatus.DONE
         else:
             job.status = AiJobStatus.RUNNING
@@ -62,11 +80,14 @@ def save_result(
     s: Session,
     job: AiJob,
     body: str,
-) -> None:
-    _WRITERS[job.kind].save_written(s, job, body)
+) -> bool:
+    """書いたものを残す。書いている間に同意を取り消した・本人の AI が書いたなら、捨てて False。"""
+    user = s.get_one(User, job.user_id)
+    is_used = user.ai_consented_at is not None and _WRITERS[job.kind].save_written(s, job, body)
     job.status = AiJobStatus.DONE
     job.error = None
     s.flush()
+    return is_used
 
 
 def save_failure(s: Session, job: AiJob, error: str, retryable: bool, now: datetime) -> None:

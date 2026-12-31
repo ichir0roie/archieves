@@ -70,6 +70,7 @@ export const common: typeof ja = {
     adminOrganizations: "Manage organizations",
     adminErrorReports: "Review errors",
     adminAiUsage: "AI costs",
+    adminFinances: "Income and costs",
     signOut: "Sign out",
   },
   options: {

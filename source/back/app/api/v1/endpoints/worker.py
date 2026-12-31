@@ -16,6 +16,7 @@ from app.crud import ai_usage as ai_usage_crud
 from app.db import AiJob
 from app.schemas.ai_job import AiJobFailure, AiJobResult, ClaimedAiJobRead
 from app.schemas.ai_usage import ClaudeUsage
+from app.services import ai_billing as ai_billing_service
 from app.services import ai_jobs as ai_job_service
 
 router = APIRouter(
@@ -25,26 +26,12 @@ router = APIRouter(
 )
 
 
-def _answered_job(
-    s: Session,
-    job_id: int,
-    usages: list[ClaudeUsage],
-    *,
-    succeeded: bool,
-) -> AiJob:
-    """worker が返した仕事。使った分は、返った中身を使わないときも残す。"""
+def _running_job(s: Session, job_id: int, usages: list[ClaudeUsage]) -> AiJob:
     job = deps.get_or_404(ai_job_crud.get_ai_job, s, job_id, detail="AI job not found")
-    is_running = job.status == AiJobStatus.RUNNING
-    ai_usage_crud.add_ai_usages(
-        s,
-        job.user_id,
-        job.kind,
-        usages,
-        succeeded=succeeded and is_running,
-    )
-    if not is_running:
+    if job.status != AiJobStatus.RUNNING:
+        # 持ち時間を過ぎて渡し直した仕事に、前の worker が遅れて返した。中身は使わないが、費用は残す
+        ai_usage_crud.add_ai_usages(s, job, usages, succeeded=False)
         s.commit()
-        # 持ち時間を過ぎて渡し直した仕事に、前の worker が遅れて返した
         raise HTTPException(status.HTTP_409_CONFLICT, "AI job is not running")
     return job
 
@@ -62,11 +49,9 @@ def save_ai_job_result(
     result: AiJobResult,
     s: Session = Depends(deps.get_session),
 ) -> None:
-    ai_job_service.save_result(
-        s,
-        _answered_job(s, job_id, result.usages, succeeded=True),
-        result.body,
-    )
+    job = _running_job(s, job_id, result.usages)
+    is_used = ai_job_service.save_result(s, job, result.body)
+    ai_usage_crud.add_ai_usages(s, job, result.usages, succeeded=is_used)
     s.commit()
 
 
@@ -76,11 +61,15 @@ def save_ai_job_failure(
     failure: AiJobFailure,
     s: Session = Depends(deps.get_session),
 ) -> None:
-    ai_job_service.save_failure(
-        s,
-        _answered_job(s, job_id, failure.usages, succeeded=False),
-        failure.error,
-        failure.retryable,
-        datetime.now(UTC),
-    )
+    job = _running_job(s, job_id, failure.usages)
+    ai_job_service.save_failure(s, job, failure.error, failure.retryable, datetime.now(UTC))
+    ai_usage_crud.add_ai_usages(s, job, failure.usages, succeeded=False)
     s.commit()
+
+
+@router.post("/ai-invoices/close")
+def close_ai_invoices(s: Session = Depends(deps.get_session)) -> int:
+    """終わった月の、AI の利用のサブスクの請求を締める。作った請求の数を返す。"""
+    result = ai_billing_service.close_months(s, datetime.now(UTC))
+    s.commit()
+    return result

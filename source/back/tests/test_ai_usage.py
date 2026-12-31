@@ -1,4 +1,4 @@
-"""Claude API の費用の記録と、管理者が見る集計。AI の利用の権利と同意。"""
+"""Claude API の費用の記録と、管理者が見る集計。AI の利用への同意。"""
 
 from collections.abc import Generator
 from datetime import UTC, datetime
@@ -53,7 +53,8 @@ def test_the_cost_counts_each_kind_of_token() -> None:
 def test_the_cost_of_a_written_comment_is_recorded(
     worker: TestClient, s: Session, current_user, factories
 ) -> None:
-    game = factories.GameFactory(user=current_user)
+    current_user.ai_consented_at = datetime.now(UTC)
+    game = factories.PointFactory(end__round__game__user=current_user).end.round.game
     job = factories.AiJobFactory(game=game, status=AiJobStatus.RUNNING)
 
     response = worker.post(
@@ -188,6 +189,7 @@ def test_the_report_shows_this_month_unless_asked(client: TestClient, current_us
         "month": datetime.now(JST).strftime("%Y-%m"),
         "months": [],
         "users": [],
+        "invoices": [],
     }
 
 
@@ -202,46 +204,12 @@ def test_the_report_is_for_admins(client: TestClient) -> None:
     assert client.get(REPORT).status_code == 403
 
 
-# ---- 権利と同意 ----
+# ---- 同意 ----
 
 
-def test_ai_is_not_available_by_default(client: TestClient) -> None:
-    assert client.get(SETTING).json() == {"available": False, "consented": False}
+def test_i_consent_and_withdraw(client: TestClient, current_user) -> None:
+    assert client.get(SETTING).json()["consented"] is False
 
-
-def test_ai_is_opened_to_a_person(client: TestClient, current_user) -> None:
-    current_user.ai_comment_enabled = True
-
-    assert client.get(SETTING).json() == {"available": True, "consented": False}
-
-
-@pytest.mark.parametrize("ai_enabled", [True, False])
-def test_ai_is_opened_to_an_organization(
-    client: TestClient, current_user, factories, ai_enabled: bool
-) -> None:
-    current_user.organization_id = factories.OrganizationFactory(ai_enabled=ai_enabled).id
-
-    assert client.get(SETTING).json()["available"] is ai_enabled
-
-
-def test_ai_of_a_parent_organization_does_not_reach_below(
-    client: TestClient, current_user, factories
-) -> None:
-    parent = factories.OrganizationFactory(ai_enabled=True)
-    current_user.organization_id = factories.OrganizationFactory(parent_organization=parent).id
-
-    assert client.get(SETTING).json()["available"] is False
-
-
-def test_asking_to_join_does_not_open_ai(client: TestClient, current_user, factories) -> None:
-    club = factories.OrganizationFactory(ai_enabled=True)
-
-    client.put("/api/v1/users/me/organization", json={"name": club.name})
-
-    assert client.get(SETTING).json()["available"] is False
-
-
-def test_i_consent_and_withdraw(client: TestClient, s: Session, current_user) -> None:
     assert client.put(SETTING, json={"consented": True}).json()["consented"] is True
     consented_at = current_user.ai_consented_at
     assert consented_at is not None

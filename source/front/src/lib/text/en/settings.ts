@@ -1,4 +1,4 @@
-import type { settings as ja } from "../ja/settings";
+import type { PlanTerms, settings as ja } from "../ja/settings";
 import { terms as t } from "./terms";
 
 export const settings: typeof ja = {
@@ -29,12 +29,78 @@ export const settings: typeof ja = {
   },
   ai: {
     title: "Using AI",
-    description: 'AI can write an "AI comment" when you finish a game, and "Today\'s menu" on the home screen.',
+    description: 'AI can write an "AI comment" on your games, and "Today\'s menu" on the home screen.',
     sent: "To write them, we send your game records (scores, arrow positions, place, weather and so on), comments, diary entries and practice goals to Anthropic, PBC (United States), which provides the AI Claude. We do not send your name or email address, but anything you wrote in comments and diary entries is sent as it is.",
     consented: "You have agreed to this. If you withdraw, nothing more is sent and AI stops writing.",
-    unavailable: "AI is not open to your account now, so nothing is being sent.",
+    complimentary: "Free for you, with no monthly count.",
+    free: (limit: number, remaining: number) =>
+      `Free up to ${limit} times a month (${remaining} left this month). Each one counts as 1, and it does not count when AI could not write it.`,
+    organizationPays: "After the free uses, your organization's subscription covers you.",
     consent: "Agree and use AI",
     withdraw: "Withdraw consent",
+    funding: {
+      free: (remaining: number) => `Free (${remaining} left this month)`,
+      organization: "Uses your organization's subscription",
+      subscription: "Uses your subscription",
+      raises: (price: string) => `From the next use, this month becomes ${price}`,
+      limitReached: "You have used all the AI you can use this month. It becomes available again on the 1st.",
+      openSettings: `Review in ${t.settings}`,
+    },
+    plan: {
+      title: {
+        user: "AI subscription",
+        organization: "AI subscription (paid by the organization)",
+      },
+      lead: {
+        user: (lowest: string, highest: string) =>
+          `Keep using AI after the free uses. The monthly price depends on how many times you use it: from ${lowest}, and never more than ${highest}.`,
+        organization: (lowest: string, highest: string) =>
+          `Members can keep using AI after their free uses. The monthly price depends on how many times each person used it: from ${lowest}, and never more than ${highest} a person.`,
+      },
+      open: (lowest: string) => `Subscribe from ${lowest} a month`,
+      subscribe: "Subscribe",
+      choose: {
+        user: "Choose your monthly limit. The price set by your number of uses never goes above it.",
+        organization: "Choose the monthly limit for each person. The price set by their number of uses never goes above it.",
+      },
+      tier: (maxUses: number | null) => (maxUses === null ? "No monthly count" : `Up to ${maxUses} uses a month`),
+      monthly: (price: string) => `${price} a month`,
+      terms: {
+        user: ({ lowest, freeUses, commentsPerDay, menusPerDay }: PlanTerms) => [
+          `The ${freeUses} free uses are included in the count. A month without any use costs ${lowest}.`,
+          `We tell you next to the button before the price goes up. It goes back to ${lowest} the next month.`,
+          "When you reach your limit, it stops until the next month. You can change the limit at any time.",
+          `You can use up to ${commentsPerDay} AI comments and ${menusPerDay} Today's menus a day.`,
+          "A month runs from the 1st to the last day in Japan time. The price is the same if you start partway through.",
+          "You can cancel at any time and keep using it until the end of that month.",
+        ],
+        organization: ({ freeUses, commentsPerDay, menusPerDay }: PlanTerms) => [
+          `We add up the price of each person who used the organization's share after their ${freeUses} free uses. A month nobody uses is free.`,
+          `Each person's ${freeUses} free uses are included in the count.`,
+          "A person who reaches the limit stops until the next month. You can change the limit at any time.",
+          `Each person can use up to ${commentsPerDay} AI comments and ${menusPerDay} Today's menus a day.`,
+          "We do not show who used it how many times.",
+          "A month runs from the 1st to the last day in Japan time. The price is the same if you start partway through.",
+          "You can cancel at any time and keep using it until the end of that month.",
+        ],
+      },
+      total: (month: string) => `Expected bill for ${month}`,
+      users: "People who used it this month",
+      userCount: (n: number) => `${n} ${n === 1 ? "person" : "people"}`,
+      uses: "Uses this month",
+      useCount: (n: number) => `${n} ${n === 1 ? "use" : "uses"}`,
+      limit: {
+        user: "Monthly limit",
+        organization: "Monthly limit per person",
+      },
+      ending: (month: string) => `Canceled. You can use it until the end of ${month}.`,
+      changeLimit: "Change the monthly limit",
+      resume: "Keep the subscription",
+      cancel: "Cancel the subscription",
+      cancelConfirm: (month: string) =>
+        `The subscription ends at the end of ${month}. You can use it until then, and ${month} will be billed.`,
+      invoices: "Past bills",
+    },
   },
   twoFactor: {
     title: "Two-factor authentication",
