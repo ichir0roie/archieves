@@ -78,6 +78,7 @@ cd source/front && npm run types
 | `deps.get_me` | 画面からログインした本人(トークンは 403) | 上の書き込み全部、`PATCH/DELETE /users/me`、`/import`、`/feedbacks`、`/access-tokens` |
 | `deps.get_admin` | 画面からログインした管理者(`users.is_admin`。違えば 403) | `/admin/*` |
 | `deps.get_browser_claims` | 画面からのログイン(利用者の行が無くてもよい) | `/users/me/ensure`、`POST /error-reports`、`/organizations/*`、`/announcements`、`/warm-up` |
+| `deps.require_worker` | AI コメントを書く Lambda(`app/ai_worker.py`)だけ。利用者ではなく、API の合言葉の名前(`worker`)で見分ける。`worker` の鍵では、ほかのパスは通らない(`app/core/api_keys.py`) | `/worker/*`(`authenticated_router` の外。OpenAPI に載せない) |
 | `deps.get_optional_me` | ログインしていない人も。トークンは 403 | `/public/*`(`authenticated_router` の外) |
 
 - 本人の行(持ち主)は要求で受けない。`user_id` をクエリ・パス・本文に置かず、上の依存が返す本人(`me`)を使う。行を引くところは `deps.get_own_or_404(me, ...)`(持ち主が違えば 403)
@@ -89,6 +90,10 @@ cd source/front && npm run types
 - 利用者の行がまだ無いログインは、`get_me`・`get_reader` で 404(`Current user not registered`。`app/core/errors.py` の `CURRENT_USER_NOT_REGISTERED`)になる。他人の行が無いときの `User not found` と分け、フロントはこれを受けると登録の画面へ送る。先に `/users/me/ensure` で作る
 - トークン(`/access-tokens`): 発行・一覧・失効は画面からログインした本人だけ。平文は発行の応答にだけ載せ、db には sha256 と見分け用の頭だけを置く。期限は 1〜365 日(既定 90)、一人 10 本まで(越えたら 409)。失効は行ごと消す
 - AI コメント(`game_ai_comments`): Claude Code などが本人のトークンで、ゲームに一つ書く指摘・改善点(書き直すと上書き)。読むのは `GameSheetRead.ai_comment`、消すのは本人の画面から(`DELETE /games/{game_id}/ai-comment`)。スコアの公開ページには載せない。Claude Code は `GET /games/sheets`(`recorded_on` でその日、`until`・`limit` で直近 N 件の記録を丸ごと)を読んで書く。画面では読む・消すだけにする
+- AI コメントの自動: `users.ai_comment_enabled` の人がゲームを終える(`PUT /games/sheet` の `finished`)と、`ai_jobs` に仕事を積む(`app/services/ai_comments.py`)。VPC の外の Lambda(`app/ai_worker.py`)が 1 分ごとに `/worker/ai-jobs/claim` で受け取り、Claude に書かせて `/worker/ai-jobs/{id}/result` で返す。画面は `GET /games/{game_id}/ai-comment/state` で進み具合を読み、`POST /games/{game_id}/ai-comment/request` で頼み直す
+  - 書かないとき: 記録が前に書かせたときと同じ・本人が自動のコメントを消した・本人の AI がトークンで書いた(`game_ai_comments.is_auto` が false)・一日の上限
+  - プロンプトは `app/agent/game_comment.md`、渡す材料は `app/services/ai_comment_material.py`。変えたら `debug/ai_comment/` の架空のゲームに書かせて読む(費用がかかる)
+  - 記録を外部(Anthropic)に送るので、`ai_comment_enabled` は同意した人だけ。画面からは変えられず、db の行を直に書き換える。ほかの利用者に開ける前に、プライバシーポリシー(`legal/`)に送り先を書き、本人が設定で選べるようにする
 - AI から使う口: 利用者がリポジトリも Skill も持たずに、AI に繋いで頼むだけで動くようにする。使い方は API の側が渡す(`app/agent/`)
   - MCP(`POST /api/v1/mcp`、`app/agent/mcp.py`): Streamable HTTP の POST に JSON で答える(SSE・セッションは持たない)。トークンだけで通す(`deps.require_access_token`)。ツールはこの API の REST を中から呼び直すので、トークンで通る範囲も検証も REST と同じ。使い方は initialize の `instructions`(`mcp.md`+`records.md`)とツールの説明で渡す。ツールを足すときは `TOOLS` に足す
   - ヘッダーを付けられないコネクタ(claude.ai・ChatGPT)向けに、フロントの route handler が `/api/v1/mcp/<トークン>` も受け、トークンをヘッダーに載せ替えて `/api/v1/mcp` へ流す(API のログに URL のトークンを残さない)
@@ -133,7 +138,7 @@ export DATABASE_URL=$(../../infra_local/postgres.sh)
 | --- | --- | --- |
 | デプロイのきっかけ | `main` への push | `develop` への push |
 | CDK のスタック | `ArchievesApi` | `ArchievesApiDev` |
-| Lambda | `archieves-api`・`archieves-migrate` | `archieves-api-dev`・`archieves-migrate-dev` |
+| Lambda | `archieves-api`・`archieves-migrate`・`archieves-ai-worker` | `archieves-api-dev`・`archieves-migrate-dev`・`archieves-ai-worker-dev` |
 | ECR の tag(関数が指す先) | `main` | `develop` |
 | db(同じ RDS のインスタンス) | `archieves` | `archieves-dev` |
 | db のロール | `archieves_app`・`archieves_migrator` | `archieves_dev_app`・`archieves_dev_migrator` |
@@ -144,5 +149,6 @@ export DATABASE_URL=$(../../infra_local/postgres.sh)
 
 - db のロールを環境ごとに分け、db の PUBLIC の CONNECT を外してあるので、ある環境の Lambda はほかの環境の db に入れない(`infra/sql/archieves_roles.sql`)
 - ECR の image は二つの環境で一つのリポジトリを使う。ライフサイクルは `main`・`develop` の tag の image を先に拾い、ほかを新しい 30 個まで残す
+- AI コメントの Lambda を初めて建てる前に、SSM に SecureString で `<頭>/api-keys/worker`(API の合言葉)と `<頭>/anthropic/api-key`(Claude の API キー)を置く。建てたあと、GitHub の変数 `AI_WORKER_FUNCTION_NAME`(dev は `DEV_AI_WORKER_FUNCTION_NAME`)を置く
 - develop 環境を初めて建てる順: SSM に合言葉(`/archieves/dev/api-keys/web`、SecureString)を置く → 踏み台越しにマスターで `archieves_roles.sql` を dev の変数で流す → `cdk deploy ArchievesCi` → ECR に `develop` の tag の image を置く(`infra/lambda/push-image.sh develop`、または `main` の image に tag を足す)→ `cdk deploy ArchievesApiDev` → `archieves-migrate-dev` を呼ぶ → GitHub の `DEV_*` の変数・秘密を置く → Amplify に `develop` のブランチを足し、環境変数(`ARCHIEVES_API_URL`・`ARCHIEVES_API_KEY`)をブランチに付ける
 - Amplify のブランチにはコンピュートロールを付けない。Amplify Gen 2 がブランチにバックエンドを結び付ける処理(BranchLinker)が、ブランチの単位のロールの `iam:PassRole` を持たずに落ちる(`infra/lib/config.ts` の `amplifyComputeRole`)

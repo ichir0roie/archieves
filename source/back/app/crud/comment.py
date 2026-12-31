@@ -81,7 +81,14 @@ def get_game_ai_comment(s: Session, game_id: int) -> GameAiComment | None:
     return s.scalar(select(GameAiComment).where(GameAiComment.game_id == game_id))
 
 
-def save_game_ai_comment(s: Session, game: Game, body: str, author: str) -> GameAiComment:
+def save_game_ai_comment(
+    s: Session,
+    game: Game,
+    body: str,
+    author: str,
+    *,
+    is_auto: bool = False,
+) -> GameAiComment:
     """game の AI コメントを body にする(あれば上書き)。author は書いたトークンの名前。"""
     comment = get_game_ai_comment(s, game.id) or GameAiComment(
         game_id=game.id,
@@ -89,6 +96,7 @@ def save_game_ai_comment(s: Session, game: Game, body: str, author: str) -> Game
     )
     comment.body = body
     comment.author = author
+    comment.is_auto = is_auto
     s.add(comment)
     s.flush()
     s.refresh(comment)

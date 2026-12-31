@@ -58,7 +58,11 @@ export class ArchievesCiStack extends Stack {
       repository.grantPullPush(deployRole);
       deployRole.addToPolicy(new iam.PolicyStatement({
         actions: ["lambda:UpdateFunctionCode", "lambda:GetFunction", "lambda:GetFunctionConfiguration"],
-        resources: [functionArn(stage.api.functionName), functionArn(stage.migration.functionName)],
+        resources: [
+          functionArn(stage.api.functionName),
+          functionArn(stage.migration.functionName),
+          functionArn(stage.aiWorker.functionName),
+        ],
       }));
       deployRole.addToPolicy(new iam.PolicyStatement({
         actions: ["lambda:InvokeFunction"],

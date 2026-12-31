@@ -47,3 +47,38 @@ test("Claude Code がトークンで書いた AIコメントをスコアの最�
     await page.request.delete(`/api/v1/access-tokens/${issued.id}`);
   }
 });
+
+// 自動の AI コメントは、使える人の設定と、Claude を呼ぶ Lambda が要る。E2E では API の応答を差し替え、画面だけを確かめる
+test("自動の AIコメントは、書いている間・書けなかったとき・頼み直しを画面に出す", async ({ page }) => {
+  await ensureRegistered(page);
+  const game = await recordGame(page);
+  let state = { status: "failed" as string | null, can_request: true };
+  let written = false;
+  await page.route(`**/api/v1/games/${game.id}/ai-comment/state`, (route) => route.fulfill({ json: state }));
+  await page.route(`**/api/v1/games/${game.id}/ai-comment/request`, (route) => {
+    state = { status: "pending", can_request: false };
+    return route.fulfill({ json: state });
+  });
+  await page.route(`**/api/v1/games/${game.id}/sheet`, async (route) => {
+    const response = await route.fetch();
+    const sheet = await response.json();
+    const at = "2026-01-01T00:00:00Z";
+    if (written) sheet.ai_comment = { body: "自動の本文", author: "Claude", created_at: at, updated_at: at };
+    await route.fulfill({ response, json: sheet });
+  });
+
+  await page.goto(`/score-view?gameId=${game.id}`);
+  const panel = page.locator(".AiComment");
+  await expect(panel).toContainText("AI がコメントを書けませんでした");
+
+  await panel.getByRole("button", { name: "AI にコメントを書いてもらう" }).click();
+  await expect(panel.getByRole("status")).toContainText("AI がコメントを書いています");
+  await expect(panel.getByRole("button")).toHaveCount(0);
+
+  // 書き終わったら、開き直さなくても本文に替わる
+  written = true;
+  state = { status: "done", can_request: true };
+  await expect(panel.locator(".AiCommentText")).toHaveText("自動の本文", { timeout: 15_000 });
+  await expect(panel.getByRole("status")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "書き直してもらう" })).toBeVisible();
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AiCommentPanel from "@/components/AiCommentPanel";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
@@ -21,6 +21,7 @@ import {
   deleteRoundComment,
   getGameSheet,
   listGameComments,
+  requestAiComment,
   saveEndComment,
   saveGameComment,
   saveRoundComment,
@@ -38,8 +39,10 @@ import { NO_CONDITIONS, type GameConditions } from "@/lib/score/conditions";
 import { matchPath } from "@/lib/score/match";
 import { countRings, totalScore } from "@/lib/score/scoreFunctions";
 import { ScoreManager } from "@/lib/score/scoreManager";
+import { useAiCommentState } from "@/lib/score/useAiCommentState";
 import { useLoad } from "@/hooks/useLoad";
 import { useEndPhotoBackgrounds } from "@/lib/photo/endPhotoBackground";
+import { PHOTO_SENT_EVENT } from "@/lib/photo/photoUploader";
 import { useOnResume } from "@/hooks/useOnResume";
 import { useT } from "@/lib/text";
 
@@ -161,6 +164,8 @@ function ScoreViewContent() {
   // エンドの的のモーダルに敷く、補正した荒い画像。一覧は URL だけで、画像は開いたエンドの分だけ読む
   const endPhoto = useEndPhotoBackgrounds(hasPhotos ? gameId : null);
 
+  const [aiCommentState, setAiCommentState] = useAiCommentState(gameId, reloadKey, reload);
+
   // コメントは押した時点で画面に出す(API には裏で書く)ので、読んだものとは別に持つ。読み直したら読んだものに戻す
   const [comments, setComments] = useState<CommentTexts>(NO_COMMENTS);
   const [commentsLoadedFrom, setCommentsLoadedFrom] = useState(loaded.data);
@@ -179,6 +184,15 @@ function ScoreViewContent() {
   useOnResume(() => {
     if (!deleting) reload();
   });
+
+  // 終了した直後は、写真の受け付けより先にゲームを読むことがある。そのままだと写真への入口が出ないので、
+  // 写真を送り終えたら読み直す
+  useEffect(() => {
+    if (hasPhotos || deleting) return;
+    const onSent = () => setReloadKey((key) => key + 1);
+    window.addEventListener(PHOTO_SENT_EVENT, onSent);
+    return () => window.removeEventListener(PHOTO_SENT_EVENT, onSent);
+  }, [hasPhotos, deleting]);
 
   /**
    * コメントを、押した時点で画面に出し、API へは裏で書く(書き終わるまで待たせない)。空の文は消す。
@@ -261,6 +275,16 @@ function ScoreViewContent() {
       await Promise.all(commentWrites.current.values());
       await ScoreManager.startEditing(userId, gameId, photoReview);
       router.push(SCORE_CARD_PATH);
+    } catch (e) {
+      setActionError(toErrorDetails(e));
+    }
+  }
+
+  async function onRequestAiComment() {
+    if (gameId === null) return;
+    setActionError(null);
+    try {
+      setAiCommentState(await requestAiComment(gameId));
     } catch (e) {
       setActionError(toErrorDetails(e));
     }
@@ -389,9 +413,11 @@ function ScoreViewContent() {
               </Link>
             </div>
           )}
-          {loaded.data?.aiComment && (
-            <AiCommentPanel aiComment={loaded.data.aiComment} />
-          )}
+          <AiCommentPanel
+            aiComment={loaded.data?.aiComment ?? null}
+            state={aiCommentState}
+            onRequest={onRequestAiComment}
+          />
         </>
       )}
       {confirming === "game" && (

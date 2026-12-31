@@ -89,6 +89,9 @@ export interface StageConfig {
   // マイグレーションだけを流す関数。API と同じイメージを、コマンドだけ差し替えて動かす(app/migration_app.py)。
   // CI がブランチへの push ごとに、API より先にイメージを差し替えて呼ぶ
   migration: { functionName: string; command: string[]; memorySize: number };
+  // AI コメントを書く関数。API と同じイメージを、コマンドだけ差し替えて動かす(app/ai_worker.py)。
+  // API は NAT の無い VPC の中にいて Claude を呼べないので、これだけ VPC の外に置く
+  aiWorker: { functionName: string; command: string[]; memorySize: number };
   // Amplify の SSR のコンピュートロール。own はこのスタックで作る(アプリの単位で付ける本番のもの)。
   // 文字列なら、そのロールの ARN を置いた SSM のパラメータの名前で、そのロールに関数 URL の呼び出しを許すだけにする。
   // Amplify Gen 2 がブランチにバックエンドを結び付ける処理(BranchLinker)は、ブランチの単位のロールの iam:PassRole を
@@ -104,6 +107,7 @@ export interface StageConfig {
 
 export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
   const migrationCommand = ["app.migration_app:app"];
+  const aiWorkerCommand = ["app.ai_worker:app"];
   if (stage === "prod") {
     return {
       stage,
@@ -119,6 +123,7 @@ export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
         dbPoolSize: 2,
       },
       migration: { functionName: "archieves-migrate", command: migrationCommand, memorySize: 512 },
+      aiWorker: { functionName: "archieves-ai-worker", command: aiWorkerCommand, memorySize: 512 },
       amplifyComputeRole: "own",
       appDatabaseUser: "archieves_app",
       migrationDatabaseUser: "archieves_migrator",
@@ -140,6 +145,7 @@ export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
       dbPoolSize: 2,
     },
     migration: { functionName: "archieves-migrate-dev", command: migrationCommand, memorySize: 512 },
+    aiWorker: { functionName: "archieves-ai-worker-dev", command: aiWorkerCommand, memorySize: 512 },
     // 本番のスタックが置く、アプリの単位のロールの ARN
     amplifyComputeRole: { parameterName: "/archieves/amplify/compute-role-arn" },
     appDatabaseUser: "archieves_dev_app",

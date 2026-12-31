@@ -93,6 +93,11 @@ export const profile = {
     deleteConfirm: `この${t.game}を削除します。削除した${t.game}はゴミ箱から戻せます。`,
     ai: {
       title: "AIコメント",
+      writing: "AI がコメントを書いています。1〜3 分ほどで出ます",
+      rewriting: "AI がコメントを書き直しています。1〜3 分ほどで変わります",
+      failed: "AI がコメントを書けませんでした",
+      write: "AI にコメントを書いてもらう",
+      rewrite: "書き直してもらう",
       author: (author: string, date: string) => `${author} · ${date}`,
       delete: "AIコメントを削除",
       deleteConfirm: "AIコメントを削除します。元に戻せません。",

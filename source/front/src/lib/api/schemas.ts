@@ -20,6 +20,7 @@ export type DiaryCreate = Schemas['DiaryCreate'];
 export type DiaryRead = Schemas['DiaryRead'];
 export type DiaryUpdate = Schemas['DiaryUpdate'];
 export type AiCommentRead = Schemas['AiCommentRead'];
+export type AiCommentStateRead = Schemas['AiCommentStateRead'];
 export type AdminErrorReportRead = Schemas['AdminErrorReportRead'];
 export type AdminFeedbackRead = Schemas['AdminFeedbackRead'];
 export type AdminOrganizationRead = Schemas['AdminOrganizationRead'];

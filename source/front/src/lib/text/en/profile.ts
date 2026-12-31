@@ -94,6 +94,11 @@ export const profile: typeof ja = {
     deleteConfirm: "This game will be deleted. You can restore it from the trash.",
     ai: {
       title: "AI comment",
+      writing: "The AI is writing a comment. It takes about 1 to 3 minutes",
+      rewriting: "The AI is rewriting the comment. It takes about 1 to 3 minutes",
+      failed: "The AI could not write a comment",
+      write: "Ask the AI for a comment",
+      rewrite: "Ask for a rewrite",
       author: (author: string, date: string) => `${author} · ${date}`,
       delete: "Delete the AI comment",
       deleteConfirm: "The AI comment will be deleted. This cannot be undone.",

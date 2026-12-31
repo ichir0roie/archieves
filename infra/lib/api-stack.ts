@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as ecr from "aws-cdk-lib/aws-ecr";
+import * as events from "aws-cdk-lib/aws-events";
+import * as targets from "aws-cdk-lib/aws-events-targets";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
@@ -26,7 +28,7 @@ export class ArchievesApiStack extends Stack {
   constructor(scope: Construct, id: string, props: ArchievesApiStackProps) {
     super(scope, id, props);
     const { db, stage } = props;
-    const { api, migration, parameterPrefix } = stage;
+    const { aiWorker, api, migration, parameterPrefix } = stage;
 
     const vpc = ec2.Vpc.fromLookup(this, "Vpc", { vpcId: db.vpcId });
     const functionSecurityGroup = new ec2.SecurityGroup(this, "FunctionSecurityGroup", {
@@ -108,7 +110,7 @@ export class ArchievesApiStack extends Stack {
         ENV: stage.stage,
         AUTH_MODE: "proxy",
         DB_POOL_SIZE: String(api.dbPoolSize),
-        API_KEYS: `web=${readApiKey(parameterPrefix, "web")}`,
+        API_KEYS: `web=${readApiKey(parameterPrefix, "web")},worker=${readApiKey(parameterPrefix, "worker")}`,
         PHOTO_STORAGE: "s3",
         PHOTO_BUCKET: photoBucket.bucketName,
       },
@@ -165,6 +167,46 @@ export class ArchievesApiStack extends Stack {
       },
     });
 
+    // ゲームを終えたときに API が db に積んだ仕事を、API 越しに受け取り、Claude に AI コメントを書かせる関数
+    // (app/ai_worker.py)。VPC の外に置くので外へ出られ、db には届かない。
+    // 鍵は関数の設定に載せず(設定は読み取りの権限だけで見える)、起きたときに SSM から読む
+    const workerApiKey = ssm.StringParameter.fromSecureStringParameterAttributes(this, "WorkerApiKey", {
+      parameterName: `${parameterPrefix}/api-keys/worker`,
+    });
+    const anthropicApiKey = ssm.StringParameter.fromSecureStringParameterAttributes(this, "AnthropicApiKey", {
+      parameterName: `${parameterPrefix}/anthropic/api-key`,
+    });
+    const aiWorkerFunction = new lambda.DockerImageFunction(this, "AiWorkerFunction", {
+      functionName: aiWorker.functionName,
+      code: lambda.DockerImageCode.fromEcr(repository, { tagOrDigest: api.imageTag, cmd: aiWorker.command }),
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: aiWorker.memorySize,
+      // Claude のやり直しまで待てる長さ。仕事の持ち時間(app/core/ai_jobs.py の LEASE)より短くする
+      timeout: Duration.minutes(6),
+      // 前の回が終わっていなければ、次の回は起こさない
+      reservedConcurrentExecutions: 1,
+      logGroup: logGroup("AiWorkerFunctionLogGroup"),
+      environment: {
+        ENV: stage.stage,
+        ARCHIEVES_API_URL: url.url,
+        WORKER_API_KEY_PARAMETER: workerApiKey.parameterName,
+        ANTHROPIC_API_KEY_PARAMETER: anthropicApiKey.parameterName,
+      },
+    });
+    // 起こせなかった・落ちた回はやり直さない。1 分後に次の回が来て、残った仕事を拾う
+    aiWorkerFunction.configureAsyncInvoke({ retryAttempts: 0, maxEventAge: Duration.minutes(1) });
+    workerApiKey.grantRead(aiWorkerFunction);
+    anthropicApiKey.grantRead(aiWorkerFunction);
+    grantInvokeViaFunctionUrl(aiWorkerFunction, fn.functionArn);
+    new events.Rule(this, "AiWorkerSchedule", {
+      description: `Run ${aiWorker.functionName} every minute`,
+      schedule: events.Schedule.rate(Duration.minutes(1)),
+      targets: [new targets.LambdaFunction(aiWorkerFunction, {
+        retryAttempts: 0,
+        maxEventAge: Duration.minutes(1),
+      })],
+    });
+
     // Amplify の環境変数と GitHub の設定に写す値。手で控えなくても SSM から引ける
     new ssm.StringParameter(this, "FunctionUrlParameter", {
       parameterName: `${parameterPrefix}/api/function-url`,
@@ -177,13 +219,14 @@ export class ArchievesApiStack extends Stack {
     new CfnOutput(this, "FunctionUrl", { value: url.url });
     new CfnOutput(this, "AmplifyComputeRoleArn", { value: amplifyComputeRoleArn });
     new CfnOutput(this, "MigrationFunctionName", { value: migrationFunction.functionName });
+    new CfnOutput(this, "AiWorkerFunctionName", { value: aiWorkerFunction.functionName });
     new CfnOutput(this, "PhotoBucketName", { value: photoBucket.bucketName });
   }
 }
 
 // 合言葉の値は SSM の SecureString に置き、git には入れない。deploy のときに読んで Lambda の環境変数に渡す
 // (VPC の中の Lambda は、エンドポイント無しでは SSM を読めないため)
-function readApiKey(parameterPrefix: string, caller: "web"): string {
+function readApiKey(parameterPrefix: string, caller: "web" | "worker"): string {
   return execFileSync("aws", [
     "ssm", "get-parameter", "--name", `${parameterPrefix}/api-keys/${caller}`, "--with-decryption",
     "--query", "Parameter.Value", "--output", "text",

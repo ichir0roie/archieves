@@ -80,6 +80,12 @@ class User(TimestampMixin, Base):
     # 直に INSERT しても埋まるよう、既定は db の側にも置く
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
+    # ゲームを終えたら AI コメントを自動で書かせる。記録を外部(Anthropic)に送るので、
+    # 送ることに同意した人だけ。画面にはまだ無く、is_admin と同じく db の行を直に書き換える
+    ai_comment_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
+
     # 本人のほかにだれへ見せるか(app/core/visibility.py)。既定は非公開
     profile_visibility: Mapped[str] = mapped_column(
         String(VISIBILITY_MAX_LENGTH),

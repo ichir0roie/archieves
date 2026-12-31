@@ -1,3 +1,6 @@
+from mods.factory_db.models.ai_job_model import (  # noqa: F401
+    AiJobFactory,
+)
 from mods.factory_db.models.comment_model import (  # noqa: F401
     EndCommentFactory,
     GameCommentFactory,

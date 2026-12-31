@@ -21,6 +21,7 @@ from app.api.v1.endpoints import (
     support,
     users,
     warm_up,
+    worker,
 )
 
 api_router = APIRouter()
@@ -29,6 +30,9 @@ api_router.include_router(guide.router, tags=["guide"])
 
 # ログインしていなくても読める。見る人の公開範囲に入る分だけを返す(endpoints/public.py)
 api_router.include_router(public.router, prefix="/public", tags=["public"])
+
+# AI コメントを書く Lambda だけが、専用の合言葉で呼ぶ(endpoints/worker.py)
+api_router.include_router(worker.router, prefix="/worker", tags=["worker"])
 
 # ここから下は、画面からのログイン(AUTH_MODE ごとの get_current_user。app/core/security.py)か、
 # 本人が発行したトークンが要る。どちらを通すかは、エンドポイントごとの依存
