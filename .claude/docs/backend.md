@@ -149,6 +149,27 @@ export DATABASE_URL=$(../../infra_local/postgres.sh)
 
 - db のロールを環境ごとに分け、db の PUBLIC の CONNECT を外してあるので、ある環境の Lambda はほかの環境の db に入れない(`infra/sql/archieves_roles.sql`)
 - ECR の image は二つの環境で一つのリポジトリを使う。ライフサイクルは `main`・`develop` の tag の image を先に拾い、ほかを新しい 30 個まで残す
-- AI コメントの Lambda を初めて建てる前に、SSM に SecureString で `<頭>/api-keys/worker`(API の合言葉)と `<頭>/anthropic/api-key`(Claude の API キー)を置く。建てたあと、GitHub の変数 `AI_WORKER_FUNCTION_NAME`(dev は `DEV_AI_WORKER_FUNCTION_NAME`)を置く
 - develop 環境を初めて建てる順: SSM に合言葉(`/archieves/dev/api-keys/web`、SecureString)を置く → 踏み台越しにマスターで `archieves_roles.sql` を dev の変数で流す → `cdk deploy ArchievesCi` → ECR に `develop` の tag の image を置く(`infra/lambda/push-image.sh develop`、または `main` の image に tag を足す)→ `cdk deploy ArchievesApiDev` → `archieves-migrate-dev` を呼ぶ → GitHub の `DEV_*` の変数・秘密を置く → Amplify に `develop` のブランチを足し、環境変数(`ARCHIEVES_API_URL`・`ARCHIEVES_API_KEY`)をブランチに付ける
 - Amplify のブランチにはコンピュートロールを付けない。Amplify Gen 2 がブランチにバックエンドを結び付ける処理(BranchLinker)が、ブランチの単位のロールの `iam:PassRole` を持たずに落ちる(`infra/lib/config.ts` の `amplifyComputeRole`)
+
+### AI コメントの Lambda を建てる
+
+Claude の API キーは作らない。関数のロール(`archieves-ai-worker`、dev は `archieves-ai-worker-dev`)が身分証(JWT)を STS からもらい、Claude の短いトークンに替える(Workload Identity Federation。https://platform.claude.com/docs/en/manage-claude/wif-providers/aws )。`<頭>` は本番が `/archieves`、dev が `/archieves/dev`。
+
+1. AWS アカウントで、身分証を外へ出せるようにする(アカウントに一度だけ。CloudFormation では持てない): `aws iam enable-outbound-web-identity-federation`。発行元の URL は `aws iam get-outbound-web-identity-federation-info` で引ける
+2. SSM に SecureString で `<頭>/api-keys/worker`(API の合言葉)を置く
+3. `cdk deploy ArchievesCi`(CI のロールが関数の image を差し替えられるようになる)→ `ArchievesApi`(dev は `ArchievesApiDev`)
+4. Claude Console の「Workload identity」で、環境ごとに service account と federation rule を作る
+   - Issuer: 手順 1 の URL
+   - Subject: 関数のロールの ARN(スタックの出力 `AiWorkerRoleArn`)。`*` は付けない
+   - Audience: `https://api.anthropic.com`
+5. 決まった ID を SSM に String で `<頭>/anthropic/federation` に置く。規則が二つ以上の workspace に効くときだけ `workspace_id` も足す
+
+   ```
+   {"organization_id": "<組織の ID>", "federation_rule_id": "fdrl_<...>", "service_account_id": "svac_<...>"}
+   ```
+
+6. GitHub の変数 `AI_WORKER_FUNCTION_NAME`(dev は `DEV_AI_WORKER_FUNCTION_NAME`)を置く
+
+- Claude Console の接続の確かめは、関数が実際にトークンを替えるまで通らない。関数が Claude を呼ぶのは仕事があるときだけなので、`ai_comment_enabled` の人がゲームを終えてから確かめる
+- 繋ぎを断つときは、Claude Console で規則を止める
