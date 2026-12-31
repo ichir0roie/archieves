@@ -8,6 +8,13 @@ export const profile: typeof ja = {
     name: "Name",
     nickname: "Nickname",
     organization: t.affiliation,
+    organizationHint: "Joining an existing organization needs approval from someone who manages it. If the name is new, the organization is created and you manage it.",
+    organizationRequested: (requested: string, current: string | null) =>
+      `Waiting for approval to join "${requested}". Until then, ${current === null ? "you have no affiliation" : `you stay in "${current}"`}.`,
+    manageMembers: (requests: number) =>
+      requests > 0
+        ? `Manage members (${requests} ${requests === 1 ? "request" : "requests"})`
+        : "Manage members",
     profileVisibility: "Who can see your profile",
     rankingVisibility: "Who can see you in the ranking",
     scoreVisibility: "Who can see your scores",
@@ -37,6 +44,20 @@ export const profile: typeof ja = {
     location: "Location",
     homepage: "Website",
     parent: "Parent organization",
+    requests: "Requests to join",
+    noRequests: "No requests are waiting for approval",
+    requestedAt: (date: string) => `Requested ${date}`,
+    approve: "Approve",
+    reject: "Decline",
+    members: (count: number) => `Members (${count})`,
+    noMembers: "No members",
+    membersNote: 'People you approve can see the profiles, scores, diaries and so on that members share with "My group". Approve only people you know.',
+    manager: "Manager",
+    makeManager: "Make a manager",
+    unmakeManager: "Remove as manager",
+    remove: "Remove",
+    removeTitle: "Remove member",
+    removeConfirm: (name: string) => `"${name}" will be removed from the organization. To come back, they need to request again and be approved.`,
   },
   import: {
     title: t.import,

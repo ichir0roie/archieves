@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 import anthropic
 from anthropic.lib.credentials import AccessToken
+from anthropic.types.beta import BetaMessage
 from fastapi import FastAPI
 from pydantic import BaseModel, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.core.ai_jobs import AiJobKind
 from app.core.api_keys import API_KEY_HEADER
 from app.core.comments import MAX_AI_COMMENT_LENGTH
+from app.schemas.ai_usage import ClaudeUsage
 
 logging.basicConfig(level=logging.INFO, format="[%(name)s] %(message)s")
 logger = logging.getLogger(__name__)
@@ -68,9 +70,16 @@ worker_settings = WorkerSettings()
 class CommentError(Exception):
     """Claude に書かせられなかった。retryable なら、待てば直りそう。"""
 
-    def __init__(self, message: str, *, retryable: bool):
+    def __init__(
+        self,
+        message: str,
+        *,
+        retryable: bool,
+        usages: list[ClaudeUsage] | None = None,
+    ):
         super().__init__(message)
         self.retryable = retryable
+        self.usages = usages or []
 
 
 class ClaudeFederation(BaseModel):
@@ -85,8 +94,7 @@ class ClaudeFederation(BaseModel):
 
 class WrittenComment(BaseModel):
     body: str
-    input_tokens: int
-    output_tokens: int
+    usages: list[ClaudeUsage]
 
 
 class WorkerResult(BaseModel):
@@ -178,6 +186,24 @@ def claude() -> anthropic.Anthropic:
     )
 
 
+def _usages(response: BetaMessage) -> list[ClaudeUsage]:
+    """動かしたモデルごとの、使ったトークンの数。
+
+    断られて別のモデルが書き直したとき、一番外の usage は最後のモデルの分しか持たないので、
+    iterations から拾う。
+    """
+    return [
+        ClaudeUsage(
+            model=getattr(usage, "model", None) or response.model,
+            input_tokens=usage.input_tokens,
+            cache_write_tokens=usage.cache_creation_input_tokens or 0,
+            cache_read_tokens=usage.cache_read_input_tokens or 0,
+            output_tokens=usage.output_tokens,
+        )
+        for usage in response.usage.iterations or [response.usage]
+    ]
+
+
 def write_comment(kind: AiJobKind, material: str) -> WrittenComment:
     try:
         response = claude().beta.messages.create(
@@ -204,15 +230,16 @@ def write_comment(kind: AiJobKind, material: str) -> WrittenComment:
         # 認証の誤り・クレジット切れなど。待っても直らない
         raise CommentError(f"{type(e).__name__}: {e}", retryable=False) from e
     body = "".join(block.text for block in response.content if block.type == "text").strip()
+    usages = _usages(response)
     if response.stop_reason != "end_turn":
-        raise CommentError(f"stop_reason: {response.stop_reason}", retryable=False)
+        raise CommentError(
+            f"stop_reason: {response.stop_reason}",
+            retryable=False,
+            usages=usages,
+        )
     if not 0 < len(body) <= MAX_AI_COMMENT_LENGTH:
-        raise CommentError(f"comment length: {len(body)}", retryable=True)
-    return WrittenComment(
-        body=body,
-        input_tokens=response.usage.input_tokens,
-        output_tokens=response.usage.output_tokens,
-    )
+        raise CommentError(f"comment length: {len(body)}", retryable=True, usages=usages)
+    return WrittenComment(body=body, usages=usages)
 
 
 def run() -> WorkerResult:
@@ -228,12 +255,16 @@ def run() -> WorkerResult:
             logger.warning(f"job {job['id']}: {e}")
             call_api(
                 f"/ai-jobs/{job['id']}/failure",
-                {"error": str(e), "retryable": e.retryable},
+                {
+                    "error": str(e),
+                    "retryable": e.retryable,
+                    "usages": [usage.model_dump() for usage in e.usages],
+                },
             )
             result.failed += 1
             continue
         call_api(f"/ai-jobs/{job['id']}/result", comment.model_dump())
-        logger.info(f"job {job['id']}: {comment.input_tokens} in, {comment.output_tokens} out")
+        logger.info(f"job {job['id']}: {comment.usages}")
         result.written += 1
     return result
 

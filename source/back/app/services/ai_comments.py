@@ -23,6 +23,7 @@ from app.crud import ai_job as ai_job_crud
 from app.crud import comment as comment_crud
 from app.crud import game as game_crud
 from app.db import AiJob, Game, User
+from app.services.ai_access import can_use_ai
 from app.services.ai_comment_material import build_material
 from app.services.game_sheet import read_game_sheet
 
@@ -42,12 +43,12 @@ def _fingerprint(game: Game) -> str:
     return sha256(sheet.encode()).hexdigest()
 
 
-def _is_commentable(user: User, game: Game) -> bool:
+def _is_commentable(s: Session, user: User, game: Game) -> bool:
     """自動で書いてよいゲームか。本人が AI に頼んで書かせたコメントは上書きしない。"""
     return (
-        user.ai_comment_enabled
-        and any(end.points for round_ in game.rounds for end in round_.ends)
+        any(end.points for round_ in game.rounds for end in round_.ends)
         and (game.ai_comment is None or game.ai_comment.is_auto)
+        and can_use_ai(s, user)
     )
 
 
@@ -66,7 +67,7 @@ def enqueue_on_finish(s: Session, user: User, game: Game, now: datetime) -> None
 
     game は記録を丸ごと読み込んだもの。
     """
-    if not _is_commentable(user, game):
+    if not _is_commentable(s, user, game):
         return
     fingerprint = _fingerprint(game)
     latest = ai_job_crud.get_latest_ai_job(s, game.id)
@@ -99,7 +100,7 @@ def read_state(s: Session, user: User, game: Game, now: datetime) -> AiCommentSt
         status=status,
         can_request=(
             status not in UNFINISHED_STATUSES
-            and _is_commentable(user, game)
+            and _is_commentable(s, user, game)
             and _has_quota(s, user, now)
         ),
     )
@@ -122,7 +123,7 @@ def request_comment(s: Session, user: User, game: Game, now: datetime) -> bool:
 def _commentable_game(s: Session, job: AiJob) -> Game | None:
     """積んだあとに、消した・設定を切った・別の AI が書いたゲームなら None。"""
     game = None if job.game_id is None else game_crud.get_game_sheet(s, job.game_id)
-    if game is None or not _is_commentable(s.get_one(User, job.user_id), game):
+    if game is None or not _is_commentable(s, s.get_one(User, job.user_id), game):
         return None
     return game
 

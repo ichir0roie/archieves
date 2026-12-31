@@ -10,7 +10,7 @@ import { useT } from "@/lib/text";
 
 /**
  * 今日のメニュー。直近の練習と日記から AI が書いた、今日の目標と気をつけること。
- * AI の利用を開けてある人には、開いたときに API が書かせる。ほかの人には、本人の AI がトークン(MCP)で書いたものを出し、
+ * AI の利用を開けてあって同意した人には、開いたときに API が書かせる(同意がまだなら、設定の画面へ案内する)。ほかの人には、本人の AI がトークン(MCP)で書いたものを出し、
  * まだ無ければその頼み方を出す
  */
 export default function Page() {
@@ -18,6 +18,7 @@ export default function Page() {
   const { state, writing, requesting, error, ask } = useTodayMenu();
   const menu = state?.menu ?? null;
   const canRequest = state?.can_request ?? false;
+  const needsConsent = state?.needs_consent ?? false;
   // 本人の AI が書いたあとは、前の失敗を知らせても直すことが無い
   const failed = state?.status === "failed" && (menu === null || canRequest);
   // API の日付(YYYY-MM-DD)は UTC の 0 時と読まれるので、UTC のまま書式にする
@@ -55,7 +56,13 @@ export default function Page() {
             </p>
           )}
           {failed && <p className="muted small">{T.todayMenu.failed}</p>}
-          {!menu && !writing && !canRequest && (
+          {needsConsent && (
+            <div className="TodayMenuConsent stack tight">
+              <p>{T.todayMenu.needsConsent}</p>
+              <Link href="/settings#ai">{T.todayMenu.openConsent}</Link>
+            </div>
+          )}
+          {!menu && !writing && !canRequest && !needsConsent && (
             <div className="TodayMenuHowTo stack tight">
               <p>{T.todayMenu.empty}</p>
               <p className="muted small">{T.todayMenu.howTo}</p>

@@ -106,18 +106,6 @@ def test_search_organizations_does_not_match_substring_outside_prefix(
     assert response.json() == []
 
 
-def test_find_or_create_organization_creates_then_reuses(client: TestClient) -> None:
-    payload = {"name": "Tokyo Archery Club"}
-
-    first = client.post("/api/v1/organizations/find-or-create", json=payload)
-    assert first.status_code == 200
-    created = first.json()
-
-    second = client.post("/api/v1/organizations/find-or-create", json=payload)
-    assert second.status_code == 200
-    assert second.json() == created
-
-
 def test_admin_lists_organizations_with_their_user_counts(
     client: TestClient, current_user, factories
 ) -> None:
@@ -125,12 +113,26 @@ def test_admin_lists_organizations_with_their_user_counts(
     club = factories.OrganizationFactory(name="一覧の部")
     empty = factories.OrganizationFactory(name="空の部")
     factories.UserFactory.create_batch(2, organization=club)
+    factories.OrganizationRequestFactory.create_batch(3, organization=club)
 
     response = client.get("/api/v1/admin/organizations")
     assert response.status_code == 200
-    counts = {org["id"]: org["user_count"] for org in response.json()}
-    assert counts[club.id] == 2
-    assert counts[empty.id] == 0
+    counts = {org["id"]: (org["user_count"], org["request_count"]) for org in response.json()}
+    assert counts[club.id] == (2, 3)
+    assert counts[empty.id] == (0, 0)
+
+
+def test_admin_opens_ai_to_an_organization(client: TestClient, current_user, factories) -> None:
+    current_user.is_admin = True
+    club = factories.OrganizationFactory()
+    path = f"/api/v1/admin/organizations/{club.id}"
+
+    assert client.patch(path, json={"ai_enabled": True}).json()["ai_enabled"] is True
+    # 送らなければ変わらない
+    assert client.patch(path, json={"location": "上尾"}).json()["ai_enabled"] is True
+    assert client.patch(path, json={"ai_enabled": None}).status_code == 422
+    # ほかの人が読む口には出さない
+    assert "ai_enabled" not in client.get(f"/api/v1/organizations/{club.id}").json()
 
 
 def test_admin_updates_an_organization(client: TestClient, current_user, factories) -> None:

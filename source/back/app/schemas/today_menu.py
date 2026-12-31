@@ -32,3 +32,5 @@ class TodayMenuStateRead(ResponseModel):
     # 画面から頼める(書き直しを含む)。AI の利用を開けていない人・記録も日記も無い人・
     # 一日の上限に達した人・本人の AI が書いた日では false
     can_request: bool
+    # AI の利用は開けてあるが、本人がまだ同意していない(PUT /users/me/ai で同意する)
+    needs_consent: bool

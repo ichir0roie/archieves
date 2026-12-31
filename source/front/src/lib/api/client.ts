@@ -12,6 +12,8 @@ import type {
   AdminFeedbackRead,
   AdminOrganizationRead,
   AdminPendingCounts,
+  AiSettingRead,
+  AiUsageReport,
   AnnouncementRead,
   BowType,
   DiaryCreate,
@@ -35,7 +37,9 @@ import type {
   MatchDetail,
   MatchRead,
   MatchUpdate,
+  MyOrganizationRead,
   OrganizationCreate,
+  OrganizationMembersRead,
   OrganizationRead,
   OrganizationSummary,
   OrganizationUpdate,
@@ -313,14 +317,83 @@ export function createOrganization(organization: OrganizationCreate): Promise<Or
   });
 }
 
-/** Looks up an organization by exact name, creating it if none exists yet. */
-export function findOrCreateOrganization(
-  organization: OrganizationCreate,
-): Promise<OrganizationRead> {
-  return request('/organizations/find-or-create', {
-    method: 'POST',
-    body: JSON.stringify(organization),
+/** 本人の所属と、承認を待っている組織 */
+export function getMyOrganization(): Promise<MyOrganizationRead> {
+  return request('/users/me/organization');
+}
+
+/** 所属を名前で選ぶ。今ある組織なら承認を待ち、まだ無い組織なら作って入る。null なら抜ける */
+export function chooseMyOrganization(name: string | null): Promise<MyOrganizationRead> {
+  return request('/users/me/organization', {
+    method: 'PUT',
+    body: JSON.stringify({ name }),
   });
+}
+
+/** 組織のメンバーと、承認を待っている申請。組織を管理する人と管理者だけが読める(ほかは null) */
+export async function getOrganizationMembers(
+  organizationId: number,
+): Promise<OrganizationMembersRead | null> {
+  try {
+    return await request(`/organizations/${organizationId}/members`, undefined, {
+      expectedStatuses: [403],
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) return null;
+    throw error;
+  }
+}
+
+// ほかの管理する人が先に片付けた(404)、管理から外された(403)ときは、画面に残して知らせる
+const MEMBER_HANDLING = { stayOnPageStatuses: [403, 404] };
+
+export function approveOrganizationRequest(
+  organizationId: number,
+  requestId: number,
+): Promise<OrganizationMembersRead> {
+  return request(
+    `/organizations/${organizationId}/requests/${requestId}/approve`,
+    { method: 'POST' },
+    MEMBER_HANDLING,
+  );
+}
+
+export function rejectOrganizationRequest(
+  organizationId: number,
+  requestId: number,
+): Promise<OrganizationMembersRead> {
+  return request(
+    `/organizations/${organizationId}/requests/${requestId}`,
+    { method: 'DELETE' },
+    MEMBER_HANDLING,
+  );
+}
+
+/** 組織を管理する人にする・外す */
+export function setOrganizationManager(
+  organizationId: number,
+  userId: number,
+  isManager: boolean,
+): Promise<OrganizationMembersRead> {
+  return request(
+    `/organizations/${organizationId}/members/${userId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ is_manager: isManager }),
+    },
+    MEMBER_HANDLING,
+  );
+}
+
+export function removeOrganizationMember(
+  organizationId: number,
+  userId: number,
+): Promise<OrganizationMembersRead> {
+  return request(
+    `/organizations/${organizationId}/members/${userId}`,
+    { method: 'DELETE' },
+    MEMBER_HANDLING,
+  );
 }
 
 export function getOrganization(organizationId: number): Promise<OrganizationRead> {
@@ -992,6 +1065,23 @@ export function listErrorReports(): Promise<AdminErrorReportRead[]> {
 
 export function resolveErrorReport(errorReportId: number): Promise<AdminErrorReportRead> {
   return request(`/admin/error-reports/${errorReportId}/resolve`, { method: 'PUT' });
+}
+
+/** Claude API の費用。month(YYYY-MM。省けば今月)の利用者ごとの内訳が付く。管理者だけが読める */
+export function getAiUsage(month?: string): Promise<AiUsageReport> {
+  return request(`/admin/ai-usage${month === undefined ? '' : `?month=${month}`}`);
+}
+
+/** AI の利用を開けてあるかと、記録を送ることへの本人の同意 */
+export function getAiSetting(): Promise<AiSettingRead> {
+  return request('/users/me/ai');
+}
+
+export function saveAiConsent(consented: boolean): Promise<AiSettingRead> {
+  return request('/users/me/ai', {
+    method: 'PUT',
+    body: JSON.stringify({ consented }),
+  });
 }
 
 export function getPendingCounts(): Promise<AdminPendingCounts> {

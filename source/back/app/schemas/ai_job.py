@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field
 
 from app.core.ai_jobs import AiJobKind, AiJobStatus
 from app.core.comments import MAX_AI_COMMENT_LENGTH
+from app.schemas.ai_usage import ClaudeUsage
 from app.schemas.base import ResponseModel
 
 
@@ -24,10 +25,12 @@ class ClaimedAiJobRead(ResponseModel):
 
 class AiJobResult(BaseModel):
     body: str = Field(min_length=1, max_length=MAX_AI_COMMENT_LENGTH)
-    input_tokens: int = Field(ge=0)
-    output_tokens: int = Field(ge=0)
+    # 動かした順。断られて別のモデルが書いたときは二つ以上になる
+    usages: list[ClaudeUsage] = Field(min_length=1)
 
 
 class AiJobFailure(BaseModel):
     error: str
     retryable: bool
+    # 応答を捨てた・断られたときも費用はかかる。応答が無ければ空
+    usages: list[ClaudeUsage] = []

@@ -46,6 +46,7 @@ export const DESTINATIONS: ReadonlyArray<Destination> = [
   { href: "/admin/feedbacks", label: "adminFeedback", adminOnly: true },
   { href: "/admin/error-reports", label: "adminErrorReports", adminOnly: true },
   { href: "/admin/organizations", label: "adminOrganizations", adminOnly: true },
+  { href: "/admin/ai-usage", label: "adminAiUsage", adminOnly: true },
 ];
 
 /** ログインしていない人のメニューに並べる行き先(lib/auth/openPaths.ts の、ログインなしで開ける画面) */

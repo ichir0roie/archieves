@@ -32,7 +32,7 @@ def save_today_menu(
 ) -> TodayMenuRead:
     """AI(Claude Code など)が、本人のトークンで今日のメニューを書く。あれば上書きする。
 
-    本人の AI が書くので、AI の利用(users.ai_comment_enabled)は問わない。
+    本人の AI が書くので、AI の利用(services/ai_access.py)は問わない。
     """
     access_token, me = commenter
     result = today_menu_crud.save_today_menu(

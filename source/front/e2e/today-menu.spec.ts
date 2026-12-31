@@ -10,6 +10,7 @@ type State = {
   menu: { menu_date: string; body: string; author: string; updated_at: string } | null;
   status: string | null;
   can_request: boolean;
+  needs_consent: boolean;
 };
 
 const NO_MENU: State = {
@@ -17,6 +18,7 @@ const NO_MENU: State = {
   menu: null,
   status: null,
   can_request: false,
+  needs_consent: false,
 };
 
 /** 応答を差し替える。返した state を書き換えると、次に読んだときから変わる */
@@ -74,6 +76,29 @@ test("AI の利用を開けていない人には、頼むボタンを出さず�
   await expect(panel.locator(".TodayMenuHowTo")).toContainText("今日のメニューを書いて");
   await expect(panel.getByRole("button")).toHaveCount(0);
   expect(mock.requests).toBe(0);
+});
+
+test("AI の利用を開けてあっても、同意がまだなら書かせず、設定へ案内する", async ({ page }) => {
+  await ensureRegistered(page);
+  const mock = await mockTodayMenu(page, { needs_consent: true });
+  await page.route("**/api/v1/users/me/ai", (route) =>
+    route.fulfill({
+      json: {
+        available: true,
+        consented: route.request().method() === "PUT",
+      },
+    }),
+  );
+
+  await page.goto("/today-menu");
+  await expect(page.locator(".TodayMenuHowTo")).toHaveCount(0);
+  expect(mock.requests).toBe(0);
+
+  await page.locator(".TodayMenuConsent").getByRole("link").click();
+  const consent = page.locator(".AiConsent");
+  await expect(consent).toContainText("Anthropic");
+  await consent.getByRole("button", { name: "同意して使う" }).click();
+  await expect(consent.getByRole("button", { name: "同意を取り消す" })).toBeVisible();
 });
 
 test("AI の利用を開けてある人が開くと、そのまま書かせ、書けたら開き直さなくても出る", async ({ page }) => {

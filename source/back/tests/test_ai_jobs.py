@@ -28,6 +28,7 @@ CLAIM = "/api/v1/worker/ai-jobs/claim"
 @pytest.fixture(autouse=True)
 def _enabled(s: Session, current_user) -> None:
     current_user.ai_comment_enabled = True
+    current_user.ai_consented_at = datetime.now(UTC)
     s.flush()
 
 
@@ -88,11 +89,17 @@ def _state(client: TestClient, game_id: int) -> dict:
     return response.json()
 
 
+def _result(body: str) -> dict:
+    """worker が返す、書いたものと使ったトークン。"""
+    usage = {"model": "claude-opus-5-6", "input_tokens": 100, "output_tokens": 20}
+    return {"body": body, "usages": [usage]}
+
+
 def _write(worker: TestClient, body: str = "よく集まっています") -> None:
     job = worker.post(CLAIM).json()
     response = worker.post(
         f"/api/v1/worker/ai-jobs/{job['id']}/result",
-        json={"body": body, "input_tokens": 100, "output_tokens": 20},
+        json=_result(body),
     )
     assert response.status_code == 204
 
@@ -116,14 +123,13 @@ def test_finishing_a_game_gets_a_comment_written(worker: TestClient, s: Session)
 
     response = worker.post(
         f"/api/v1/worker/ai-jobs/{job['id']}/result",
-        json={"body": "よく集まっています", "input_tokens": 100, "output_tokens": 20},
+        json=_result("よく集まっています"),
     )
     assert response.status_code == 204
     assert _state(worker, game_id) == {"status": "done", "can_request": True}
     comment = _comment(worker, game_id)
     assert comment is not None
     assert (comment["body"], comment["author"]) == ("よく集まっています", AUTO_COMMENT_AUTHOR)
-    assert (_jobs(s)[0].input_tokens, _jobs(s)[0].output_tokens) == (100, 20)
 
 
 def test_saving_without_finishing_does_not_ask_for_a_comment(
@@ -231,7 +237,7 @@ def test_a_comment_my_own_ai_wrote_meanwhile_is_kept(
 
     worker.post(
         f"/api/v1/worker/ai-jobs/{job['id']}/result",
-        json={"body": "自動", "input_tokens": 1, "output_tokens": 1},
+        json=_result("自動"),
     )
 
     comment = _comment(worker, game_id)
@@ -425,7 +431,7 @@ def test_a_retry_gives_way_to_a_newer_job(worker: TestClient, s: Session) -> Non
 
 def test_a_late_answer_is_refused(worker: TestClient, factories) -> None:
     job = factories.AiJobFactory(status=AiJobStatus.DONE)
-    result = {"body": "x", "input_tokens": 1, "output_tokens": 1}
+    result = _result("x")
 
     assert worker.post(f"/api/v1/worker/ai-jobs/{job.id}/result", json=result).status_code == 409
     assert worker.post("/api/v1/worker/ai-jobs/999999999/result", json=result).status_code == 404

@@ -10,6 +10,7 @@ The operator of Archieves (the "Service"; the "Operator") handles your informati
 - Profile: name, nickname, affiliation and visibility settings (all but the name are optional)
 - What you record: scores, where your arrows landed, comments and diary entries
 - What you send through Feedback: the message and the email address you give for a reply
+- AI usage: when AI was used, for what, the amount of text, the cost, and the user it was for
 - Error information: the screen, the request and the error that occurred, and the user who was signed in at the time
 - Stored on your device: settings such as language and menu position, and records you are entering but have not sent yet. These stay in your browser and are not sent to the Operator
 - Information that keeps you signed in (cookies and tokens)
@@ -17,6 +18,7 @@ The operator of Archieves (the "Service"; the "Operator") handles your informati
 ## 2. How we use it
 
 - to provide the Service (saving records, statistics, rankings and so on)
+- to have AI write comments on your scores and practice menus (only if you agree; see "4. Sharing with third parties")
 - to confirm that you are who you say you are
 - to reply to Feedback and deliver News
 - to fix bugs and improve the Service
@@ -28,6 +30,8 @@ We do not use it for any other purpose.
 
 Your profile and ranking entries are shown to other users according to the visibility you choose (private, people in the same affiliation, or everyone). The default is private.
 
+Joining an existing organization needs approval from someone who manages it or from the Operator. The names and nicknames of people who request to join and of members are shown to those who manage the organization and to the Operator, whatever the visibility settings are.
+
 People who can see your profile also see your name, nickname, affiliation and recent statistics. Leave out anything you do not want others to know.
 
 Rankings show your name and scores.
@@ -37,6 +41,19 @@ Rankings show your name and scores.
 We do not give your information to third parties without your consent, except where required by law, or where it is needed to protect someone's life, body or property and it is difficult to obtain your consent.
 
 We do not sell your information or use it for advertising.
+
+### Features that use AI
+
+Only if you agree under "Using AI" on the Settings screen, we send the following so that AI can write comments and practice menus.
+
+- To: Anthropic, PBC (United States of America), which provides the AI Claude. It handles the information under [Anthropic's Privacy Policy](https://www.anthropic.com/legal/privacy) and its commercial terms
+- What we send: your game records (scores, arrow positions, dates, places, weather, bow type and so on), comments, diary entries, practice goals, and comments AI wrote before
+- What we do not send: your name, nickname, email address and affiliation. However, anything you wrote in comments and diary entries is sent as it is
+- When: when you finish a game, and when you open Today's menu or ask for a rewrite
+
+You can withdraw your consent on the same screen at any time. After that, nothing more is sent. If you do not agree, you can still use everything except the features that use AI.
+
+When you let another AI read your records with an "AI token" you issued yourself, the information goes to the provider of the AI you chose.
 
 ## 5. Where your information is kept
 
@@ -60,6 +77,8 @@ You can delete your account and all of your data with "Delete account" on the Se
 
 We keep your information while your account exists. Deleting your account immediately deletes your records, diary entries, comments, feedback and error information along with it. Error information may be deleted once it is no longer needed for fixing bugs.
 
+Only AI usage is kept, to account for costs, in a form that no longer shows whose it was (the link to the user is removed).
+
 ## 10. Changes to this policy
 
 We may change this policy when needed. For major changes, we will let you know in advance in News or elsewhere.
@@ -69,3 +88,5 @@ We may change this policy when needed. For major changes, we will let you know i
 For questions about how your information is handled, contact us through Feedback in the Service.
 
 Established October 11, 2026
+
+Revised December 31, 2026 (added features that use AI and approval of affiliations)

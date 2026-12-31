@@ -62,14 +62,10 @@ def save_result(
     s: Session,
     job: AiJob,
     body: str,
-    input_tokens: int,
-    output_tokens: int,
 ) -> None:
     _WRITERS[job.kind].save_written(s, job, body)
     job.status = AiJobStatus.DONE
     job.error = None
-    job.input_tokens = input_tokens
-    job.output_tokens = output_tokens
     s.flush()
 
 

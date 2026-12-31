@@ -280,8 +280,13 @@ def test_admin_pending_counts_count_unanswered_feedbacks_and_unresolved_errors(
     factories.ErrorReportFactory.create_batch(3)
     factories.ErrorReportFactory(resolved_at=datetime(2026, 1, 1, tzinfo=UTC))
     factories.ErrorReportFactory(deleted_at=datetime(2026, 1, 1).date())
+    factories.OrganizationRequestFactory.create_batch(4)
 
     response = client.get("/api/v1/admin/pending-counts")
 
     assert response.status_code == 200
-    assert response.json() == {"unanswered_feedbacks": 2, "unresolved_error_reports": 3}
+    assert response.json() == {
+        "unanswered_feedbacks": 2,
+        "unresolved_error_reports": 3,
+        "organization_requests": 4,
+    }

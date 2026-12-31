@@ -4,6 +4,7 @@ from datetime import timedelta
 from enum import StrEnum
 
 AI_JOB_STATUS_MAX_LENGTH = 16
+AI_JOB_KIND_MAX_LENGTH = 16
 AI_JOB_ERROR_MAX_LENGTH = 500
 
 # API の合言葉(app/core/api_keys.py)のうち、AI コメントを書く Lambda(app/ai_worker.py)の鍵の名前

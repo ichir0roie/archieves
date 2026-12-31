@@ -26,6 +26,7 @@ function pendingCountFor(href: string, counts: AdminPendingCounts | null): numbe
   if (counts === null) return 0;
   if (href === "/admin/feedbacks") return counts.unanswered_feedbacks;
   if (href === "/admin/error-reports") return counts.unresolved_error_reports;
+  if (href === "/admin/organizations") return counts.organization_requests;
   return 0;
 }
 
@@ -95,7 +96,7 @@ function SignedOutHome() {
 
 /**
  * ログインしている人のホーム。開いただけで API を叩かないよう、行き先のボタンだけを並べ、名前はキャッシュから出す。
- * 例外は、管理者(未回答の意見・未対応のエラーの件数を読んで、管理者の行き先のボタンに出す)と、
+ * 例外は、管理者(未回答の意見・未対応のエラー・所属の申請の件数を読んで、管理者の行き先のボタンに出す)と、
  * 練習の目標を決めた人(今週の本数を読む)
  */
 function SignedInHome() {

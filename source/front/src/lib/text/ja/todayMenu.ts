@@ -10,6 +10,8 @@ export const todayMenu = {
   write: "AI に書いてもらう",
   rewrite: "書き直してもらう",
   author: (author: string, date: string) => `${author} · ${date}`,
+  needsConsent: `AI に書いてもらうには、${t.record}と${t.diary}を Anthropic に送ることへの同意が要ります。`,
+  openConsent: `${t.settings}で確かめる`,
   empty: "今日のメニューはまだありません。",
   howTo: `${t.settings}の「AI のトークン」でつないだ Claude・ChatGPT などの AI に「今日のメニューを書いて」と頼むと、直近の${t.record}と${t.diary}をもとに書いて、ここに出します。`,
   openSettings: `${t.settings}を開く`,

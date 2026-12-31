@@ -737,3 +737,11 @@ a.match-card:active { background: color-mix(in srgb, var(--accent) 6%, var(--pan
 .qr-scanner { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 8px; background: #000; }
 .qr-scanner video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .qr-scanner-frame { position: absolute; inset: 15%; border: 3px solid rgba(255, 255, 255, 0.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35); pointer-events: none; }
+
+/* AI の費用(app/admin/ai-usage) */
+.AiUsageTotal .cost { font-size: 1.8rem; font-weight: 700; }
+.AiUsageMonths > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 700; }
+
+/* 二段階認証の設定(components/TwoFactorAuth.tsx)。QR は暗い画面でも読めるよう、白い地のまま出す */
+.TwoFactorQr { align-self: center; background: #ffffff; border-radius: 8px; }
+.TwoFactorSecret { overflow-wrap: anywhere; }

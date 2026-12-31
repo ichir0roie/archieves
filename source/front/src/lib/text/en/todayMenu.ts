@@ -11,6 +11,8 @@ export const todayMenu: typeof ja = {
   write: "Ask AI to write it",
   rewrite: "Ask AI to rewrite it",
   author: (author: string, date: string) => `${author} · ${date}`,
+  needsConsent: "To have AI write it, you need to agree to sending your records and diary to Anthropic.",
+  openConsent: `Review in ${t.settings}`,
   empty: "There is no menu for today yet.",
   howTo: `Connect an AI such as Claude or ChatGPT with "AI tokens" in ${t.settings} and ask it to "write today's menu". It uses your recent scores and diary, and the menu appears here.`,
   openSettings: `Open ${t.settings}`,

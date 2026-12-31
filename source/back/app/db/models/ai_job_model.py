@@ -26,6 +26,7 @@ class AiJob(TimestampMixin, Base):
     """AI に書かせる仕事。ゲームの AI コメント(game_id)か、その日のメニュー(menu_date)。
 
     頼むたびに一行足し、書けたあとも残す(一日の数を数える)。
+    使ったトークンと費用は ai_usages に残す。
 
     API の Lambda は NAT の無い VPC の中にいて Claude を呼べないので、ここに積み、VPC の外の
     Lambda(app/ai_worker.py)が受け取って書く。
@@ -71,9 +72,6 @@ class AiJob(TimestampMixin, Base):
     # この時刻を過ぎたら worker に渡してよい。待っている仕事は試す時刻、渡した仕事は持ち時間の終わり
     available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     error: Mapped[str | None] = mapped_column(String(AI_JOB_ERROR_MAX_LENGTH), default=None)
-    # Claude API が使ったトークンの数。費用を後から数える
-    input_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
-    output_tokens: Mapped[int | None] = mapped_column(Integer, default=None)
 
     @property
     def kind(self) -> AiJobKind:

@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends
 from app.api import deps
 from app.api.v1.endpoints import (
     access_tokens,
+    ai,
     comments,
     diaries,
     exports,
@@ -12,6 +13,7 @@ from app.api.v1.endpoints import (
     imports,
     matches,
     mcp,
+    organization_members,
     organizations,
     photos,
     practice_goals,
@@ -42,6 +44,8 @@ api_router.include_router(worker.router, prefix="/worker", tags=["worker"])
 authenticated_router = APIRouter(dependencies=[Depends(deps.authenticate)])
 
 authenticated_router.include_router(users.router, prefix="/users", tags=["users"])
+authenticated_router.include_router(ai.router, tags=["ai"])
+authenticated_router.include_router(organization_members.router, tags=["organizations"])
 authenticated_router.include_router(
     organizations.router, prefix="/organizations", tags=["organizations"]
 )

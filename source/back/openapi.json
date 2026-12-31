@@ -502,6 +502,514 @@
         ]
       }
     },
+    "/api/v1/users/me/ai": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Get My Ai Setting",
+        "operationId": "get_my_ai_setting_api_v1_users_me_ai_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Save My Ai Setting",
+        "description": "本人が、記録と日記を Anthropic に送ることに同意する・同意を取り消す。",
+        "operationId": "save_my_ai_setting_api_v1_users_me_ai_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSettingWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/ai-usage": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Get Ai Usage",
+        "description": "Claude API の費用。month(日本時間。省けば今月)の利用者ごとの内訳を付ける。",
+        "operationId": "get_ai_usage_api_v1_admin_ai_usage_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiUsageReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/organization": {
+      "get": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Get My Organization",
+        "operationId": "get_my_organization_api_v1_users_me_organization_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyOrganizationRead"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Choose My Organization",
+        "description": "所属を選ぶ。今ある組織なら承認を待ち、まだ無い組織なら作って入る。null なら抜ける。",
+        "operationId": "choose_my_organization_api_v1_users_me_organization_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MyOrganizationWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyOrganizationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/members": {
+      "get": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "List Organization Members",
+        "operationId": "list_organization_members_api_v1_organizations__organization_id__members_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationMembersRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization_id}/requests/{request_id}/approve": {
+      "post": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Approve Organization Request",
+        "operationId": "approve_organization_request_api_v1_organizations__organization_id__requests__request_id__approve_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationMembersRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization_id}/requests/{request_id}": {
+      "delete": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Reject Organization Request",
+        "operationId": "reject_organization_request_api_v1_organizations__organization_id__requests__request_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Request Id"
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationMembersRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organizations/{organization_id}/members/{user_id}": {
+      "patch": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Update Organization Member",
+        "description": "組織を管理する人にする・外す。",
+        "operationId": "update_organization_member_api_v1_organizations__organization_id__members__user_id__patch",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganizationMemberUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationMembersRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "organizations"
+        ],
+        "summary": "Remove Organization Member",
+        "operationId": "remove_organization_member_api_v1_organizations__organization_id__members__user_id__delete",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "User Id"
+            }
+          },
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationMembersRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organizations": {
       "get": {
         "tags": [
@@ -681,55 +1189,6 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/organizations/find-or-create": {
-      "post": {
-        "tags": [
-          "organizations"
-        ],
-        "summary": "Find Or Create Organization",
-        "operationId": "find_or_create_organization_api_v1_organizations_find_or_create_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrganizationCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrganizationRead"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "APIKeyHeader": []
-          },
-          {
-            "HTTPBearer": []
-          }
-        ]
       }
     },
     "/api/v1/organizations/{organization_id}": {
@@ -6323,7 +6782,7 @@
           "today-menu"
         ],
         "summary": "Save Today Menu",
-        "description": "AI(Claude Code など)が、本人のトークンで今日のメニューを書く。あれば上書きする。\n\n本人の AI が書くので、AI の利用(users.ai_comment_enabled)は問わない。",
+        "description": "AI(Claude Code など)が、本人のトークンで今日のメニューを書く。あれば上書きする。\n\n本人の AI が書くので、AI の利用(services/ai_access.py)は問わない。",
         "operationId": "save_today_menu_api_v1_today_menu_put",
         "requestBody": {
           "content": {
@@ -7094,6 +7553,14 @@
           "user_count": {
             "type": "integer",
             "title": "User Count"
+          },
+          "request_count": {
+            "type": "integer",
+            "title": "Request Count"
+          },
+          "ai_enabled": {
+            "type": "boolean",
+            "title": "Ai Enabled"
           }
         },
         "type": "object",
@@ -7106,10 +7573,12 @@
           "parent_organization_id",
           "id",
           "parent_organization",
-          "user_count"
+          "user_count",
+          "request_count",
+          "ai_enabled"
         ],
         "title": "AdminOrganizationRead",
-        "description": "管理者の一覧の組織。所属している利用者の数を足す"
+        "description": "管理者の一覧の組織。所属している利用者と、承認を待っている申請の数を足す"
       },
       "AdminPendingCounts": {
         "properties": {
@@ -7120,12 +7589,17 @@
           "unresolved_error_reports": {
             "type": "integer",
             "title": "Unresolved Error Reports"
+          },
+          "organization_requests": {
+            "type": "integer",
+            "title": "Organization Requests"
           }
         },
         "type": "object",
         "required": [
           "unanswered_feedbacks",
-          "unresolved_error_reports"
+          "unresolved_error_reports",
+          "organization_requests"
         ],
         "title": "AdminPendingCounts",
         "description": "管理者が片付けるものの件数。ホームと意見の確認ページに出す。"
@@ -7209,6 +7683,183 @@
           "failed"
         ],
         "title": "AiJobStatus"
+      },
+      "AiSettingRead": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "consented": {
+            "type": "boolean",
+            "title": "Consented"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "consented"
+        ],
+        "title": "AiSettingRead",
+        "description": "AI の利用(こちらの費用で Claude に書かせるもの)の、本人の状態。"
+      },
+      "AiSettingWrite": {
+        "properties": {
+          "consented": {
+            "type": "boolean",
+            "title": "Consented"
+          }
+        },
+        "type": "object",
+        "required": [
+          "consented"
+        ],
+        "title": "AiSettingWrite"
+      },
+      "AiUsageByUser": {
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "failed_calls": {
+            "type": "integer",
+            "title": "Failed Calls"
+          },
+          "unpriced_calls": {
+            "type": "integer",
+            "title": "Unpriced Calls"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
+          "game_comments": {
+            "type": "integer",
+            "title": "Game Comments"
+          },
+          "today_menus": {
+            "type": "integer",
+            "title": "Today Menus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calls",
+          "failed_calls",
+          "unpriced_calls",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "user_id",
+          "user_name",
+          "game_comments",
+          "today_menus"
+        ],
+        "title": "AiUsageByUser"
+      },
+      "AiUsageMonth": {
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "failed_calls": {
+            "type": "integer",
+            "title": "Failed Calls"
+          },
+          "unpriced_calls": {
+            "type": "integer",
+            "title": "Unpriced Calls"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calls",
+          "failed_calls",
+          "unpriced_calls",
+          "input_tokens",
+          "output_tokens",
+          "cost_usd",
+          "month"
+        ],
+        "title": "AiUsageMonth"
+      },
+      "AiUsageReport": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/AiUsageMonth"
+            },
+            "type": "array",
+            "title": "Months"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/AiUsageByUser"
+            },
+            "type": "array",
+            "title": "Users"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "months",
+          "users"
+        ],
+        "title": "AiUsageReport",
+        "description": "Claude API の費用。月ごとの合計(新しい順)と、month の利用者ごとの内訳(多い順)。"
       },
       "AnalysisCondition": {
         "type": "string",
@@ -9874,17 +10525,6 @@
             ],
             "title": "Nickname"
           },
-          "organization_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Organization Id"
-          },
           "region_id": {
             "anyOf": [
               {
@@ -9911,6 +10551,17 @@
             ],
             "title": "Sub"
           },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
           "is_admin": {
             "type": "boolean",
             "title": "Is Admin"
@@ -9932,10 +10583,10 @@
         "required": [
           "name",
           "nickname",
-          "organization_id",
           "region_id",
           "id",
           "sub",
+          "organization_id",
           "is_admin",
           "profile_visibility",
           "ranking_visibility",
@@ -9944,6 +10595,68 @@
         ],
         "title": "MeRead",
         "description": "本人の行。sub・管理者かどうか・公開範囲は本人にだけ返す。\n\n他人に見せる形は schemas/profile.py の PublicUserRead。"
+      },
+      "MyOrganizationRead": {
+        "properties": {
+          "organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_manager": {
+            "type": "boolean",
+            "title": "Is Manager"
+          },
+          "requested_organization": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending_requests": {
+            "type": "integer",
+            "title": "Pending Requests"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization",
+          "is_manager",
+          "requested_organization",
+          "pending_requests"
+        ],
+        "title": "MyOrganizationRead"
+      },
+      "MyOrganizationWrite": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "MyOrganizationWrite"
       },
       "OrganizationCreate": {
         "properties": {
@@ -10018,6 +10731,79 @@
           "name"
         ],
         "title": "OrganizationCreate"
+      },
+      "OrganizationMemberRead": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "user_nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Nickname"
+          },
+          "is_manager": {
+            "type": "boolean",
+            "title": "Is Manager"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "user_name",
+          "user_nickname",
+          "is_manager"
+        ],
+        "title": "OrganizationMemberRead"
+      },
+      "OrganizationMemberUpdate": {
+        "properties": {
+          "is_manager": {
+            "type": "boolean",
+            "title": "Is Manager"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_manager"
+        ],
+        "title": "OrganizationMemberUpdate"
+      },
+      "OrganizationMembersRead": {
+        "properties": {
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationRequestRead"
+            },
+            "type": "array",
+            "title": "Requests"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/OrganizationMemberRead"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requests",
+          "members"
+        ],
+        "title": "OrganizationMembersRead",
+        "description": "組織を管理する人が見る、承認を待っている申請とメンバー。"
       },
       "OrganizationRead": {
         "properties": {
@@ -10107,6 +10893,47 @@
           "parent_organization"
         ],
         "title": "OrganizationRead"
+      },
+      "OrganizationRequestRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "user_nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Nickname"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "user_name",
+          "user_nickname",
+          "created_at"
+        ],
+        "title": "OrganizationRequestRead"
       },
       "OrganizationSummary": {
         "properties": {
@@ -10199,6 +11026,17 @@
               }
             ],
             "title": "Parent Organization Id"
+          },
+          "ai_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Enabled"
           }
         },
         "type": "object",
@@ -11712,6 +12550,10 @@
           "can_request": {
             "type": "boolean",
             "title": "Can Request"
+          },
+          "needs_consent": {
+            "type": "boolean",
+            "title": "Needs Consent"
           }
         },
         "type": "object",
@@ -11719,7 +12561,8 @@
           "menu_date",
           "menu",
           "status",
-          "can_request"
+          "can_request",
+          "needs_consent"
         ],
         "title": "TodayMenuStateRead",
         "description": "今日のメニューと、画面から頼んだ分の進み具合。"
@@ -11758,17 +12601,6 @@
               }
             ],
             "title": "Nickname"
-          },
-          "organization_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Organization Id"
           },
           "region_id": {
             "anyOf": [
@@ -11933,17 +12765,6 @@
               }
             ],
             "title": "Nickname"
-          },
-          "organization_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Organization Id"
           },
           "region_id": {
             "anyOf": [

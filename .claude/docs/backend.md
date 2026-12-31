@@ -75,9 +75,9 @@ cd source/front && npm run types
 | `deps.require_access_token` | 本人が発行したトークンだけ(画面からのログインは 401) | `POST /mcp`。`tests/test_ownership.py` の `TOKEN_ONLY_ROUTES` に並べる |
 | `deps.get_ai_commenter` | 本人が発行したトークンだけ(画面からのログインは 403)。トークンの名前を書いた人として残す | `PUT /games/{game_id}/ai-comment`・`PUT /today-menu`。`tests/test_ownership.py` の `TOKEN_WRITABLE_ROUTES` に並べる |
 | `deps.get_diary_importer` | 本人が発行したトークンだけ(画面からのログインは 403) | `POST /diaries/import`(AI が別の所の日記を書いた日時ごと取り込む。同じ本文・日時は飛ばす)。`TOKEN_WRITABLE_ROUTES` に並べる |
-| `deps.get_me` | 画面からログインした本人(トークンは 403) | 上の書き込み全部、`PATCH/DELETE /users/me`、`/import`、`/feedbacks`、`/access-tokens` |
+| `deps.get_me` | 画面からログインした本人(トークンは 403) | 上の書き込み全部、`PATCH/DELETE /users/me`、`/users/me/organization`、`/users/me/ai`、`/organizations/{id}/members`・`requests`(中で、組織を管理する人か管理者かを確かめる)、`/import`、`/feedbacks`、`/access-tokens` |
 | `deps.get_admin` | 画面からログインした管理者(`users.is_admin`。違えば 403) | `/admin/*` |
-| `deps.get_browser_claims` | 画面からのログイン(利用者の行が無くてもよい) | `/users/me/ensure`、`POST /error-reports`、`/organizations/*`、`/announcements`、`/warm-up` |
+| `deps.get_browser_claims` | 画面からのログイン(利用者の行が無くてもよい) | `/users/me/ensure`、`POST /error-reports`、`/organizations/*`(メンバーと申請のほか)、`/announcements`、`/warm-up` |
 | `deps.require_worker` | AI コメント・今日のメニューを書く Lambda(`app/ai_worker.py`)だけ。利用者ではなく、API の合言葉の名前(`worker`)で見分ける。`worker` の鍵では、ほかのパスは通らない(`app/core/api_keys.py`) | `/worker/*`(`authenticated_router` の外。OpenAPI に載せない) |
 | `deps.get_optional_me` | ログインしていない人も。トークンは 403 | `/public/*`(`authenticated_router` の外) |
 
@@ -87,19 +87,25 @@ cd source/front && npm run types
   - `GET /public/users/{user_id}/profile`: プロフィール。`profile_visibility` が見せないなら 403(`deps.require_profile_visible`)。基本情報・所属の組織と直近 100 ゲームの集計を返し、直近 10 ゲームの id は `score_visibility`、直近 10 件の日記は `diary_visibility` が見せる相手(と本人)にだけ載せ、ほかは null にする(`crud/profile.py`)
   - `GET /public/ranking`: `ranking_visibility` が見せる相手の分だけを数える(`crud/user.py` の `visible_condition`)。本人も例外にしない(非公開なら本人のランキングにも載らない)
 - 公開範囲: `users.profile_visibility`・`users.ranking_visibility`・`users.score_visibility`・`users.diary_visibility`(`private` / `organization` / `public`、既定は `private`。`app/core/visibility.py`)。`organization` は同じ `organization_id` の利用者にだけ見せる(所属の無い人どうし・ログインしていない人には見えない)。公開範囲は本人の行(`MeRead`)にだけ載せる
+- 所属(`app/services/organization_members.py`): 自己申告で入れると「グループ公開」がだれにでも見えるので、今ある組織に入るには承認が要る。`users.organization_id` は承認された所属だけで、`UserCreate`・`UserUpdate` では受けない
+  - 本人は `PUT /users/me/organization` に名前を送る。まだ無い組織なら作って、すぐに入り、管理する人(`users.is_organization_manager`)になる。今ある組織なら申請(`organization_requests`。一人に一つ)に置き、承認まで今の所属のまま。メンバーのいない組織でも同じ
+  - 承認・却下・管理する人の任命・外すのは、その組織を管理する人と管理者(`/organizations/{id}/members`・`requests`)。管理する人のいない組織(この仕組みより前からある組織など)は、管理者が承認して任命する
 - 利用者の行がまだ無いログインは、`get_me`・`get_reader` で 404(`Current user not registered`。`app/core/errors.py` の `CURRENT_USER_NOT_REGISTERED`)になる。他人の行が無いときの `User not found` と分け、フロントはこれを受けると登録の画面へ送る。先に `/users/me/ensure` で作る
 - トークン(`/access-tokens`): 発行・一覧・失効は画面からログインした本人だけ。平文は発行の応答にだけ載せ、db には sha256 と見分け用の頭だけを置く。期限は 1〜365 日(既定 90)、一人 10 本まで(越えたら 409)。失効は行ごと消す
 - AI コメント(`game_ai_comments`): Claude Code などが本人のトークンで、ゲームに一つ書く指摘・改善点(書き直すと上書き)。読むのは `GameSheetRead.ai_comment`、消すのは本人の画面から(`DELETE /games/{game_id}/ai-comment`)。スコアの公開ページには載せない。Claude Code は `GET /games/sheets`(`recorded_on` でその日、`until`・`limit` で直近 N 件の記録を丸ごと)を読んで書く。画面では読む・消すだけにする
-- AI コメントの自動: `users.ai_comment_enabled` の人がゲームを終える(`PUT /games/sheet` の `finished`)と、`ai_jobs` に仕事を積む(`app/services/ai_comments.py`)。VPC の外の Lambda(`app/ai_worker.py`)が 1 分ごとに `/worker/ai-jobs/claim` で受け取り、Claude に書かせて `/worker/ai-jobs/{id}/result` で返す。画面は `GET /games/{game_id}/ai-comment/state` で進み具合を読み、`POST /games/{game_id}/ai-comment/request` で頼み直す
+- AI コメントの自動: AI の利用ができる人(下の「AI の利用」)がゲームを終える(`PUT /games/sheet` の `finished`)と、`ai_jobs` に仕事を積む(`app/services/ai_comments.py`)。VPC の外の Lambda(`app/ai_worker.py`)が 1 分ごとに `/worker/ai-jobs/claim` で受け取り、Claude に書かせて `/worker/ai-jobs/{id}/result` で返す。画面は `GET /games/{game_id}/ai-comment/state` で進み具合を読み、`POST /games/{game_id}/ai-comment/request` で頼み直す
   - 書かないとき: 記録が前に書かせたときと同じ・本人が自動のコメントを消した・本人の AI がトークンで書いた(`game_ai_comments.is_auto` が false)・一日の上限
   - プロンプトは `app/agent/game_comment.md`、渡す材料は `app/services/ai_comment_material.py`。変えたら `debug/ai_comment/` の架空のゲームに書かせて読む(費用がかかる)
 - 今日のメニュー(`today_menus`): 直近のゲームと日記から AI が書く、その日(日本時間)の目標・気をつけること・練習の流れ。一人に一日一つ(書き直すと上書き)
-  - 画面から: `ai_comment_enabled` の人が `POST /today-menu/request` で頼むと、AI コメントと同じ `ai_jobs`(`menu_date` の行)に積み、同じ worker が書く。`GET /today-menu` で本文と進み具合を読む。一日の上限は AI コメントと別に数える(`MAX_MENUS_PER_DAY`)
-  - 本人の AI から: `PUT /today-menu`(MCP の `write_today_menu`)。`ai_comment_enabled` に関わらず書け、画面にも出る。こちらからは上書きしない
+  - 画面から: AI の利用ができる人が `POST /today-menu/request` で頼むと、AI コメントと同じ `ai_jobs`(`menu_date` の行)に積み、同じ worker が書く。`GET /today-menu` で本文と進み具合を読む。一日の上限は AI コメントと別に数える(`MAX_MENUS_PER_DAY`)
+  - 本人の AI から: `PUT /today-menu`(MCP の `write_today_menu`)。AI の利用に関わらず書け、画面にも出る。こちらからは上書きしない
   - プロンプトは `app/agent/today_menu.md`、材料は `app/services/today_menu_material.py`。変えたら `debug/ai_comment/`(`--kind today_menu`)で読む
-- AI の利用(`users.ai_comment_enabled`): こちらの費用で Claude API を呼ぶもの全部(AI コメントの自動・今日のメニューを画面から頼むこと)を、この一つの列で開け閉めする。新しく足すときも、仕事を積むときと worker に渡すときの両方でこれを見る
-  - 記録と日記を外部(Anthropic)に送るので、同意した人だけ。画面・API からは変えられず、応答にも載せず、db の行を直に書き換える(`UPDATE users SET ai_comment_enabled = true WHERE sub = '<Cognito の sub>';`)。ほかの利用者に開ける前に、プライバシーポリシー(`legal/`)に送り先を書く
+- AI の利用(`app/services/ai_access.py` の `can_use_ai`): こちらの費用で Claude API を呼ぶもの全部(AI コメントの自動・今日のメニューを画面から頼むこと)を、ここで開け閉めする。新しく足すときも、仕事を積むときと worker に渡すときの両方でこれを見る。権利と同意の両方が要る
+  - 権利(無料で使わせる相手): 本人(`users.ai_comment_enabled`)か、所属の組織(`organizations.ai_enabled`)。本人の分は画面・API からは変えられず、db の行を直に書き換える(`UPDATE users SET ai_comment_enabled = true WHERE sub = '<Cognito の sub>';`)。組織の分は管理者が「組織の管理」の画面で変え、下の組織には及ばない
+  - 同意(`users.ai_consented_at`): 記録と日記を外部(Anthropic)に送るので、本人が設定の画面で同意する(`PUT /users/me/ai`)。送るもの・送り先を変えるときは、設定の画面の文言(`text/*/settings.ts` の `ai`)とプライバシーポリシー(`legal/`)も直す
   - 本人の AI がトークン(MCP・REST)で読み書きする分は API キーを使わないので、これで止めない
+- AI の費用(`ai_usages`): Claude を一回動かすたびに一行。worker が返すトークンの数(`usages`。失敗して捨てた分・断られて別のモデルが書き直した分も)に、`app/core/ai_prices.py` の単価を掛けて残す。アカウントを消しても、だれの分かだけを外して残す。管理者は `GET /admin/ai-usage`(画面は `/admin/ai-usage`)で月ごと・利用者ごとに見る
+  - 見積もりなので、請求額は Claude Console で確かめる。worker のモデルを変えるとき・単価が変わったときは `ai_prices.py` を直す(単価の無いモデルは `cost_usd` が null になり、warning がログに出る)
 - AI から使う口: 利用者がリポジトリも Skill も持たずに、AI に繋いで頼むだけで動くようにする。使い方は API の側が渡す(`app/agent/`)
   - MCP(`POST /api/v1/mcp`、`app/agent/mcp.py`): Streamable HTTP の POST に JSON で答える(SSE・セッションは持たない)。トークンだけで通す(`deps.require_access_token`)。ツールはこの API の REST を中から呼び直すので、トークンで通る範囲も検証も REST と同じ。使い方は initialize の `instructions`(`mcp.md`+`records.md`)とツールの説明で渡す。ツールを足すときは `TOOLS` に足す
   - ヘッダーを付けられないコネクタ(claude.ai・ChatGPT)向けに、フロントの route handler が `/api/v1/mcp/<トークン>` も受け、トークンをヘッダーに載せ替えて `/api/v1/mcp` へ流す(API のログに URL のトークンを残さない)
@@ -177,5 +183,5 @@ Claude の API キーは作らない。関数のロール(`archieves-ai-worker`�
 
 6. GitHub の変数 `AI_WORKER_FUNCTION_NAME`(dev は `DEV_AI_WORKER_FUNCTION_NAME`)を置く
 
-- Claude Console の接続の確かめは、関数が実際にトークンを替えるまで通らない。関数が Claude を呼ぶのは仕事があるときだけなので、`ai_comment_enabled` の人がゲームを終えるか、今日のメニューを開いてから確かめる
+- Claude Console の接続の確かめは、関数が実際にトークンを替えるまで通らない。関数が Claude を呼ぶのは仕事があるときだけなので、AI の利用ができる人がゲームを終えるか、今日のメニューを開いてから確かめる
 - 繋ぎを断つときは、Claude Console で規則を止める

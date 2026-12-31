@@ -12,8 +12,10 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.core.ai_jobs import AiJobStatus
 from app.crud import ai_job as ai_job_crud
+from app.crud import ai_usage as ai_usage_crud
 from app.db import AiJob
 from app.schemas.ai_job import AiJobFailure, AiJobResult, ClaimedAiJobRead
+from app.schemas.ai_usage import ClaudeUsage
 from app.services import ai_jobs as ai_job_service
 
 router = APIRouter(
@@ -23,9 +25,25 @@ router = APIRouter(
 )
 
 
-def _running_job(s: Session, job_id: int) -> AiJob:
+def _answered_job(
+    s: Session,
+    job_id: int,
+    usages: list[ClaudeUsage],
+    *,
+    succeeded: bool,
+) -> AiJob:
+    """worker が返した仕事。使った分は、返った中身を使わないときも残す。"""
     job = deps.get_or_404(ai_job_crud.get_ai_job, s, job_id, detail="AI job not found")
-    if job.status != AiJobStatus.RUNNING:
+    is_running = job.status == AiJobStatus.RUNNING
+    ai_usage_crud.add_ai_usages(
+        s,
+        job.user_id,
+        job.kind,
+        usages,
+        succeeded=succeeded and is_running,
+    )
+    if not is_running:
+        s.commit()
         # 持ち時間を過ぎて渡し直した仕事に、前の worker が遅れて返した
         raise HTTPException(status.HTTP_409_CONFLICT, "AI job is not running")
     return job
@@ -46,10 +64,8 @@ def save_ai_job_result(
 ) -> None:
     ai_job_service.save_result(
         s,
-        _running_job(s, job_id),
+        _answered_job(s, job_id, result.usages, succeeded=True),
         result.body,
-        result.input_tokens,
-        result.output_tokens,
     )
     s.commit()
 
@@ -62,7 +78,7 @@ def save_ai_job_failure(
 ) -> None:
     ai_job_service.save_failure(
         s,
-        _running_job(s, job_id),
+        _answered_job(s, job_id, failure.usages, succeeded=False),
         failure.error,
         failure.retryable,
         datetime.now(UTC),

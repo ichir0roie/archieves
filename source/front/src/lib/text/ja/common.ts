@@ -72,6 +72,7 @@ export const common = {
     adminFeedback: `${t.feedback}の確認`,
     adminOrganizations: `${t.organization}の管理`,
     adminErrorReports: "エラーの確認",
+    adminAiUsage: "AI の費用",
     signOut: "サインアウト",
   },
   options: {

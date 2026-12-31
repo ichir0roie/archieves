@@ -151,6 +151,140 @@ export interface paths {
         patch: operations["update_my_user_api_v1_users_me_patch"];
         trace?: never;
     };
+    "/api/v1/users/me/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Ai Setting */
+        get: operations["get_my_ai_setting_api_v1_users_me_ai_get"];
+        /**
+         * Save My Ai Setting
+         * @description 本人が、記録と日記を Anthropic に送ることに同意する・同意を取り消す。
+         */
+        put: operations["save_my_ai_setting_api_v1_users_me_ai_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ai Usage
+         * @description Claude API の費用。month(日本時間。省けば今月)の利用者ごとの内訳を付ける。
+         */
+        get: operations["get_ai_usage_api_v1_admin_ai_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Organization */
+        get: operations["get_my_organization_api_v1_users_me_organization_get"];
+        /**
+         * Choose My Organization
+         * @description 所属を選ぶ。今ある組織なら承認を待ち、まだ無い組織なら作って入る。null なら抜ける。
+         */
+        put: operations["choose_my_organization_api_v1_users_me_organization_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Organization Members */
+        get: operations["list_organization_members_api_v1_organizations__organization_id__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Organization Request */
+        post: operations["approve_organization_request_api_v1_organizations__organization_id__requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Reject Organization Request */
+        delete: operations["reject_organization_request_api_v1_organizations__organization_id__requests__request_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Organization Member */
+        delete: operations["remove_organization_member_api_v1_organizations__organization_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Organization Member
+         * @description 組織を管理する人にする・外す。
+         */
+        patch: operations["update_organization_member_api_v1_organizations__organization_id__members__user_id__patch"];
+        trace?: never;
+    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -180,23 +314,6 @@ export interface paths {
         get: operations["search_organizations_api_v1_organizations_search_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/find-or-create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Find Or Create Organization */
-        post: operations["find_or_create_organization_api_v1_organizations_find_or_create_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1345,7 +1462,7 @@ export interface paths {
          * Save Today Menu
          * @description AI(Claude Code など)が、本人のトークンで今日のメニューを書く。あれば上書きする。
          *
-         *     本人の AI が書くので、AI の利用(users.ai_comment_enabled)は問わない。
+         *     本人の AI が書くので、AI の利用(services/ai_access.py)は問わない。
          */
         put: operations["save_today_menu_api_v1_today_menu_put"];
         post?: never;
@@ -1640,7 +1757,7 @@ export interface components {
         };
         /**
          * AdminOrganizationRead
-         * @description 管理者の一覧の組織。所属している利用者の数を足す
+         * @description 管理者の一覧の組織。所属している利用者と、承認を待っている申請の数を足す
          */
         AdminOrganizationRead: {
             /** Name */
@@ -1660,6 +1777,10 @@ export interface components {
             parent_organization: components["schemas"]["OrganizationSummary"] | null;
             /** User Count */
             user_count: number;
+            /** Request Count */
+            request_count: number;
+            /** Ai Enabled */
+            ai_enabled: boolean;
         };
         /**
          * AdminPendingCounts
@@ -1670,6 +1791,8 @@ export interface components {
             unanswered_feedbacks: number;
             /** Unresolved Error Reports */
             unresolved_error_reports: number;
+            /** Organization Requests */
+            organization_requests: number;
         };
         /**
          * AiCommentRead
@@ -1707,6 +1830,73 @@ export interface components {
          * @enum {string}
          */
         AiJobStatus: "pending" | "running" | "done" | "failed";
+        /**
+         * AiSettingRead
+         * @description AI の利用(こちらの費用で Claude に書かせるもの)の、本人の状態。
+         */
+        AiSettingRead: {
+            /** Available */
+            available: boolean;
+            /** Consented */
+            consented: boolean;
+        };
+        /** AiSettingWrite */
+        AiSettingWrite: {
+            /** Consented */
+            consented: boolean;
+        };
+        /** AiUsageByUser */
+        AiUsageByUser: {
+            /** Calls */
+            calls: number;
+            /** Failed Calls */
+            failed_calls: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** User Id */
+            user_id: number | null;
+            /** User Name */
+            user_name: string | null;
+            /** Game Comments */
+            game_comments: number;
+            /** Today Menus */
+            today_menus: number;
+        };
+        /** AiUsageMonth */
+        AiUsageMonth: {
+            /** Calls */
+            calls: number;
+            /** Failed Calls */
+            failed_calls: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Month */
+            month: string;
+        };
+        /**
+         * AiUsageReport
+         * @description Claude API の費用。月ごとの合計(新しい順)と、month の利用者ごとの内訳(多い順)。
+         */
+        AiUsageReport: {
+            /** Month */
+            month: string;
+            /** Months */
+            months: components["schemas"]["AiUsageMonth"][];
+            /** Users */
+            users: components["schemas"]["AiUsageByUser"][];
+        };
         /**
          * AnalysisCondition
          * @description 統計で並べて比べる、ゲームの状況。値は games の列の名前。
@@ -2530,20 +2720,34 @@ export interface components {
             name: string;
             /** Nickname */
             nickname: string | null;
-            /** Organization Id */
-            organization_id: number | null;
             /** Region Id */
             region_id: number | null;
             /** Id */
             id: number;
             /** Sub */
             sub: string | null;
+            /** Organization Id */
+            organization_id: number | null;
             /** Is Admin */
             is_admin: boolean;
             profile_visibility: components["schemas"]["Visibility"];
             ranking_visibility: components["schemas"]["Visibility"];
             score_visibility: components["schemas"]["Visibility"];
             diary_visibility: components["schemas"]["Visibility"];
+        };
+        /** MyOrganizationRead */
+        MyOrganizationRead: {
+            organization: components["schemas"]["OrganizationSummary"] | null;
+            /** Is Manager */
+            is_manager: boolean;
+            requested_organization: components["schemas"]["OrganizationSummary"] | null;
+            /** Pending Requests */
+            pending_requests: number;
+        };
+        /** MyOrganizationWrite */
+        MyOrganizationWrite: {
+            /** Name */
+            name: string | null;
         };
         /** OrganizationCreate */
         OrganizationCreate: {
@@ -2559,6 +2763,32 @@ export interface components {
             location?: string | null;
             /** Parent Organization Id */
             parent_organization_id?: number | null;
+        };
+        /** OrganizationMemberRead */
+        OrganizationMemberRead: {
+            /** User Id */
+            user_id: number;
+            /** User Name */
+            user_name: string;
+            /** User Nickname */
+            user_nickname: string | null;
+            /** Is Manager */
+            is_manager: boolean;
+        };
+        /** OrganizationMemberUpdate */
+        OrganizationMemberUpdate: {
+            /** Is Manager */
+            is_manager: boolean;
+        };
+        /**
+         * OrganizationMembersRead
+         * @description 組織を管理する人が見る、承認を待っている申請とメンバー。
+         */
+        OrganizationMembersRead: {
+            /** Requests */
+            requests: components["schemas"]["OrganizationRequestRead"][];
+            /** Members */
+            members: components["schemas"]["OrganizationMemberRead"][];
         };
         /** OrganizationRead */
         OrganizationRead: {
@@ -2577,6 +2807,22 @@ export interface components {
             /** Id */
             id: number;
             parent_organization: components["schemas"]["OrganizationSummary"] | null;
+        };
+        /** OrganizationRequestRead */
+        OrganizationRequestRead: {
+            /** Id */
+            id: number;
+            /** User Id */
+            user_id: number;
+            /** User Name */
+            user_name: string;
+            /** User Nickname */
+            user_nickname: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** OrganizationSummary */
         OrganizationSummary: {
@@ -2602,6 +2848,8 @@ export interface components {
             location?: string | null;
             /** Parent Organization Id */
             parent_organization_id?: number | null;
+            /** Ai Enabled */
+            ai_enabled?: boolean | null;
         };
         /**
          * PhotoAnalysisWrite
@@ -3117,6 +3365,8 @@ export interface components {
             status: components["schemas"]["AiJobStatus"] | null;
             /** Can Request */
             can_request: boolean;
+            /** Needs Consent */
+            needs_consent: boolean;
         };
         /** TodayMenuWrite */
         TodayMenuWrite: {
@@ -3129,8 +3379,6 @@ export interface components {
             name: string;
             /** Nickname */
             nickname?: string | null;
-            /** Organization Id */
-            organization_id?: number | null;
             /** Region Id */
             region_id?: number | null;
         };
@@ -3179,8 +3427,6 @@ export interface components {
             name?: string | null;
             /** Nickname */
             nickname?: string | null;
-            /** Organization Id */
-            organization_id?: number | null;
             /** Region Id */
             region_id?: number | null;
             profile_visibility?: components["schemas"]["Visibility"] | null;
@@ -3481,6 +3727,306 @@ export interface operations {
             };
         };
     };
+    get_my_ai_setting_api_v1_users_me_ai_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingRead"];
+                };
+            };
+        };
+    };
+    save_my_ai_setting_api_v1_users_me_ai_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ai_usage_api_v1_admin_ai_usage_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiUsageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_organization_api_v1_users_me_organization_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyOrganizationRead"];
+                };
+            };
+        };
+    };
+    choose_my_organization_api_v1_users_me_organization_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyOrganizationWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyOrganizationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_organization_members_api_v1_organizations__organization_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_organization_request_api_v1_organizations__organization_id__requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_organization_request_api_v1_organizations__organization_id__requests__request_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_organization_member_api_v1_organizations__organization_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_organization_member_api_v1_organizations__organization_id__members__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationMemberUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_organizations_api_v1_organizations_get: {
         parameters: {
             query?: {
@@ -3565,39 +4111,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationSummary"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    find_or_create_organization_api_v1_organizations_find_or_create_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrganizationCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrganizationRead"];
                 };
             };
             /** @description Validation Error */

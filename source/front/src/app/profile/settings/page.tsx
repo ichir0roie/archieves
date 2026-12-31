@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import Combobox from "@/components/Combobox";
@@ -10,10 +11,11 @@ import PageHeader from "@/components/PageHeader";
 import VisibilityFields from "@/components/VisibilityFields";
 import {
   MeRead,
+  MyOrganizationRead,
   OrganizationSummary,
   Visibility,
-  findOrCreateOrganization,
-  getOrganization,
+  chooseMyOrganization,
+  getMyOrganization,
   searchOrganizations,
   toErrorDetails,
   updateMyUser,
@@ -26,6 +28,14 @@ import {
 } from "@/lib/auth/currentUser";
 import { useT } from "@/lib/text";
 
+// API の app/schemas/organization.py の MAX_ORGANIZATION_NAME_LENGTH
+const MAX_ORGANIZATION_NAME_LENGTH = 100;
+
+/** 所属の欄に出す名前。申請中ならその組織、無ければ今の所属 */
+function chosenOrganizationName(mine: MyOrganizationRead | null): string {
+  return mine?.requested_organization?.name ?? mine?.organization?.name ?? "";
+}
+
 export default function Page() {
   const T = useT();
   const router = useRouter();
@@ -33,7 +43,7 @@ export default function Page() {
   const [name, setName] = useState("");
   const [nickname, setNickname] = useState("");
   const [organizationInputValue, setOrganizationInputValue] = useState("");
-  const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const [myOrganization, setMyOrganization] = useState<MyOrganizationRead | null>(null);
   const [organizationOptions, setOrganizationOptions] = useState<OrganizationSummary[]>([]);
   const [profileVisibility, setProfileVisibility] = useState<Visibility>("private");
   const [rankingVisibility, setRankingVisibility] = useState<Visibility>("private");
@@ -65,13 +75,10 @@ export default function Page() {
         if (cancelled) return;
         setUserId(user.id);
         applyUser(user);
-        if (user.organization_id !== null) {
-          const organization = await getOrganization(user.organization_id);
-          if (!cancelled) {
-            setOrganizationId(organization.id);
-            setOrganizationInputValue(organization.name);
-          }
-        }
+        const mine = await getMyOrganization();
+        if (cancelled) return;
+        setMyOrganization(mine);
+        setOrganizationInputValue(chosenOrganizationName(mine));
       } catch (e) {
         if (!cancelled) setError(toErrorDetails(e));
       } finally {
@@ -106,12 +113,11 @@ export default function Page() {
     };
   }, [organizationInputValue]);
 
-  async function resolveOrganizationId(): Promise<number | null> {
+  /** 所属の欄を変えたときだけ送る。変えていないのに送ると、出している申請を触ってしまう */
+  async function saveOrganization() {
     const text = organizationInputValue.trim();
-    if (text === "") return null;
-    if (organizationId !== null) return organizationId;
-    const organization = await findOrCreateOrganization({ name: text });
-    return organization.id;
+    if (text === chosenOrganizationName(myOrganization)) return;
+    setMyOrganization(await chooseMyOrganization(text === "" ? null : text));
   }
 
   async function handleSave() {
@@ -120,11 +126,10 @@ export default function Page() {
     try {
       // 読み込みに失敗していたら、ここで登録(行が無ければ作る)してから書く
       if (userId === null) setUserId((await getCurrentAppUser()).id);
-      const resolvedOrganizationId = await resolveOrganizationId();
+      await saveOrganization();
       const updated = await updateMyUser({
         name,
         nickname: nickname || null,
-        organization_id: resolvedOrganizationId,
         profile_visibility: profileVisibility,
         ranking_visibility: rankingVisibility,
         score_visibility: scoreVisibility,
@@ -132,7 +137,6 @@ export default function Page() {
       });
       applyUser(updated);
       await updateCachedAppUser(updated);
-      setOrganizationId(resolvedOrganizationId);
       router.push("/");
     } catch (e) {
       setError(toErrorDetails(e));
@@ -174,20 +178,17 @@ export default function Page() {
               />
             )}
           </Field>
-          <Field label={T.profile.settings.organization}>
+          <Field
+            label={T.profile.settings.organization}
+            hint={T.profile.settings.organizationHint}
+          >
             {(id) => (
               <Combobox
                 id={id}
                 value={organizationInputValue}
-                onInput={(text) => {
-                  setOrganizationInputValue(text);
-                  // 打ち直したら選んでいた団体を外し、保存のときに名前で引き直す(無ければ作る)
-                  setOrganizationId(null);
-                }}
-                onSelect={(option) => {
-                  setOrganizationId(option.id);
-                  setOrganizationInputValue(option.label);
-                }}
+                maxLength={MAX_ORGANIZATION_NAME_LENGTH}
+                onInput={setOrganizationInputValue}
+                onSelect={(option) => setOrganizationInputValue(option.label)}
                 options={organizationOptions.map((organization) => ({
                   id: organization.id,
                   label: organization.name,
@@ -195,6 +196,22 @@ export default function Page() {
               />
             )}
           </Field>
+          {myOrganization?.requested_organization && (
+            <p
+              className="OrganizationRequest small"
+              role="status"
+            >
+              {T.profile.settings.organizationRequested(
+                myOrganization.requested_organization.name,
+                myOrganization.organization?.name ?? null,
+              )}
+            </p>
+          )}
+          {myOrganization?.is_manager && myOrganization.organization && (
+            <Link href={`/organization/${myOrganization.organization.id}`}>
+              {T.profile.settings.manageMembers(myOrganization.pending_requests)}
+            </Link>
+          )}
           <VisibilityFields
             profileVisibility={profileVisibility}
             rankingVisibility={rankingVisibility}

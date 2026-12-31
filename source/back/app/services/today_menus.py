@@ -23,6 +23,7 @@ from app.crud import diary as diary_crud
 from app.crud import game as game_crud
 from app.crud import today_menu as today_menu_crud
 from app.db import AiJob, TodayMenu, User
+from app.services.ai_access import can_use_ai, is_available
 from app.services.practice_goals import read_goal
 from app.services.today_menu_material import build_material
 
@@ -35,11 +36,12 @@ class TodayMenuState:
     menu: TodayMenu | None
     status: AiJobStatus | None
     can_request: bool
+    needs_consent: bool
 
 
-def _is_writable(user: User, menu: TodayMenu | None) -> bool:
+def _is_writable(s: Session, user: User, menu: TodayMenu | None) -> bool:
     """こちらで書いてよいか。本人の AI が書いたメニューは上書きしない。"""
-    return user.ai_comment_enabled and (menu is None or menu.is_auto)
+    return (menu is None or menu.is_auto) and can_use_ai(s, user)
 
 
 def _has_records(s: Session, user: User) -> bool:
@@ -69,10 +71,11 @@ def read_state(s: Session, user: User, now: datetime) -> TodayMenuState:
         status=status,
         can_request=(
             status not in UNFINISHED_STATUSES
-            and _is_writable(user, menu)
+            and _is_writable(s, user, menu)
             and _has_records(s, user)
             and _has_quota(s, user, now)
         ),
+        needs_consent=user.ai_consented_at is None and is_available(s, user),
     )
 
 
@@ -89,7 +92,7 @@ def _writable_date(s: Session, job: AiJob) -> date | None:
     """積んだあとに、設定を切った・本人の AI が書いた日なら None。"""
     assert job.menu_date is not None  # 仕事の種類(AiJob.kind)で、メニューの仕事だけが来る
     menu = today_menu_crud.get_today_menu(s, job.user_id, job.menu_date)
-    return job.menu_date if _is_writable(s.get_one(User, job.user_id), menu) else None
+    return job.menu_date if _is_writable(s, s.get_one(User, job.user_id), menu) else None
 
 
 def build_job_material(s: Session, job: AiJob) -> str | None:

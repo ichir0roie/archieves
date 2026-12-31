@@ -34,6 +34,7 @@ CLAIM = "/api/v1/worker/ai-jobs/claim"
 def enabled(s: Session, current_user, factories) -> None:
     """AI の利用を開けてあり、材料になる日記がある。"""
     current_user.ai_comment_enabled = True
+    current_user.ai_consented_at = datetime.now(UTC)
     factories.DiaryFactory(user=current_user, body="後半に肩が上がる")
 
 
@@ -69,7 +70,10 @@ def _material(worker: TestClient) -> str:
 def _answer(worker: TestClient, job_id: int, body: str) -> None:
     response = worker.post(
         f"/api/v1/worker/ai-jobs/{job_id}/result",
-        json={"body": body, "input_tokens": 100, "output_tokens": 20},
+        json={
+            "body": body,
+            "usages": [{"model": "claude-opus-5-6", "input_tokens": 100, "output_tokens": 20}],
+        },
     )
     assert response.status_code == 204
 
@@ -89,6 +93,7 @@ def test_i_ask_for_a_menu_and_it_is_written(worker: TestClient) -> None:
         "menu": None,
         "status": None,
         "can_request": True,
+        "needs_consent": False,
     }
 
     asked = worker.post(REQUEST)
@@ -129,8 +134,22 @@ def test_a_menu_cannot_be_asked_unless_ai_is_enabled(
     assert s.scalars(select(AiJob)).all() == []
 
 
-def test_the_ai_setting_is_not_on_the_screen(client: TestClient, current_user) -> None:
-    """AI の利用は db の行を直に書き換えて決める。画面の口からは見えず、変わらない。"""
+def test_a_menu_needs_my_consent(client: TestClient, s: Session, current_user, factories) -> None:
+    factories.DiaryFactory(user=current_user)
+    current_user.ai_comment_enabled = True
+    s.flush()
+
+    state = _state(client)
+    assert (state["can_request"], state["needs_consent"]) == (False, True)
+    assert client.post(REQUEST).status_code == 409
+
+    assert client.put("/api/v1/users/me/ai", json={"consented": True}).status_code == 200
+    state = _state(client)
+    assert (state["can_request"], state["needs_consent"]) == (True, False)
+
+
+def test_the_right_to_use_ai_is_not_on_the_screen(client: TestClient, current_user) -> None:
+    """AI を使える権利は db の行を直に書き換えて決める。画面の口からは変わらない。"""
     response = client.patch("/api/v1/users/me", json={"ai_comment_enabled": True})
 
     assert "ai_comment_enabled" not in response.json()
@@ -141,6 +160,7 @@ def test_there_is_nothing_to_ask_without_any_record(
     client: TestClient, s: Session, current_user, factories
 ) -> None:
     current_user.ai_comment_enabled = True
+    current_user.ai_consented_at = datetime.now(UTC)
     s.flush()
     assert client.post(REQUEST).status_code == 409
 
@@ -303,6 +323,7 @@ def test_the_material_without_diaries_takes_only_the_newest_games(
     worker: TestClient, current_user, factories
 ) -> None:
     current_user.ai_comment_enabled = True
+    current_user.ai_consented_at = datetime.now(UTC)
     for days in range(MENU_GAMES_LIMIT + 1):
         factories.GameFactory(user=current_user, recorded_at=_today() - timedelta(days=days))
 
