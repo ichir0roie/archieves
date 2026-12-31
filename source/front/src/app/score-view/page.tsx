@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AiCommentPanel from "@/components/AiCommentPanel";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
@@ -42,6 +42,7 @@ import { ScoreManager } from "@/lib/score/scoreManager";
 import { useAiCommentState } from "@/lib/score/useAiCommentState";
 import { useLoad } from "@/hooks/useLoad";
 import { useEndPhotoBackgrounds } from "@/lib/photo/endPhotoBackground";
+import { PHOTO_SENT_EVENT } from "@/lib/photo/photoUploader";
 import { useOnResume } from "@/hooks/useOnResume";
 import { useT } from "@/lib/text";
 
@@ -183,6 +184,15 @@ function ScoreViewContent() {
   useOnResume(() => {
     if (!deleting) reload();
   });
+
+  // 終了した直後は、写真の受け付けより先にゲームを読むことがある。そのままだと写真への入口が出ないので、
+  // 写真を送り終えたら読み直す
+  useEffect(() => {
+    if (hasPhotos || deleting) return;
+    const onSent = () => setReloadKey((key) => key + 1);
+    window.addEventListener(PHOTO_SENT_EVENT, onSent);
+    return () => window.removeEventListener(PHOTO_SENT_EVENT, onSent);
+  }, [hasPhotos, deleting]);
 
   /**
    * コメントを、押した時点で画面に出し、API へは裏で書く(書き終わるまで待たせない)。空の文は消す。

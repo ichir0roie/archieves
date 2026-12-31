@@ -223,6 +223,27 @@ test("the arrows are entered on the target right after the photo, fixed there an
   await expect(recordedArrows(page)).toHaveCount(6);
 });
 
+test("the score view links to the photos even when it opened before the first photo was accepted", async ({ page }) => {
+  await startPhotoGame(page);
+  await takePhoto(page);
+  await expect(page.locator(".TargetCircleInput .TargetFace")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  await shootSpread(page, ["10", "9", "8", "7", "6", "5"]);
+
+  // 遅い端末・電波で、写真の受け付けがスコアの画面の読み込みより後になるのを再現する
+  let accept = () => {};
+  const opened = new Promise<void>((resolve) => (accept = resolve));
+  await page.route(PHOTO_START, async (route) => {
+    await opened;
+    await route.continue();
+  });
+  await finishSheet(page);
+  await expect(page.locator(".GameSummary")).toBeVisible();
+  await expect(page.locator(".GamePhotosLink")).toHaveCount(0);
+
+  accept();
+  await expect(page.locator(".GamePhotosLink")).toBeVisible();
+});
+
 test("shooting moves on to the next end with the camera and highlights finish after the last end's photo", async ({
   page,
 }) => {
