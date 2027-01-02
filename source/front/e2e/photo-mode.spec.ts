@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { ensureRegistered } from "./ensureRegistered";
 import { registerNockColor } from "./nockColor";
+import { samplePath } from "./photoSamples";
 import { finishSheet, recordedArrows, ringButton } from "./scoreEntry";
 
 // 写真モード: エンドごとに写真を撮ると、その場でブラウザが処理して(的の補正と矢の推測)推測した矢を入れて
@@ -84,7 +84,7 @@ async function startPhotoGame(page: Page) {
 
 /** 緑のノックの矢が 4 本刺さった的の写真(e2e/photoSamples.ts の four-arrows) */
 function fourArrowsPng(): Buffer {
-  return readFileSync(path.join(__dirname, "fixtures", "photos", "four-arrows.png"));
+  return readFileSync(samplePath("four-arrows"));
 }
 
 /** 置き場への送り(元の写真・表示の画像)。手元の置き場では、送る先のキーを道に載せる */

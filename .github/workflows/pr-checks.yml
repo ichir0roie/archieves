@@ -95,6 +95,82 @@ jobs:
         if: ${{ failure() }}
         run: tail -n 100 "$RUNNER_TEMP/api.log"
 
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('source/android/gradle/**', 'source/android/**/*.gradle.kts') }}
+          restore-keys: gradle-
+
+      - name: lint, test and build
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          .claude/scripts/android.sh --console=plain --continue \
+            :core:test :app:testLocalDebugUnitTest :app:lintLocalDebug :app:lintProdRelease \
+            :app:assembleLocalDebug :app:assembleProdRelease
+
+  # エミュレータは重いので、Android と、つなぐ先の API を変えたプルリクだけで回す
+  android-changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      e2e: ${{ steps.changes.outputs.e2e }}
+    steps:
+      - id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then echo "e2e=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          if grep -qE '^(source/android/|source/testdata/|source/back/|\.claude/scripts/android\.sh|\.github/workflows/pr-checks\.yml)' <<< "$files"; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "e2e=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  android-e2e:
+    needs: android-changes
+    if: needs.android-changes.outputs.e2e == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('source/android/gradle/**', 'source/android/**/*.gradle.kts') }}
+          restore-keys: gradle-
+
+      - name: enable kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # ランナーに GPU が無いので、描画は CPU でする
+      - name: e2e
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          .claude/scripts/android.sh --console=plain :app:api30LocalDebugAndroidTest \
+            -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
+
   infra:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

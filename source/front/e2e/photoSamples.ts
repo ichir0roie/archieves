@@ -1,5 +1,5 @@
 /**
- * テスト用の、的と矢の写った写真(e2e/fixtures/photos)。刺さった点が分かっているので、推測の確かめに使う。
+ * テスト用の、的と矢の写った写真(source/testdata/photos。Android のテストも同じものを使う)。刺さった点が分かっているので、推測の確かめに使う。
  *
  * 写真は、API が写真を処理していたころのテスト(source/back/tests/photo_samples.py。git の履歴にある)が
  * OpenCV で描いたものを PNG に書き出したもの。処理をブラウザへ移したとき、同じ写真で同じ結果になることを
@@ -47,8 +47,13 @@ export type SampleName =
   | "lookalikes"
   | "grayscale";
 
+/** 写真のファイル */
+export function samplePath(name: SampleName): string {
+  return path.join(__dirname, "..", "..", "testdata", "photos", `${name}.png`);
+}
+
 export async function loadSample(name: SampleName): Promise<RgbImage> {
-  const { data, info } = await sharp(path.join(__dirname, "fixtures", "photos", `${name}.png`))
+  const { data, info } = await sharp(samplePath(name))
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
