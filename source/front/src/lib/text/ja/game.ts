@@ -82,6 +82,11 @@ export const game = {
       purple: "紫",
       pink: "ピンク",
     },
+    conditions: `${t.place}・${t.weather}(任意)`,
+    conditionsHint: "どれも書かなくてかまいません。選んだボタンは、もう一度押すと外れます",
+    windDirectionHint: `的に向かって立ったときの、${t.wind}の来る方。${t.weather}と${t.wind}は次の${t.game}に引き継ぎません`,
+    place: t.place,
+    placeHint: `射場の名前など。書かなくても始められます。次の${t.game}も同じ${t.place}で始めます。公開したスコアには出しません`,
     inputMode: "入れ方",
     inputModes: {
       target: "的",
@@ -102,6 +107,10 @@ export const game = {
     handednessHint: "数字のボタンを、利き手の親指の付け根から扇形に並べます",
     backfill: (date: string) => `あとから入力: ${date} の${t.record}`,
   },
+  /** 風の強さと向きを一つにする */
+  windValue: (speed: string, direction: string) => `${speed}(${direction})`,
+  /** 場所・天気・風を一行に並べるときの区切り */
+  conditionSeparator: "・",
   entry: {
     home: `${t.home}へ戻る`,
     round: t.round,
@@ -145,9 +154,9 @@ export const game = {
       fillEstimates: `推測した${t.arrow}を入れる`,
       alignTitle: "的を合わせる",
       alignSteps: [
-        "点の無い所をなぞって、十字線の交わる所を的の中心へ運ぶ",
-        "上・右・下・左の点を、的の一番外の線(白の外)へ動かす。動かした側だけが伸び縮みし、中心は動かない。斜めに撮った写真も、これで赤と金の外の輪が合う",
-        "中心がずれていたら、中心の丸だけを引いて戻す",
+        "点の無い所をなぞって、全体を的に重ねる",
+        "上・右・下・左の点を、的の一番外の線(白の外)の上に 1 つずつ置く。動かした点だけが動き、ほかの 3 つはそのまま残る",
+        "十字線の交わる所が的の中心からずれていたら、点を線に沿ってずらして合わせる。斜めに撮った写真も、これで赤と金の外の輪が合う",
       ],
       alignHandles: ["上", "右", "下", "左"],
       alignSave: "保存して補正し直す",

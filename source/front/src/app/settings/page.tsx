@@ -3,17 +3,22 @@
 import Link from "next/link";
 import AccessTokens from "@/components/AccessTokens";
 import AccountDeletion from "@/components/AccountDeletion";
+import AiConsent from "@/components/AiConsent";
+import { FINANCES_PATH } from "@/lib/destinations";
 import BackButton from "@/components/BackButton";
 import PageHeader from "@/components/PageHeader";
 import ExportFileImport from "@/components/ExportFileImport";
 import LegalLinks from "@/components/LegalLinks";
 import RecordsExport from "@/components/RecordsExport";
+import TwoFactorAuth from "@/components/TwoFactorAuth";
 import {
   MENU_POSITIONS,
   saveMenuPosition,
   useMenuPosition,
   type MenuPosition,
 } from "@/lib/menuPosition";
+import { isMockAuth } from "@/lib/auth/config";
+import { SIGHT_MARKS_PATH } from "@/lib/score/sightMarks";
 import { LOCALES, saveLocale, useLocale, useT } from "@/lib/text";
 
 export default function Page() {
@@ -76,13 +81,24 @@ export default function Page() {
       </section>
 
       <section className="panel stack tight">
+        <h2>{T.settings.tools.title}</h2>
+        <Link href={SIGHT_MARKS_PATH}>{T.settings.tools.sightMarks}</Link>
+      </section>
+
+      <section className="panel stack tight">
         <h2>{T.settings.links.title}</h2>
         <Link href="/profile/settings">{T.settings.links.profileSettings}</Link>
       </section>
 
+      {/* 二段階認証は Cognito が持つので、モックのログインには無い */}
+      {!isMockAuth() && <TwoFactorAuth />}
+
+      <AiConsent />
+
       <section className="panel stack tight">
         <h2>{T.legal.title}</h2>
         <LegalLinks withLicense />
+        <Link href={FINANCES_PATH}>{T.finances.title}</Link>
       </section>
 
       <ExportFileImport />

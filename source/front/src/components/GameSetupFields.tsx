@@ -2,11 +2,13 @@
 
 import ArrowColorField from "@/components/ArrowColorField";
 import ArrowSight from "@/components/ArrowSight";
+import GameConditionFields, { type GameConditionDraft } from "@/components/GameConditionFields";
 import NockColorField from "@/components/NockColorField";
 import { TARGET_FACE_PADDING } from "@/components/TargetCircleInput";
 import IntegerField, { parseInteger } from "@/components/IntegerField";
 import Modal from "@/components/Modal";
 import Segment from "@/components/Segment";
+import SightMarkLine from "@/components/SightMarkLine";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ArrowColor } from "@/lib/api";
 import {
@@ -38,7 +40,7 @@ import { loadAimSettings, loadTargetDiameterPx } from "@/lib/storage";
 import { useT } from "@/lib/text";
 
 /** 設定の欄の値。数は文字のまま持ち、読めない間は決定させない(打ちかけの空や範囲外も、そのまま見せて直させる) */
-export type GameSetupDraft = {
+export type GameSetupDraft = GameConditionDraft & {
   bowType: string;
   distanceM: number;
   targetType: string;
@@ -76,6 +78,11 @@ export function toGameSetupDraft(setup: RoundSetup): GameSetupDraft {
     allIn: setup.allIn,
     nockColor: setup.nockColor,
     fletchColor: setup.fletchColor,
+    placeText: setup.place ?? "",
+    venue: setup.venue,
+    weather: setup.weather,
+    windSpeed: setup.windSpeed,
+    windDirection: setup.windDirection,
   };
 }
 
@@ -120,6 +127,11 @@ export function parseGameSetupDraft(
     allIn: draft.allIn,
     nockColor: draft.nockColor,
     fletchColor: draft.fletchColor,
+    place: draft.placeText.trim() || null,
+    venue: draft.venue,
+    weather: draft.weather,
+    windSpeed: draft.windSpeed,
+    windDirection: draft.windDirection,
   };
 }
 
@@ -166,12 +178,14 @@ type Props = {
   /** 試合に参加するとき。矢・エンド・ラウンドの数は試合のものにし、変えさせない */
   sizesFixed?: boolean;
   /**
-   * 出す欄。all は全部、gear は人ごとに選ぶ欄(弓・距離・的・矢の直径・インサイドアウト)、
+   * 出す欄。all は全部、gear は人ごとに選ぶ欄(弓・距離・的・矢の直径・インサイドアウト・場所と天気と風)、
    * sizes は矢・エンド・ラウンドの数と合計。試合に参加するとき、二つを別の区画に分けて出すのに使う
    */
   part?: "all" | "gear" | "sizes";
   /** 欄ごとの説明を出さない(区画の見出しで用が足りる、試合の画面で使う) */
   hideHints?: boolean;
+  /** 記入の途中のゲームの設定。ほかの画面へのリンクを出さない */
+  recording?: boolean;
 };
 
 /**
@@ -185,6 +199,7 @@ export default function GameSetupFields({
   sizesFixed = false,
   part = "all",
   hideHints = false,
+  recording = false,
 }: Props) {
   // 試合で数を変えられないときも、欄の説明は要らない(区画の見出しで分かる)
   const sizeHints = !hideHints && !sizesFixed;
@@ -296,6 +311,11 @@ export default function GameSetupFields({
                 onClick: openDistanceOther,
               }}
             />
+            <SightMarkLine
+              bowType={draft.bowType}
+              distanceM={draft.distanceM}
+              withLink={!recording}
+            />
           </div>
           <div className="field">
             <span className="field-label">{T.game.setup.targetType}</span>
@@ -391,6 +411,10 @@ export default function GameSetupFields({
             value={draft.fletchColor}
             onChange={(fletchColor) => update({ fletchColor })}
             hint={T.game.setup.arrowColorHint}
+          />
+          <GameConditionFields
+            draft={draft}
+            onChange={update}
           />
         </>
       )}

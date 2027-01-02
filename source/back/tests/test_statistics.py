@@ -579,18 +579,68 @@ def test_statistics_are_filtered_by_game_kind(client: TestClient) -> None:
     assert client.get("/api/v1/statistics/rounds", params={"distance_m": 50}).json() == []
 
 
+def test_statistics_are_filtered_by_place(client: TestClient, factories, current_user) -> None:
+    for place, score in [("A射場", 9), ("B射場", 5), (None, 1)]:
+        game = factories.GameFactory(
+            user=current_user,
+            recorded_at=date(2026, 1, 1),
+            place=place,
+        )
+        _build_round(client, game.id, recorded_at=GAME_RECORDED_AT, scores=[score])
+
+    for kind in ["rounds", "ends", "points"]:
+        url = f"/api/v1/statistics/{kind}/summary"
+        assert client.get(url, params={"place": "A射場"}).json()["total"] == 9, kind
+        # 絞らなければ、場所を書いていないゲームも数える
+        assert client.get(url).json()["total"] == 15, kind
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "other_value"),
+    [
+        ("venue", "outdoor", "indoor"),
+        ("weather", "sunny", "rain"),
+        ("wind_speed", "calm", "strong"),
+        ("wind_direction", "head", "tail"),
+    ],
+)
+def test_statistics_are_filtered_by_condition(
+    client: TestClient, factories, current_user, name: str, value: str, other_value: str
+) -> None:
+    for condition, score in [(value, 9), (other_value, 5), (None, 1)]:
+        game = factories.GameFactory(
+            user=current_user,
+            recorded_at=date(2026, 1, 1),
+            **{name: condition},
+        )
+        _build_round(client, game.id, recorded_at=GAME_RECORDED_AT, scores=[score])
+
+    for kind in ["rounds", "ends", "points"]:
+        url = f"/api/v1/statistics/{kind}/summary"
+        assert client.get(url, params={name: value}).json()["total"] == 9, kind
+        # 絞らなければ、選んでいないゲームも数える
+        assert client.get(url).json()["total"] == 15, kind
+    unknown = client.get("/api/v1/statistics/rounds", params={name: "typhoon"})
+    assert unknown.status_code == 422
+
+
 def test_game_kind_options_list_own_values_only(client: TestClient, factories) -> None:
     game = _create_game(client, bow_type="recurve")
     game_model = factory_db.FactorySession.get(Game, game["id"])
     assert game_model is not None
     game_model.game_size = 2
+    game_model.place = "A射場"
+    game_model.venue = "outdoor"
+    game_model.weather = "rain"
+    game_model.wind_speed = "strong"
+    game_model.wind_direction = "head"
     factory_db.RoundFactory(
         game=game_model, distance_m=70, target_type="122cm", end_size=6, round_size=6
     )
     factory_db.RoundFactory(
         game=game_model, distance_m=30, target_type="80cm", end_size=3, round_size=10
     )
-    other = factories.GameFactory(bow_type="barebow")
+    other = factories.GameFactory(bow_type="barebow", place="B射場")
     factories.RoundFactory(game=other, distance_m=18)
 
     res = client.get("/api/v1/statistics/game-kinds")
@@ -602,6 +652,11 @@ def test_game_kind_options_list_own_values_only(client: TestClient, factories) -
         "end_sizes": [3, 6],
         "round_sizes": [6, 10],
         "game_sizes": [2],
+        "places": ["A射場"],
+        "venues": ["outdoor"],
+        "weathers": ["rain"],
+        "wind_speeds": ["strong"],
+        "wind_directions": ["head"],
     }
 
 

@@ -93,6 +93,11 @@ function fromSheetRead(read: GameSheetRead): Sheet {
     all_in: read.all_in,
     nock_color: read.nock_color,
     fletch_color: read.fletch_color,
+    place: read.place,
+    venue: read.venue,
+    weather: read.weather,
+    wind_speed: read.wind_speed,
+    wind_direction: read.wind_direction,
     backfilled: read.backfilled,
     match_id: read.match_id,
     comment: read.comment,
@@ -199,6 +204,11 @@ export class ScoreManager {
         all_in: setup.allIn,
         nock_color: setup.nockColor,
         fletch_color: setup.fletchColor,
+        place: setup.place,
+        venue: setup.venue,
+        weather: setup.weather,
+        wind_speed: setup.windSpeed,
+        wind_direction: setup.windDirection,
         backfilled: backfillDate !== null,
         match_id: match?.id ?? null,
         comment: null,
@@ -444,6 +454,11 @@ export class ScoreManager {
       allIn: this.allIn,
       nockColor: this.sheet.nock_color,
       fletchColor: this.sheet.fletch_color,
+      place: this.sheet.place,
+      venue: this.sheet.venue,
+      weather: this.sheet.weather,
+      windSpeed: this.sheet.wind_speed,
+      windDirection: this.sheet.wind_direction,
     };
   }
 
@@ -490,6 +505,11 @@ export class ScoreManager {
     if (next.allIn !== current.allIn) this.sheet.all_in = next.allIn;
     if (next.nockColor !== current.nockColor) this.sheet.nock_color = next.nockColor;
     if (next.fletchColor !== current.fletchColor) this.sheet.fletch_color = next.fletchColor;
+    if (next.place !== current.place) this.sheet.place = next.place;
+    this.sheet.venue = next.venue;
+    this.sheet.weather = next.weather;
+    this.sheet.wind_speed = next.windSpeed;
+    this.sheet.wind_direction = next.windDirection;
     if (next.gameSize !== current.gameSize) this.sheet.game_size = next.gameSize;
     for (const round of this.sheet.rounds) {
       if (next.distanceM !== current.distanceM) round.distance_m = next.distanceM;
@@ -902,7 +922,12 @@ export class ScoreManager {
    */
   async save() {
     if (this.isEmpty && this.sheet.id === null) return;
-    this.applySaved(await saveGameSheet(this.toSheetWrite()));
+    await this.send(false);
+  }
+
+  /** finished は入力の終了。API は、終えたゲームにだけ AI コメントを自動で書かせる */
+  private async send(finished: boolean) {
+    this.applySaved(await saveGameSheet({ ...this.toSheetWrite(), finished }));
     this.dirty = false;
     this.persist();
   }
@@ -916,7 +941,7 @@ export class ScoreManager {
     if (this.isEmpty) {
       if (this.sheet.id !== null) await deleteGame(this.sheet.id);
     } else {
-      await this.save();
+      await this.send(true);
       gameId = this.sheet.id;
     }
     clearScoreSheetCache(this.sub);

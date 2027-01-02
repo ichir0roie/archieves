@@ -60,6 +60,8 @@ export const common = {
     match: t.match,
     scoreLog: t.scoreLog,
     analysis: t.statistics,
+    goal: "練習の目標",
+    todayMenu: "今日のメニュー",
     profile: t.profile,
     ranking: t.ranking,
     announcements: t.announcement,
@@ -70,6 +72,8 @@ export const common = {
     adminFeedback: `${t.feedback}の確認`,
     adminOrganizations: `${t.organization}の管理`,
     adminErrorReports: "エラーの確認",
+    adminAiUsage: "AI の費用",
+    adminFinances: "運営の収支",
     signOut: "サインアウト",
   },
   options: {
@@ -85,6 +89,29 @@ export const common = {
       compound: "コンパウンド",
       barebow: "ベアボウ",
     } as Record<string, string>,
+    venue: {
+      outdoor: "屋外",
+      indoor: "屋内",
+    },
+    weather: {
+      sunny: "晴れ",
+      cloudy: "くもり",
+      rain: "雨",
+      snow: "雪",
+    },
+    windSpeed: {
+      calm: "無風",
+      light: "弱い",
+      moderate: "ふつう",
+      strong: "強い",
+    },
+    windDirection: {
+      head: "向かい風",
+      tail: "追い風",
+      left: "左から",
+      right: "右から",
+      shifting: "変わる",
+    },
   },
   errors: {
     roundNotStarted: `${t.round}が開始されていません。`,

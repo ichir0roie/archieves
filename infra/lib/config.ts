@@ -62,6 +62,9 @@ export function describeDbInstance(instanceIdentifier: string): ExistingDb {
 // API のイメージの置き場。本番と develop 環境で一つを使い分ける(tag で分ける)
 export const repositoryName = "archieves-api";
 
+// AI コメントの関数が Claude に名乗るときの、身分証(JWT)の宛先。app/ai_worker.py の CLAUDE_AUDIENCE と同じ
+export const claudeAudience = "https://api.anthropic.com";
+
 // 本番(prod)と develop 環境(dev)。どちらも同じ RDS のインスタンスに、別の db・別の db のロールで繋ぐ。
 // db のロールを分けるのは、dev の Lambda の IAM データベース認証で本番の db に入れないようにするため
 export type Stage = "prod" | "dev";
@@ -89,6 +92,10 @@ export interface StageConfig {
   // マイグレーションだけを流す関数。API と同じイメージを、コマンドだけ差し替えて動かす(app/migration_app.py)。
   // CI がブランチへの push ごとに、API より先にイメージを差し替えて呼ぶ
   migration: { functionName: string; command: string[]; memorySize: number };
+  // AI コメントを書く関数。API と同じイメージを、コマンドだけ差し替えて動かす(app/ai_worker.py)。
+  // API は NAT の無い VPC の中にいて Claude を呼べないので、これだけ VPC の外に置く
+  // roleName は Claude Console の規則(federation rule)の Subject に ARN で書くので、CDK に付けさせず固定する
+  aiWorker: { functionName: string; roleName: string; command: string[]; memorySize: number };
   // Amplify の SSR のコンピュートロール。own はこのスタックで作る(アプリの単位で付ける本番のもの)。
   // 文字列なら、そのロールの ARN を置いた SSM のパラメータの名前で、そのロールに関数 URL の呼び出しを許すだけにする。
   // Amplify Gen 2 がブランチにバックエンドを結び付ける処理(BranchLinker)は、ブランチの単位のロールの iam:PassRole を
@@ -104,6 +111,7 @@ export interface StageConfig {
 
 export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
   const migrationCommand = ["app.migration_app:app"];
+  const aiWorkerCommand = ["app.ai_worker:app"];
   if (stage === "prod") {
     return {
       stage,
@@ -119,6 +127,12 @@ export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
         dbPoolSize: 2,
       },
       migration: { functionName: "archieves-migrate", command: migrationCommand, memorySize: 512 },
+      aiWorker: {
+        functionName: "archieves-ai-worker",
+        roleName: "archieves-ai-worker",
+        command: aiWorkerCommand,
+        memorySize: 512,
+      },
       amplifyComputeRole: "own",
       appDatabaseUser: "archieves_app",
       migrationDatabaseUser: "archieves_migrator",
@@ -140,6 +154,12 @@ export function stageConfig(stage: Stage, config: DeployConfig): StageConfig {
       dbPoolSize: 2,
     },
     migration: { functionName: "archieves-migrate-dev", command: migrationCommand, memorySize: 512 },
+    aiWorker: {
+      functionName: "archieves-ai-worker-dev",
+      roleName: "archieves-ai-worker-dev",
+      command: aiWorkerCommand,
+      memorySize: 512,
+    },
     // 本番のスタックが置く、アプリの単位のロールの ARN
     amplifyComputeRole: { parameterName: "/archieves/amplify/compute-role-arn" },
     appDatabaseUser: "archieves_dev_app",

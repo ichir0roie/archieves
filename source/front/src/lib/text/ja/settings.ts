@@ -1,5 +1,12 @@
 import { terms as t } from "./terms";
 
+/** サブスクの条件に差し込む数 */
+export type PlanTerms = {
+  lowest: string;
+  freeUses: number;
+  commentsPerDay: number;
+};
+
 /** 設定画面(app/settings/page.tsx)。 */
 export const settings = {
   title: t.settings,
@@ -19,9 +26,105 @@ export const settings = {
     ja: "日本語",
     en: "English",
   },
+  tools: {
+    title: "道具",
+    sightMarks: "照準の目盛り帳",
+  },
   links: {
     title: "アカウント",
     profileSettings: `${t.profile}${t.settings}`,
+  },
+  ai: {
+    title: "AI の利用",
+    description: `${t.game}を終えると「AIコメント」を自動で、ホームのボタンを押すと「今日のメニュー」を、AI が書きます。`,
+    sent: `書いてもらうために、${t.game}の${t.record}(点数・矢の位置・場所・天気など)、${t.comment}、${t.diary}、練習の目標、前に AI が書いた${t.comment}とメニューを、AI の Claude を提供する Anthropic, PBC(米国)に送ります。名前とメールアドレスは送りません。ただし、${t.comment}や${t.diary}に書いたことは、そのまま送られます。`,
+    consented: "送ることに同意しています。取り消すと、これからは送らず、AI も書きません。",
+    complimentary: "無料で、回数を気にせず使えます。",
+    free: (limit: number, remaining: number) =>
+      `毎月 ${limit} 回まで無料で使えます(今月はあと ${remaining} 回)。どちらも 1 回に数え、AI が書けなかったときは数えません。`,
+    organizationPays: "無料の分を使い切ったあとは、所属の組織のサブスクで使えます。",
+    consent: "同意して使う",
+    withdraw: "同意を取り消す",
+    funding: {
+      free: (remaining: number) => `無料で使えます(今月はあと ${remaining} 回)`,
+      organization: "所属の組織のサブスクから使います",
+      subscription: "自分のサブスクから使います",
+      raises: (price: string) => `次の 1 回から、今月の月額が ${price} になります`,
+      limitReached: "今月 AI を使える分を使い切りました。来月の 1 日にまた使えるようになります。",
+      openSettings: `${t.settings}で確かめる`,
+    },
+    plan: {
+      title: {
+        user: "AI のサブスク",
+        organization: "AI のサブスク(組織で払う)",
+      },
+      lead: {
+        user: (lowest: string, highest: string) =>
+          `無料の分を使い切ったあとも使えます。月額は使った回数で決まり、${lowest} から、最大でも ${highest} です。`,
+        organization: (lowest: string, highest: string) =>
+          `所属している人が、無料の分を使い切ったあとも使えます。月額は、その月に使った人それぞれの回数で決まり、一人 ${lowest} から、最大でも ${highest} です。`,
+      },
+      open: (lowest: string) => `月額 ${lowest} から申し込む`,
+      subscribe: "申し込む",
+      choose: {
+        user: "月額の上限を選んでください。使った回数で決まる月額が、これより高くなることはありません。",
+        organization: "一人あたりの月額の上限を選んでください。使った回数で決まる月額が、これより高くなることはありません。",
+      },
+      tier: (maxUses: number | null) => (maxUses === null ? "回数の上限なし" : `月 ${maxUses} 回まで`),
+      monthly: (price: string) => `月額 ${price}`,
+      terms: {
+        user: ({ lowest, freeUses, commentsPerDay }: PlanTerms) => [
+          `回数には、無料の ${freeUses} 回も入ります。使わない月も ${lowest} かかります。`,
+          `月額が上がる 1 回は自動では書かず、頼むボタンのそばで額を知らせます。次の月は ${lowest} に戻ります。`,
+          "上限の回数に届いたら、次の月まで止まります。上限はいつでも変えられます。",
+          `1 日に使えるのは、AIコメント ${commentsPerDay} 回・今日のメニュー 1 つまでです。`,
+          "月は日本時間の 1 日から末日までです。途中で申し込んでも、月額は変わりません。",
+          "いつでも解約でき、その月の終わりまで使えます。",
+        ],
+        organization: ({ freeUses, commentsPerDay }: PlanTerms) => [
+          `無料の ${freeUses} 回を使い切って、組織の分を使った人だけ、それぞれの月額を足して請求します。だれも使わない月はかかりません。`,
+          `回数には、その人の無料の ${freeUses} 回も入ります。`,
+          "上限の回数に届いた人は、次の月まで止まります。上限はいつでも変えられます。",
+          `1 日に使えるのは、一人 AIコメント ${commentsPerDay} 回・今日のメニュー 1 つまでです。`,
+          "だれが何回使ったかは表示しません。",
+          "月は日本時間の 1 日から末日までです。途中で申し込んでも、月額は変わりません。",
+          "いつでも解約でき、その月の終わりまで使えます。",
+        ],
+      },
+      total: (month: string) => `${month}の請求の見込み`,
+      users: "今月使った人",
+      userCount: (n: number) => `${n} 人`,
+      uses: "今月の回数",
+      useCount: (n: number) => `${n} 回`,
+      limit: {
+        user: "月額の上限",
+        organization: "一人の月額の上限",
+      },
+      ending: (month: string) => `解約しました。${month}の終わりまで使えます。`,
+      changeLimit: "月額の上限を変える",
+      resume: "解約をやめて続ける",
+      cancel: "サブスクを解約する",
+      cancelConfirm: (month: string) =>
+        `${month}の終わりで解約します。それまでは使えて、${month}の分は請求されます。`,
+      invoices: "これまでの請求",
+    },
+  },
+  twoFactor: {
+    title: "二段階認証",
+    description: "サインインのときに、パスワードに加えて認証アプリ(Google Authenticator・1Password など)の 6 桁のコードを求めます。",
+    enabled: "二段階認証は有効です。",
+    setUp: "二段階認証を設定する",
+    scan: "認証アプリで QR コードを読み取り、出てきた 6 桁のコードを入れてください。",
+    qrAlt: "認証アプリで読み取る QR コード",
+    openApp: "この端末の認証アプリで開く",
+    secret: "読み取れないときに認証アプリへ入れるキー",
+    code: "6 桁のコード",
+    verify: "有効にする",
+    wrongCode: "コードが違います。認証アプリの今のコードを入れてください。",
+    lostNote: "認証アプリを無くすとサインインできなくなります。機種を変えるときは、先に無効にするか、認証アプリを移してください。",
+    disable: "無効にする",
+    disableTitle: "二段階認証を無効にする",
+    disableConfirm: "サインインのときに、パスワードだけを求めるようになります。",
   },
   deleteAccount: {
     title: "アカウントの削除",
@@ -33,7 +136,7 @@ export const settings = {
   },
   accessTokens: {
     title: "AI のトークン",
-    description: `Claude・ChatGPT などの AI に、自分の${t.record}(${t.game}・${t.round}・${t.end}・矢・${t.comment}・${t.diary}・${t.statistics})を読ませるためのトークンを発行します。トークンでできるのは自分の${t.record}を読むことと、${t.score}の画面の「AIコメント」を書くことだけで、${t.record}の書き換え・他の人のデータ・設定には使えません。`,
+    description: `Claude・ChatGPT などの AI に、自分の${t.record}(${t.game}・${t.round}・${t.end}・矢・${t.comment}・${t.diary}・${t.statistics})を読ませるためのトークンを発行します。トークンでできるのは自分の${t.record}を読むことと、${t.score}の画面の「AIコメント」とホームの「今日のメニュー」を書くこと、${t.diary}を取り込むことだけで、${t.record}の書き換え・他の人のデータ・設定には使えません。`,
     name: "名前",
     nameHint: "どこに渡したかを見分けるための名前です。",
     defaultName: "Claude Code",
@@ -43,7 +146,7 @@ export const settings = {
     submitting: "発行中...",
     issuedTitle: "トークンを発行しました",
     issuedNote: "このトークンは今しか表示しません。コピーして、他の人に見せないところに保管してください。",
-    setupNote: "使う AI に合わせて、次のどれかを設定してください。設定すれば、AI に頼むだけで記録を読み、AIコメントを書きます。",
+    setupNote: "使う AI に合わせて、次のどれかを設定してください。設定すれば、AI に頼むだけで記録を読み、AIコメントや今日のメニューを書きます。",
     token: "トークン",
     mcpTitle: "MCP(Claude Code・Cursor・Gemini CLI・VS Code など)",
     mcpNote: "MCP のサーバー(HTTP)として URL を足し、ヘッダーに Authorization を付けます。",

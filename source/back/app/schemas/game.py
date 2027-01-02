@@ -1,9 +1,12 @@
 from datetime import date, datetime
+from typing import Annotated
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from app.core.arrow_colors import NOCK_COLOR_PATTERN, ArrowColor
 from app.core.bow_types import BOW_TYPE_MAX_LENGTH
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
+from app.core.places import PLACE_MAX_LENGTH
 from app.core.scoring import (
     MAX_ARROW_DIAMETER_MM,
     MAX_DISTANCE_M,
@@ -16,6 +19,12 @@ from app.core.scoring import (
 )
 from app.core.target_types import check_target_type
 from app.schemas.base import ResponseModel
+
+# 場所の名前。前後の空白は落とす(同じ場所が、統計の絞り込みで別の場所に分かれないように)
+PlaceName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=PLACE_MAX_LENGTH),
+]
 
 
 def _reject_null(value: object) -> object:
@@ -47,6 +56,13 @@ class GameFields(BaseModel):
     # ノックは本人の矢の写真から測った色(#rrggbb)
     nock_color: str | None = Field(default=None, pattern=NOCK_COLOR_PATTERN)
     fletch_color: ArrowColor | None = None
+    # ゲームをした場所の名前。書かなければ null
+    place: PlaceName | None = None
+    # 屋内外・天気・風。選ばなければ null
+    venue: Venue | None = None
+    weather: Weather | None = None
+    wind_speed: WindSpeed | None = None
+    wind_direction: WindDirection | None = None
 
 
 class GameWriteFields(GameFields):
@@ -72,6 +88,11 @@ class GameUpdate(BaseModel):
     )
     all_in: bool | None = None
     backfilled: bool | None = None
+    place: PlaceName | None = None
+    venue: Venue | None = None
+    weather: Weather | None = None
+    wind_speed: WindSpeed | None = None
+    wind_direction: WindDirection | None = None
 
     _reject_null = field_validator(
         "recorded_at",

@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AiCommentPanel from "@/components/AiCommentPanel";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import ArrowMap, { hasPosition } from "@/components/ArrowMap";
 import CommentField from "@/components/CommentField";
 import BackButton from "@/components/BackButton";
+import GameConditionList from "@/components/GameConditionList";
 import DeleteConfirmModal from "@/components/DeleteConfirmModal";
 import PageHeader from "@/components/PageHeader";
 import RoundScoreSheet from "@/components/RoundScoreSheet";
@@ -20,6 +21,7 @@ import {
   deleteRoundComment,
   getGameSheet,
   listGameComments,
+  requestAiComment,
   saveEndComment,
   saveGameComment,
   saveRoundComment,
@@ -33,11 +35,14 @@ import {
 } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/currentUser";
 import { SCORE_CARD_PATH } from "@/lib/destinations";
+import { NO_CONDITIONS, type GameConditions } from "@/lib/score/conditions";
 import { matchPath } from "@/lib/score/match";
 import { countRings, totalScore } from "@/lib/score/scoreFunctions";
 import { ScoreManager } from "@/lib/score/scoreManager";
+import { useAiCommentState } from "@/lib/score/useAiCommentState";
 import { useLoad } from "@/hooks/useLoad";
 import { useEndPhotoBackgrounds } from "@/lib/photo/endPhotoBackground";
+import { PHOTO_SENT_EVENT } from "@/lib/photo/photoUploader";
 import { useOnResume } from "@/hooks/useOnResume";
 import { useT } from "@/lib/text";
 
@@ -133,6 +138,13 @@ function ScoreViewContent() {
       gameId: sheet.id,
       matchId: sheet.match_id,
       aiComment: sheet.ai_comment,
+      place: sheet.place,
+      conditions: {
+        venue: sheet.venue,
+        weather: sheet.weather,
+        windSpeed: sheet.wind_speed,
+        windDirection: sheet.wind_direction,
+      },
       rounds: sheet.rounds.map((round) => ({
         round,
         ends: round.ends.map((end) => ({
@@ -152,6 +164,8 @@ function ScoreViewContent() {
   // エンドの的のモーダルに敷く、補正した荒い画像。一覧は URL だけで、画像は開いたエンドの分だけ読む
   const endPhoto = useEndPhotoBackgrounds(hasPhotos ? gameId : null);
 
+  const [aiCommentState, setAiCommentState] = useAiCommentState(gameId, reloadKey, reload);
+
   // コメントは押した時点で画面に出す(API には裏で書く)ので、読んだものとは別に持つ。読み直したら読んだものに戻す
   const [comments, setComments] = useState<CommentTexts>(NO_COMMENTS);
   const [commentsLoadedFrom, setCommentsLoadedFrom] = useState(loaded.data);
@@ -170,6 +184,15 @@ function ScoreViewContent() {
   useOnResume(() => {
     if (!deleting) reload();
   });
+
+  // 終了した直後は、写真の受け付けより先にゲームを読むことがある。そのままだと写真への入口が出ないので、
+  // 写真を送り終えたら読み直す
+  useEffect(() => {
+    if (hasPhotos || deleting) return;
+    const onSent = () => setReloadKey((key) => key + 1);
+    window.addEventListener(PHOTO_SENT_EVENT, onSent);
+    return () => window.removeEventListener(PHOTO_SENT_EVENT, onSent);
+  }, [hasPhotos, deleting]);
 
   /**
    * コメントを、押した時点で画面に出し、API へは裏で書く(書き終わるまで待たせない)。空の文は消す。
@@ -252,6 +275,16 @@ function ScoreViewContent() {
       await Promise.all(commentWrites.current.values());
       await ScoreManager.startEditing(userId, gameId, photoReview);
       router.push(SCORE_CARD_PATH);
+    } catch (e) {
+      setActionError(toErrorDetails(e));
+    }
+  }
+
+  async function onRequestAiComment() {
+    if (gameId === null) return;
+    setActionError(null);
+    try {
+      setAiCommentState(await requestAiComment(gameId));
     } catch (e) {
       setActionError(toErrorDetails(e));
     }
@@ -356,6 +389,8 @@ function ScoreViewContent() {
           {rounds.length > 0 && (
             <GameSummary
               rounds={rounds}
+              place={loaded.data?.place ?? null}
+              conditions={loaded.data?.conditions ?? NO_CONDITIONS}
               comment={comments.game}
               onSaveComment={onSaveGameComment}
               onEdit={() => editGame()}
@@ -378,9 +413,11 @@ function ScoreViewContent() {
               </Link>
             </div>
           )}
-          {loaded.data?.aiComment && (
-            <AiCommentPanel aiComment={loaded.data.aiComment} />
-          )}
+          <AiCommentPanel
+            aiComment={loaded.data?.aiComment ?? null}
+            state={aiCommentState}
+            onRequest={onRequestAiComment}
+          />
         </>
       )}
       {confirming === "game" && (
@@ -407,11 +444,15 @@ function ScoreViewContent() {
 /** ゲーム全体の合計点・X・10・M の本数とコメント、的の集計、編集に戻るボタン。それぞれ別の枠 */
 function GameSummary({
   rounds,
+  place,
+  conditions,
   comment,
   onSaveComment,
   onEdit,
 }: {
   rounds: Array<ViewRound>;
+  place: string | null;
+  conditions: GameConditions;
   comment: string | null;
   onSaveComment: (body: string) => Promise<void>;
   onEdit: () => void;
@@ -445,6 +486,10 @@ function GameSummary({
             onSave={onSaveComment}
           />
         </div>
+        <GameConditionList
+          place={place}
+          conditions={conditions}
+        />
         {comment && <p className="CommentText view-comment-text">{comment}</p>}
       </div>
       {points.some(hasPosition) && (

@@ -1,6 +1,6 @@
 import factory
 
-from app.db.models.system_model import Organization, Region, User
+from app.db.models.system_model import Organization, OrganizationRequest, Region, User
 from mods.factory_db.base_class import BaseFactory
 
 
@@ -28,3 +28,14 @@ class UserFactory(BaseFactory):
 
     name = factory.Faker("name")
     nickname = factory.Faker("first_name")
+
+
+class OrganizationRequestFactory(BaseFactory):
+    class Meta:
+        model = OrganizationRequest
+        exclude = ("user", "organization")
+
+    user = factory.SubFactory(UserFactory)
+    organization = factory.SubFactory(OrganizationFactory)
+    user_id = factory.LazyAttribute(lambda o: o.user.id)
+    organization_id = factory.LazyAttribute(lambda o: o.organization.id)

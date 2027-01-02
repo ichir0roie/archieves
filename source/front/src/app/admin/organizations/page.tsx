@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import BackButton from "@/components/BackButton";
@@ -46,12 +47,20 @@ export default function Page() {
                 onClick={() => setEditingId(organization.id)}
               >
                 <span className="main">
-                  <span>{organization.name}</span>
+                  <span>
+                    {organization.name}
+                    {organization.request_count > 0 && (
+                      <span className="pending-badge">
+                        {T.support.adminOrganizations.requestCount(organization.request_count)}
+                      </span>
+                    )}
+                  </span>
                   <span className="muted small">
                     {[
                       T.support.adminOrganizations.id(organization.id),
                       organization.location,
                       organization.parent_organization?.name,
+                      organization.ai_enabled && T.support.adminOrganizations.aiEnabledShort,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -123,6 +132,7 @@ function OrganizationEditor({ organization, organizations, onClose, onSaved }: E
   const [homepageUrl, setHomepageUrl] = useState(organization.homepage_url ?? "");
   const [description, setDescription] = useState(organization.description ?? "");
   const [parentId, setParentId] = useState(organization.parent_organization_id);
+  const [aiEnabled, setAiEnabled] = useState(organization.ai_enabled);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ErrorDetails | null>(null);
   const excluded = selfAndDescendants(organization.id, organizations);
@@ -141,6 +151,7 @@ function OrganizationEditor({ organization, organizations, onClose, onSaved }: E
           homepage_url: orNull(homepageUrl),
           description: orNull(description),
           parent_organization_id: parentId,
+          ai_enabled: aiEnabled,
         }),
       );
     } catch (e) {
@@ -254,6 +265,24 @@ function OrganizationEditor({ organization, organizations, onClose, onSaved }: E
             </select>
           )}
         </Field>
+        <Field
+          label={texts.aiEnabled}
+          hint={texts.aiEnabledHint}
+        >
+          {(id) => (
+            <select
+              id={id}
+              value={aiEnabled ? "on" : "off"}
+              onChange={(event) => setAiEnabled(event.target.value === "on")}
+            >
+              <option value="off">{texts.aiOff}</option>
+              <option value="on">{texts.aiOn}</option>
+            </select>
+          )}
+        </Field>
+        <Link href={`/organization/${organization.id}`}>
+          {texts.members(organization.request_count)}
+        </Link>
       </div>
     </Modal>
   );

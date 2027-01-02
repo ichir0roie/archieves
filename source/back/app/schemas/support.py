@@ -76,3 +76,4 @@ class AdminPendingCounts(ResponseModel):
 
     unanswered_feedbacks: int
     unresolved_error_reports: int
+    organization_requests: int

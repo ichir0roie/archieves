@@ -1,3 +1,4 @@
+import type { PracticeGoalRead, SightMarkRead, TodayMenuStateRead } from "@/lib/api/schemas";
 import {
   currentNockColor,
   currentTargetTypeId,
@@ -10,6 +11,7 @@ import {
   type InputMode,
   type RoundSetup,
 } from "@/lib/score/scoreConfig";
+import { NO_CONDITIONS } from "@/lib/score/conditions";
 import {
   SCORE_SHEET_CACHE_VERSION,
   type PhotoPhase,
@@ -21,9 +23,13 @@ import {
 
 const ROUND_SETUP_KEY = "roundSetup";
 
-/** The distance/target size/arrows per end/end count/round count chosen on the setup screen. */
+/**
+ * The distance/target size/arrows per end/end count/round count chosen on the setup screen.
+ * 天気と風は日ごとに変わるので残さない(前の日の天気のまま、気づかずに記録しないように)。場所と屋内外は残す
+ */
 export function saveRoundSetup(setup: RoundSetup) {
-  localStorage.setItem(ROUND_SETUP_KEY, JSON.stringify(setup));
+  const kept: RoundSetup = { ...setup, ...NO_CONDITIONS, venue: setup.venue };
+  localStorage.setItem(ROUND_SETUP_KEY, JSON.stringify(kept));
 }
 
 /**
@@ -155,6 +161,83 @@ export function subscribeCachedAppUser(onChange: () => void): () => void {
   };
 }
 
+/** 照準の目盛り帳の控え(hooks/useSightMarks.ts)。同じ端末の別の人の値を出さないよう、sub ごとに分ける */
+function sightMarksKey(sub: string) {
+  return `sightMarks:${sub}`;
+}
+
+export function loadSightMarksCache(sub: string): Array<SightMarkRead> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(sightMarksKey(sub)) ?? "[]");
+    return Array.isArray(parsed) ? (parsed as Array<SightMarkRead>) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSightMarksCache(sub: string, marks: Array<SightMarkRead>) {
+  try {
+    if (marks.length === 0) localStorage.removeItem(sightMarksKey(sub));
+    else localStorage.setItem(sightMarksKey(sub), JSON.stringify(marks));
+  } catch {
+    // 保存できなければ、設定の画面に前回の値が出ないだけ
+  }
+}
+
+/** ホームに出す練習の目標の控え(hooks/usePracticeGoal.ts)。sub ごとに分ける */
+function practiceGoalKey(sub: string) {
+  return `practiceGoal:${sub}`;
+}
+
+export function loadPracticeGoalCache(sub: string): PracticeGoalRead | null {
+  try {
+    const parsed = JSON.parse(
+      localStorage.getItem(practiceGoalKey(sub)) ?? "null",
+    ) as Partial<PracticeGoalRead> | null;
+    // 形が変わる前の控えは無いものとして扱う
+    return parsed?.week && parsed.month ? (parsed as PracticeGoalRead) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 目標をやめていれば控えを消し、ホームで何も読まないようにする */
+export function savePracticeGoalCache(sub: string, goal: PracticeGoalRead | null) {
+  try {
+    if (goal === null || goal.weekly_arrows === null) localStorage.removeItem(practiceGoalKey(sub));
+    else localStorage.setItem(practiceGoalKey(sub), JSON.stringify(goal));
+  } catch {
+    // 保存できなければ、ホームに目標が出ないだけ
+  }
+}
+
+/** ホームに出す今日のメニューの控え(hooks/useTodayMenu.ts)。sub ごとに分ける */
+function todayMenuKey(sub: string) {
+  return `todayMenu:${sub}`;
+}
+
+export function loadTodayMenuCache(sub: string): TodayMenuStateRead | null {
+  try {
+    const parsed = JSON.parse(
+      localStorage.getItem(todayMenuKey(sub)) ?? "null",
+    ) as Partial<TodayMenuStateRead> | null;
+    return parsed?.menu_date ? (parsed as TodayMenuStateRead) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 書いてあるか書いている間だけ残す。どちらでもなければ控えを消す */
+export function saveTodayMenuCache(sub: string, state: TodayMenuStateRead) {
+  const writing = state.status === "pending" || state.status === "running";
+  try {
+    if (state.menu === null && !writing) localStorage.removeItem(todayMenuKey(sub));
+    else localStorage.setItem(todayMenuKey(sub), JSON.stringify(state));
+  } catch {
+    // 保存できなければ、ホームを開いたときに読み終わるまで出ないだけ
+  }
+}
+
 const INPUT_MODE_KEY = "inputMode";
 /** 入れ方に写真を足す前の、点だけ入力かどうかのキー。残っていれば、点だけ入力の既定に使う */
 const NUMBER_PAD_KEY = "numberPadInput";
@@ -239,10 +322,17 @@ type StoredScoreSheetCache = Omit<ScoreSheetCache, "sub" | "sheet" | "numberPad"
   numberPad?: boolean;
   /** 写真モードを足す前のキャッシュには無い */
   photoPhase?: PhotoPhase | null;
-  sheet: Omit<Sheet, "arrow_diameter_mm" | "all_in" | "backfilled" | "rounds" | "nock_color" | "fletch_color"> & {
+  sheet: Omit<Sheet, "arrow_diameter_mm" | "all_in" | "backfilled" | "rounds" | "nock_color" | "fletch_color" | "place" | "venue" | "weather" | "wind_speed" | "wind_direction"> & {
     /** 矢の色を足す前のキャッシュには無い */
     nock_color?: Sheet["nock_color"];
     fletch_color?: Sheet["fletch_color"];
+    /** 場所を足す前のキャッシュには無い */
+    place?: Sheet["place"];
+    /** 屋内外・天気・風を足す前のキャッシュには無い */
+    venue?: Sheet["venue"];
+    weather?: Sheet["weather"];
+    wind_speed?: Sheet["wind_speed"];
+    wind_direction?: Sheet["wind_direction"];
     rounds: Array<
       Omit<SheetRound, "ends"> & {
         /** 写真モードを足す前のキャッシュには、写真の印が無い */
@@ -295,6 +385,11 @@ export function loadScoreSheetCache(sub: string): ScoreSheetCache | null {
       // ノックの色を名前で選んでいたころのキャッシュは、db と同じ測った色の形に直す
       nock_color: currentNockColor(sheet.nock_color),
       fletch_color: sheet.fletch_color ?? null,
+      place: sheet.place ?? null,
+      venue: sheet.venue ?? null,
+      weather: sheet.weather ?? null,
+      wind_speed: sheet.wind_speed ?? null,
+      wind_direction: sheet.wind_direction ?? null,
       backfilled: sheet.backfilled ?? false,
       match_id: sheet.match_id ?? null,
       // db の的の名前はマイグレーションで変えたので、送ると変えたとみなされて弾かれないよう合わせる

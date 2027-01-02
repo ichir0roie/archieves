@@ -1,7 +1,6 @@
+import TargetRings from "@/components/TargetRings";
 import type { PointRead } from "@/lib/api";
 import type { EndPhotoBackground } from "@/lib/photo/endPhotoBackground";
-import { X_SCORE } from "@/lib/score/scoreConfig";
-import { ringClass, zoneRadiusRatio } from "@/lib/score/scoreFunctions";
 import { useT } from "@/lib/text";
 
 type Props = {
@@ -28,8 +27,6 @@ export function hasPosition<P extends Pick<PointRead, "x" | "y">>(
 export default function ArrowMap({ points, label, photo }: Props) {
   const T = useT();
   const placed = points.filter(hasPosition);
-  // 外側の帯から順に重ねる
-  const scores = Array.from({ length: X_SCORE }, (_, index) => index + 1);
 
   return (
     <svg
@@ -48,18 +45,10 @@ export default function ArrowMap({ points, label, photo }: Props) {
           preserveAspectRatio="none"
         />
       )}
-      {scores.map((score) => (
-        <circle
-          key={score}
-          className={ringClass(score)}
-          cx={SIZE / 2}
-          cy={SIZE / 2}
-          r={(SIZE / 2) * zoneRadiusRatio(score)}
-          fill={photo ? "none" : "var(--ring)"}
-          stroke={photo ? "rgb(255 255 255 / 0.6)" : "#6a7080"}
-          strokeWidth={0.2}
-        />
-      ))}
+      <TargetRings
+        size={SIZE}
+        outlined={!!photo}
+      />
       {placed.map((point, index) => (
         <circle
           key={index}

@@ -1,7 +1,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db import Organization, User
+from app.db import Organization, OrganizationRequest, User
 from app.schemas.organization import OrganizationCreate, OrganizationUpdate
 
 
@@ -37,23 +37,22 @@ def create_organization(s: Session, organization_in: OrganizationCreate) -> Orga
     return organization
 
 
-def get_or_create_organization(s: Session, organization_in: OrganizationCreate) -> Organization:
-    organization = get_organization_by_name(s, organization_in.name)
-    if organization is not None:
-        return organization
-    return create_organization(s, organization_in)
-
-
-def list_organizations_with_user_count(s: Session) -> list[tuple[Organization, int]]:
-    """すべての組織と、それぞれに所属している利用者の数。番号の順"""
-    user_count = func.count(User.id)
-    stmt = (
-        select(Organization, user_count)
-        .outerjoin(User, User.organization_id == Organization.id)
-        .group_by(Organization.id)
-        .order_by(Organization.id)
+def list_organizations_with_counts(s: Session) -> list[tuple[Organization, int, int]]:
+    """すべての組織と、それぞれに所属している利用者・承認を待っている申請の数。番号の順"""
+    user_count = (
+        select(func.count(User.id))
+        .where(User.organization_id == Organization.id)
+        .correlate(Organization)
+        .scalar_subquery()
     )
-    return [(organization, count) for organization, count in s.execute(stmt).tuples()]
+    request_count = (
+        select(func.count(OrganizationRequest.id))
+        .where(OrganizationRequest.organization_id == Organization.id)
+        .correlate(Organization)
+        .scalar_subquery()
+    )
+    stmt = select(Organization, user_count, request_count).order_by(Organization.id)
+    return list(s.execute(stmt).tuples())
 
 
 def count_users(s: Session, organization_id: int) -> int:

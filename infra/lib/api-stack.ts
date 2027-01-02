@@ -2,13 +2,15 @@ import { execFileSync } from "node:child_process";
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as ecr from "aws-cdk-lib/aws-ecr";
+import * as events from "aws-cdk-lib/aws-events";
+import * as targets from "aws-cdk-lib/aws-events-targets";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as ssm from "aws-cdk-lib/aws-ssm";
 import type { Construct } from "constructs";
-import { type ExistingDb, repositoryName, type StageConfig } from "./config.js";
+import { claudeAudience, type ExistingDb, repositoryName, type StageConfig } from "./config.js";
 import { grantInvokeViaFunctionUrl } from "./lambda-url.js";
 
 interface ArchievesApiStackProps extends StackProps {
@@ -26,7 +28,7 @@ export class ArchievesApiStack extends Stack {
   constructor(scope: Construct, id: string, props: ArchievesApiStackProps) {
     super(scope, id, props);
     const { db, stage } = props;
-    const { api, migration, parameterPrefix } = stage;
+    const { aiWorker, api, migration, parameterPrefix } = stage;
 
     const vpc = ec2.Vpc.fromLookup(this, "Vpc", { vpcId: db.vpcId });
     const functionSecurityGroup = new ec2.SecurityGroup(this, "FunctionSecurityGroup", {
@@ -108,7 +110,7 @@ export class ArchievesApiStack extends Stack {
         ENV: stage.stage,
         AUTH_MODE: "proxy",
         DB_POOL_SIZE: String(api.dbPoolSize),
-        API_KEYS: `web=${readApiKey(parameterPrefix, "web")}`,
+        API_KEYS: `web=${readApiKey(parameterPrefix, "web")},worker=${readApiKey(parameterPrefix, "worker")}`,
         PHOTO_STORAGE: "s3",
         PHOTO_BUCKET: photoBucket.bucketName,
       },
@@ -165,6 +167,66 @@ export class ArchievesApiStack extends Stack {
       },
     });
 
+    // ゲームを終えたときに API が db に積んだ仕事を、API 越しに受け取り、Claude に AI コメントを書かせる関数
+    // (app/ai_worker.py)。VPC の外に置くので外へ出られ、db には届かない。
+    // 合言葉は関数の設定に載せず(設定は読み取りの権限だけで見える)、起きたときに SSM から読む。
+    // Claude の API キーは持たず、このロールの身分証(JWT)を STS からもらって名乗る(Workload Identity Federation)
+    const workerApiKey = ssm.StringParameter.fromSecureStringParameterAttributes(this, "WorkerApiKey", {
+      parameterName: `${parameterPrefix}/api-keys/worker`,
+    });
+    // Claude Console で規則を作ると決まる ID(秘密ではない)。関数を建てたあとに置けるように、
+    // CloudFormation には値を読ませない(forceDynamicReference を外すと、無いときに deploy が落ちる)
+    const claudeFederation = ssm.StringParameter.fromStringParameterAttributes(this, "ClaudeFederation", {
+      parameterName: `${parameterPrefix}/anthropic/federation`,
+      forceDynamicReference: true,
+    });
+    const aiWorkerRole = new iam.Role(this, "AiWorkerRole", {
+      roleName: aiWorker.roleName,
+      assumedBy: new iam.ServicePrincipal("lambda.amazonaws.com"),
+      managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName("service-role/AWSLambdaBasicExecutionRole")],
+    });
+    // 宛先は Claude だけに絞る。ForAllValues は宛先の無い要求も通すので、Null で宛先のあることを求める
+    aiWorkerRole.addToPolicy(new iam.PolicyStatement({
+      actions: ["sts:GetWebIdentityToken"],
+      resources: ["*"],
+      conditions: {
+        "ForAllValues:StringEquals": { "sts:IdentityTokenAudience": claudeAudience },
+        Null: { "sts:IdentityTokenAudience": "false" },
+        NumericLessThanEquals: { "sts:DurationSeconds": 300 },
+      },
+    }));
+    const aiWorkerFunction = new lambda.DockerImageFunction(this, "AiWorkerFunction", {
+      functionName: aiWorker.functionName,
+      code: lambda.DockerImageCode.fromEcr(repository, { tagOrDigest: api.imageTag, cmd: aiWorker.command }),
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: aiWorker.memorySize,
+      // Claude のやり直しまで待てる長さ。仕事の持ち時間(app/core/ai_jobs.py の LEASE)より短くする
+      timeout: Duration.minutes(6),
+      // 前の回が終わっていなければ、次の回は起こさない
+      reservedConcurrentExecutions: 1,
+      role: aiWorkerRole,
+      logGroup: logGroup("AiWorkerFunctionLogGroup"),
+      environment: {
+        ENV: stage.stage,
+        ARCHIEVES_API_URL: url.url,
+        WORKER_API_KEY_PARAMETER: workerApiKey.parameterName,
+        ANTHROPIC_FEDERATION_PARAMETER: claudeFederation.parameterName,
+      },
+    });
+    // 起こせなかった・落ちた回はやり直さない。1 分後に次の回が来て、残った仕事を拾う
+    aiWorkerFunction.configureAsyncInvoke({ retryAttempts: 0, maxEventAge: Duration.minutes(1) });
+    workerApiKey.grantRead(aiWorkerFunction);
+    claudeFederation.grantRead(aiWorkerFunction);
+    grantInvokeViaFunctionUrl(aiWorkerFunction, fn.functionArn);
+    new events.Rule(this, "AiWorkerSchedule", {
+      description: `Run ${aiWorker.functionName} every minute`,
+      schedule: events.Schedule.rate(Duration.minutes(1)),
+      targets: [new targets.LambdaFunction(aiWorkerFunction, {
+        retryAttempts: 0,
+        maxEventAge: Duration.minutes(1),
+      })],
+    });
+
     // Amplify の環境変数と GitHub の設定に写す値。手で控えなくても SSM から引ける
     new ssm.StringParameter(this, "FunctionUrlParameter", {
       parameterName: `${parameterPrefix}/api/function-url`,
@@ -177,13 +239,15 @@ export class ArchievesApiStack extends Stack {
     new CfnOutput(this, "FunctionUrl", { value: url.url });
     new CfnOutput(this, "AmplifyComputeRoleArn", { value: amplifyComputeRoleArn });
     new CfnOutput(this, "MigrationFunctionName", { value: migrationFunction.functionName });
+    new CfnOutput(this, "AiWorkerFunctionName", { value: aiWorkerFunction.functionName });
+    new CfnOutput(this, "AiWorkerRoleArn", { value: aiWorkerRole.roleArn });
     new CfnOutput(this, "PhotoBucketName", { value: photoBucket.bucketName });
   }
 }
 
 // 合言葉の値は SSM の SecureString に置き、git には入れない。deploy のときに読んで Lambda の環境変数に渡す
 // (VPC の中の Lambda は、エンドポイント無しでは SSM を読めないため)
-function readApiKey(parameterPrefix: string, caller: "web"): string {
+function readApiKey(parameterPrefix: string, caller: "web" | "worker"): string {
   return execFileSync("aws", [
     "ssm", "get-parameter", "--name", `${parameterPrefix}/api-keys/${caller}`, "--with-decryption",
     "--query", "Parameter.Value", "--output", "text",

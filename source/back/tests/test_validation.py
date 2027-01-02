@@ -114,7 +114,6 @@ def test_an_organization_out_of_range_or_with_a_non_http_url_is_rejected(
     client: TestClient, payload: dict
 ) -> None:
     assert client.post("/api/v1/organizations", json=payload).status_code == 422
-    assert client.post("/api/v1/organizations/find-or-create", json=payload).status_code == 422
 
 
 def test_an_organization_with_an_https_url_is_accepted(client: TestClient) -> None:

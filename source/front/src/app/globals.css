@@ -70,7 +70,7 @@ h2 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
 
 /* ---- 入力 ---- */
 input, select, textarea, button { font: inherit; color: inherit; }
-input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="email"], input[type="date"], select, textarea {
+input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="email"], input[type="date"], input[type="month"], select, textarea {
   width: 100%; padding: 0.55rem 0.65rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
 }
 textarea { min-height: 8rem; resize: vertical; line-height: 1.7; }
@@ -90,6 +90,9 @@ button.ghost:hover:not(:disabled) { background: var(--chip); border-color: trans
 /* 画面の主な操作(設定の「ゲーム開始」など)。指で押しやすい高さにする */
 button.large { padding: 0.85rem 1rem; font-size: 1.05rem; font-weight: 600; border-radius: 12px; }
 button.block { width: 100%; }
+/* 画面の主な操作が、別の画面へ行くリンクのとき。button.primary.large と同じ見た目にする */
+a.link-button { display: block; padding: 0.85rem 1rem; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 1.05rem; font-weight: 600; text-align: center; }
+a.link-button:hover { text-decoration: none; filter: brightness(1.05); }
 button.icon { padding: 0.3rem; line-height: 0; border-radius: 999px; }
 
 .field { display: flex; flex-direction: column; gap: 0.25rem; }
@@ -235,6 +238,52 @@ main { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior
 .hero .logo { display: block; width: 3.5rem; height: 3.5rem; }
 .hero h1 { font-size: 1.6rem; }
 
+/* ホームの「今日のメニュー」。行き先の一覧より先に目に入るよう、縁を強める */
+.TodayMenuStart { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; border: 2px solid var(--accent); text-align: center; }
+.TodayMenuStart:disabled { opacity: 1; }
+.TodayMenuStart .spinner { width: 1.25rem; height: 1.25rem; }
+.TodayMenuStart .title { font-size: 1.1rem; font-weight: 700; }
+.TodayMenu p, .AiConsent p, .AiPlan p, .TipPanel p { margin: 0; }
+
+/* 今日のメニュー(app/today-menu)。射つ前にスマホで読み返すので、目標を先に目に入れ、流れは順番で追えるようにする */
+.menu-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.1rem 0.75rem; padding: 0 0.2rem; }
+.menu-head h2 { margin: 0; }
+.menu-section { display: flex; flex-direction: column; gap: 0.6rem; line-height: 1.65; overflow-wrap: anywhere; }
+.menu-section h3 { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.menu-section ul { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.menu-section li::marker { color: var(--muted); }
+.menu-section.goal { border-color: color-mix(in srgb, var(--accent) 45%, var(--panel)); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); font-size: 1.05rem; font-weight: 600; }
+.menu-section.goal h3, .menu-section.goal li::marker { color: var(--accent); }
+.menu-flow { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.menu-flow li { position: relative; counter-increment: step; display: flex; flex-direction: column; padding: 0 0 0.9rem 2.3rem; }
+.menu-flow li:last-child { padding-bottom: 0; }
+.menu-flow li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 1.6rem; height: 1.6rem; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; font-weight: 700; line-height: 1; }
+/* 番号どうしをつなぐ線 */
+.menu-flow li:not(:last-child)::after { content: ""; position: absolute; left: calc(0.8rem - 1px); top: 1.85rem; bottom: 0.25rem; width: 2px; background: var(--line); }
+.menu-flow-lead { font-weight: 600; }
+.menu-flow-detail { font-size: 0.9rem; color: var(--muted); }
+.menu-writing { display: flex; align-items: center; gap: 0.9rem; font-size: 0.9rem; }
+.menu-writing .spinner { flex: none; }
+.menu-empty { font-weight: 600; }
+/* 前の日までのメニュー。日付と目標の一行だけを並べ、押すと本文を開く */
+.TodayMenuMore { align-self: flex-end; padding: 0.6rem 0.2rem; margin: -0.6rem 0; }
+.PastMenus h2 { margin: 0; font-size: 1.05rem; }
+.PastMenu { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.PastMenu > summary { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.7rem 0.9rem; cursor: pointer; list-style: none; }
+.PastMenu > summary::-webkit-details-marker { display: none; }
+.past-menu-date { font-size: 0.85rem; color: var(--muted); }
+.past-menu-date::after { content: "▶"; float: right; font-size: 0.7rem; }
+.PastMenu[open] .past-menu-date::after { content: "▼"; }
+.past-menu-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* 開くと、目標は本文の先頭に出る */
+.PastMenu[open] .past-menu-summary { display: none; }
+.PastMenu > .TodayMenuText { padding: 0 0.6rem 0.6rem; }
+/* 押せる範囲を広げた分、上下の間隔が開きすぎないよう詰める */
+.TodayMenuHowTo { margin-top: -0.6rem; }
+.TodayMenuHowTo:not([open]) { margin-bottom: -0.6rem; }
+.TodayMenuHowTo > summary { padding: 0.6rem 0; cursor: pointer; }
+
 /* ホームの行き先のボタン。2 列に並べる */
 .HomeMenu { display: flex; flex-direction: column; gap: 0.75rem; }
 .HomeMenu a { display: flex; align-items: center; justify-content: center; min-height: 3.5rem; padding: 0.7rem 0.8rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font-weight: 600; text-align: center; }
@@ -265,6 +314,61 @@ main { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior
 .chart .label { fill: var(--muted); font-size: 11px; }
 .chart .line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .chart .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+
+/* 点数の推移。その日の平均は点だけにして、線は直近の平均に使う */
+.chart .dot.day { fill: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.chart-legend span::before { content: ""; flex: none; }
+.legend-dot::before { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.legend-line::before { width: 16px; height: 3px; border-radius: 2px; background: var(--accent); }
+
+/* 改善のための分析(components/ScoreAnalysisSections.tsx) */
+.analysis-section { margin-top: 0.75rem; }
+.analysis-section h2, .analysis-section p { margin: 0; }
+.bar-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto minmax(3rem, 1fr) auto; gap: 0.35rem 0.6rem; }
+.bar-list li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.bar-label { max-width: 9rem; font-size: 0.85rem; overflow-wrap: anywhere; }
+.bar-track { height: 12px; }
+.bar-fill { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.bar-value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-value .muted { font-weight: 400; }
+.group-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 0.75rem; }
+.group-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.1rem 0.6rem; }
+.group-title { font-weight: 700; overflow-wrap: anywhere; }
+.group-body { display: flex; align-items: center; gap: 0.9rem; }
+.group-target { flex: none; width: 8rem; }
+.group-spread { fill: none; stroke: #000000; stroke-width: 1; stroke-dasharray: 3 2; }
+.group-spread.under { stroke: #ffffff; stroke-width: 2.4; stroke-dasharray: none; }
+.group-center { fill: #ffffff; stroke: #000000; stroke-width: 0.9; }
+.group-values { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.group-values dt { font-size: 0.8rem; color: var(--muted); }
+.group-values dd { margin: 0; font-weight: 600; }
+.steady-list { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.steady-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.75rem; }
+.steady-range { font-size: 1.25rem; font-weight: 700; }
+
+/* 練習の目標。ホームの一枚(PracticeGoalCard)と、目標の画面(app/goal) */
+.PracticeGoalCard { color: var(--ink); }
+.PracticeGoalCard:hover { border-color: var(--accent); text-decoration: none; }
+.goal-progress { display: flex; flex-direction: column; gap: 0.3rem; }
+.goal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 0.6rem; }
+.goal-streak { padding: 0.05rem 0.6rem; border-radius: 999px; background: var(--chip); font-size: 0.8rem; font-weight: 700; }
+.goal-count { display: flex; align-items: baseline; gap: 0.35rem; }
+.goal-count .value { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.goal-bar { height: 8px; border-radius: 4px; overflow: hidden; background: var(--chip); }
+.goal-bar .fill { height: 100%; border-radius: 4px; background: var(--accent); }
+.goal-bar .fill.achieved { background: var(--ok); }
+.GoalNextStreak { margin: 0; }
+.goal-records { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.goal-records > div { display: flex; flex-direction: column; }
+.goal-records .value { font-size: 1.25rem; font-weight: 700; }
+.goal-achieved { color: var(--ok); font-weight: 600; }
+.GoalTable > summary { min-height: 36px; cursor: pointer; }
+.chart .bar { fill: var(--accent); }
+.chart .goal { stroke: var(--ink); stroke-width: 1.5; }
+.chart .hit { fill: transparent; }
+.chart .label.current { fill: var(--ink); font-weight: 700; }
 
 /* ---- 的の色の帯(lib/score/scoreFunctions.ts の ringClass) ---- */
 .ring-gold { --ring: #f2c230; --ring-ink: #1d2027; }
@@ -374,6 +478,27 @@ body:has(.score-entry) { background: var(--panel); }
 .swatch-purple { background: #8a3fd1; }
 .swatch-pink { background: #ff4fa8; }
 
+/* 照準の目盛り帳。設定の画面の距離の下に出す一行(SightMarkLine)と、一覧の画面(app/sight-marks) */
+.sight-mark-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.6rem; min-height: 36px; }
+.sight-mark-line button { padding: 0.3rem 0.5rem; color: var(--accent); }
+.sight-mark-head { display: flex; align-items: center; gap: 0.75rem; }
+.sight-mark-distance { flex: none; font-weight: 600; color: var(--muted); }
+.sight-mark-value { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
+.sight-mark-history { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.sight-mark-history button { display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; width: 100%; min-height: 36px; align-items: center; padding: 0.3rem 0; text-align: left; overflow-wrap: anywhere; }
+
+/* 書かなくてもよいゲームの状況(GameConditionFields)。閉じた一行に、見出しと今の値だけを出す */
+.conditions { border: 1px solid var(--line); border-radius: 8px; }
+.conditions > summary { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.4rem 0.7rem; cursor: pointer; }
+.conditions > summary::-webkit-details-marker { display: none; }
+.conditions > summary::after { content: "▼"; flex: none; font-size: 0.75rem; color: var(--muted); }
+.conditions[open] > summary::after { content: "▲"; }
+.conditions-title { flex: none; font-size: 0.85rem; color: var(--muted); }
+.conditions-value { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 5 つ並ぶ風の向きも、スマホの幅で折り返さずに収める */
+.conditions .segment button { padding-inline: 0.25rem; font-size: 0.9rem; }
+.conditions > .stack { padding: 0.3rem 0.7rem 0.8rem; }
+
 /* 写真の的を合わせるボタン(写真の小窓の下) */
 .target-face .target-align-button { position: absolute; left: 8px; top: 80px; z-index: 150; padding: 0.3rem 0.6rem; font-size: 0.8rem; }
 .target-face .target-fill-button { position: absolute; left: 8px; top: 116px; z-index: 150; padding: 0.3rem 0.6rem; font-size: 0.8rem; }
@@ -387,7 +512,7 @@ body:has(.score-entry) { background: var(--panel); }
 .photo-alignment-overlay { position: absolute; inset: 0; pointer-events: none; }
 .photo-alignment-overlay .alignment-ring { fill: none; stroke: #39ff14; stroke-width: 2; }
 .photo-alignment-overlay .alignment-crosshair { fill: none; stroke: #39ff14; stroke-width: 1; }
-.photo-alignment-overlay .alignment-center-handle { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 4 3; }
+.photo-alignment-overlay .alignment-center-mark { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 4 3; }
 .photo-alignment-overlay .alignment-handle { fill: rgb(57 255 20 / 0.25); stroke: #fff; stroke-width: 2; }
 .photo-alignment-overlay .alignment-handle-label { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #000; stroke-width: 3px; }
 /* 動かしている点の拡大。中央の十字が点の位置 */
@@ -655,3 +780,22 @@ a.match-card:active { background: color-mix(in srgb, var(--accent) 6%, var(--pan
 .qr-scanner { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 8px; background: #000; }
 .qr-scanner video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .qr-scanner-frame { position: absolute; inset: 15%; border: 3px solid rgba(255, 255, 255, 0.9); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35); pointer-events: none; }
+
+/* AI の費用(app/admin/ai-usage) */
+.amounts { display: flex; flex-direction: column; gap: 0.35rem; margin: 0; }
+.amounts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
+.amounts dt { color: var(--muted); }
+.amounts dd { margin: 0; text-align: right; }
+.amounts .total { font-size: 1.4rem; font-weight: 700; }
+.amounts .balance { border-top: 1px solid var(--line); padding-top: 0.35rem; }
+.AiPlanTiers > button { flex-shrink: 0; }
+.AiPlanTiers > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 700; }
+.TipAmounts { display: flex; gap: 0.5rem; }
+.TipAmounts > button { flex: 1; padding-inline: 0; }
+.AiPlanTerms { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; padding-left: 1.2rem; }
+.AiUsageTotal .cost { font-size: 1.8rem; font-weight: 700; }
+.AiUsageMonths > button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-weight: 700; }
+
+/* 二段階認証の設定(components/TwoFactorAuth.tsx)。QR は暗い画面でも読めるよう、白い地のまま出す */
+.TwoFactorQr { align-self: center; background: #ffffff; border-radius: 8px; }
+.TwoFactorSecret { overflow-wrap: anywhere; }

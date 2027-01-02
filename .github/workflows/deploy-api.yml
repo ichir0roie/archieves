@@ -39,6 +39,7 @@ jobs:
       STAGE_TAG: ${{ github.ref_name == 'main' && 'main' || github.ref_name == 'develop' && 'develop' || '' }}
       LAMBDA_FUNCTION_NAME: ${{ github.ref_name == 'main' && vars.LAMBDA_FUNCTION_NAME || github.ref_name == 'develop' && vars.DEV_LAMBDA_FUNCTION_NAME || '' }}
       MIGRATION_FUNCTION_NAME: ${{ github.ref_name == 'main' && vars.MIGRATION_FUNCTION_NAME || github.ref_name == 'develop' && vars.DEV_MIGRATION_FUNCTION_NAME || '' }}
+      AI_WORKER_FUNCTION_NAME: ${{ github.ref_name == 'main' && vars.AI_WORKER_FUNCTION_NAME || github.ref_name == 'develop' && vars.DEV_AI_WORKER_FUNCTION_NAME || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -93,6 +94,15 @@ jobs:
           aws lambda update-function-code --function-name "$LAMBDA_FUNCTION_NAME" \
             --image-uri "$IMAGE" --output text --query 'LastUpdateStatus'
           aws lambda wait function-updated-v2 --function-name "$LAMBDA_FUNCTION_NAME"
+
+      # AI コメントを書く関数(archieves-ai-worker)も同じイメージで動く。API の /worker を呼ぶので、API の後に変える。
+      # 関数の名前の変数が無ければ(関数を作る前)飛ばす
+      - name: update ai worker
+        if: env.AI_WORKER_FUNCTION_NAME != ''
+        run: |
+          aws lambda update-function-code --function-name "$AI_WORKER_FUNCTION_NAME" \
+            --image-uri "$IMAGE" --output text --query 'LastUpdateStatus'
+          aws lambda wait function-updated-v2 --function-name "$AI_WORKER_FUNCTION_NAME"
 
       # 関数 URL の認証は AWS_IAM なので、引き受けたロールの一時的な鍵で SigV4 の署名を付ける。
       # /api/v1/health は合言葉なしで通る(app/core/api_keys.py の PUBLIC_PATHS)

@@ -151,6 +151,189 @@ export interface paths {
         patch: operations["update_my_user_api_v1_users_me_patch"];
         trace?: never;
     };
+    "/api/v1/users/me/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Ai Setting */
+        get: operations["get_my_ai_setting_api_v1_users_me_ai_get"];
+        /**
+         * Save My Ai Setting
+         * @description 本人が、記録と日記を Anthropic に送ることに同意する・同意を取り消す。
+         */
+        put: operations["save_my_ai_setting_api_v1_users_me_ai_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/ai/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save My Ai Subscription
+         * @description 本人のサブスクを申し込む・上限を変える・解約を取り消す。
+         */
+        put: operations["save_my_ai_subscription_api_v1_users_me_ai_subscription_put"];
+        post?: never;
+        /**
+         * Cancel My Ai Subscription
+         * @description 今月の終わりで解約する。
+         */
+        delete: operations["cancel_my_ai_subscription_api_v1_users_me_ai_subscription_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/ai-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Organization Ai Subscription
+         * @description 組織のサブスクと請求。だれがいくら使ったかは載せない。
+         */
+        get: operations["get_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_get"];
+        /**
+         * Save Organization Ai Subscription
+         * @description 組織のサブスクを申し込む・上限を変える・解約を取り消す。
+         */
+        put: operations["save_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_put"];
+        post?: never;
+        /** Cancel Organization Ai Subscription */
+        delete: operations["cancel_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ai Usage
+         * @description Claude API の費用。month(日本時間。省けば今月)の利用者ごとの内訳を付ける。
+         */
+        get: operations["get_ai_usage_api_v1_admin_ai_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Organization */
+        get: operations["get_my_organization_api_v1_users_me_organization_get"];
+        /**
+         * Choose My Organization
+         * @description 所属を選ぶ。今ある組織なら承認を待ち、まだ無い組織なら作って入る。null なら抜ける。
+         */
+        put: operations["choose_my_organization_api_v1_users_me_organization_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Organization Members */
+        get: operations["list_organization_members_api_v1_organizations__organization_id__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Organization Request */
+        post: operations["approve_organization_request_api_v1_organizations__organization_id__requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Reject Organization Request */
+        delete: operations["reject_organization_request_api_v1_organizations__organization_id__requests__request_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Organization Member */
+        delete: operations["remove_organization_member_api_v1_organizations__organization_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Organization Member
+         * @description 組織を管理する人にする・外す。
+         */
+        patch: operations["update_organization_member_api_v1_organizations__organization_id__members__user_id__patch"];
+        trace?: never;
+    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -180,23 +363,6 @@ export interface paths {
         get: operations["search_organizations_api_v1_organizations_search_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/find-or-create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Find Or Create Organization */
-        post: operations["find_or_create_organization_api_v1_organizations_find_or_create_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -284,6 +450,26 @@ export interface paths {
          * @description ゲームのある年。新しい年が先
          */
         get: operations["list_game_years_api_v1_games_years_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recent Places
+         * @description ゲームに書いた場所(入力の画面の候補)。最後に使った場所が先
+         */
+        get: operations["list_recent_places_api_v1_games_places_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -845,6 +1031,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{game_id}/ai-comment/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Game Ai Comment State
+         * @description AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。
+         */
+        get: operations["get_game_ai_comment_state_api_v1_games__game_id__ai_comment_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{game_id}/ai-comment/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Game Ai Comment
+         * @description 本人が画面から、AI コメントを書かせる・書き直させる。
+         */
+        post: operations["request_game_ai_comment_api_v1_games__game_id__ai_comment_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/import": {
         parameters: {
             query?: never;
@@ -899,6 +1125,26 @@ export interface paths {
          * @description 統計の絞り込みに選べる種別の値。
          */
         get: operations["get_game_kind_options_api_v1_statistics_game_kinds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/statistics/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Score Analysis
+         * @description 改善のための分析。点の内訳・矢の集まり方・エンドの幅・エンドの順・状況ごとの平均。
+         */
+        get: operations["get_score_analysis_api_v1_statistics_analysis_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1003,6 +1249,63 @@ export interface paths {
         get: operations["get_point_score_statistics_api_v1_statistics_points_summary_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/finances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Finances
+         * @description 運営の収支。管理者が費用を入れた月だけを、利用者みんなに見せる。
+         */
+        get: operations["get_finances_api_v1_finances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/finances/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Monthly Cost
+         * @description 終わった月の費用を入れて(直して)、収支を公開する。
+         */
+        put: operations["save_monthly_cost_api_v1_admin_finances__month__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/tips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add My Tip */
+        post: operations["add_my_tip_api_v1_users_me_tips_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1225,6 +1528,139 @@ export interface paths {
         patch: operations["update_diary_api_v1_diaries__diary_id__patch"];
         trace?: never;
     };
+    "/api/v1/practice-goal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Practice Goal
+         * @description 週の射数の目標と、今週・今月の射数、続けて達成している週の数。
+         */
+        get: operations["get_practice_goal_api_v1_practice_goal_get"];
+        /**
+         * Save Practice Goal
+         * @description 今週からの目標を決める(null ならやめる)。前の週の目標と達成は変わらない。
+         */
+        put: operations["save_practice_goal_api_v1_practice_goal_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/today-menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Today Menu
+         * @description 今日のメニュー。画面は、書いている間くり返し読む。
+         */
+        get: operations["get_today_menu_api_v1_today_menu_get"];
+        /**
+         * Save Today Menu
+         * @description AI(Claude Code など)が、本人のトークンで今日のメニューを書く。あれば上書きする。
+         *
+         *     本人の AI が書くので、AI の利用(services/ai_access.py)は問わない。
+         */
+        put: operations["save_today_menu_api_v1_today_menu_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/today-menus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Past Menus
+         * @description 前の日までのメニュー。新しい順。続きは、受け取った最後の日付を before に渡して読む。
+         *
+         *     before(その日は含まない)を省くと、昨日までの分を返す。
+         */
+        get: operations["list_past_menus_api_v1_today_menus_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/today-menu/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Today Menu
+         * @description 本人が画面から、今日のメニューを書かせる。今日の分がもうあれば 409(一日一つ)。
+         */
+        post: operations["request_today_menu_api_v1_today_menu_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sight-marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sight Marks
+         * @description 弓・距離ごとに、新しい日が先。今の値は、その弓・距離の先頭
+         */
+        get: operations["list_sight_marks_api_v1_sight_marks_get"];
+        /**
+         * Save Sight Mark
+         * @description 弓・距離・日の行を書く。同じ日の行があれば上書きし、日が違えば前の行は残る
+         */
+        put: operations["save_sight_mark_api_v1_sight_marks_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sight-marks/{sight_mark_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Sight Mark */
+        delete: operations["delete_sight_mark_api_v1_sight_marks__sight_mark_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access-tokens": {
         parameters: {
             query?: never;
@@ -1390,6 +1826,21 @@ export interface components {
              */
             expires_at: string;
         };
+        /** AdminAiInvoiceRead */
+        AdminAiInvoiceRead: {
+            /** Month */
+            month: string;
+            /** User Count */
+            user_count: number;
+            /** Uses */
+            uses: number;
+            /** Total Usd */
+            total_usd: number;
+            /** User Name */
+            user_name: string | null;
+            /** Organization Name */
+            organization_name: string | null;
+        };
         /**
          * AdminErrorReportRead
          * @description 管理者が見るエラー。登録の前の利用者からのものは利用者の欄が空。
@@ -1449,7 +1900,7 @@ export interface components {
         };
         /**
          * AdminOrganizationRead
-         * @description 管理者の一覧の組織。所属している利用者の数を足す
+         * @description 管理者の一覧の組織。所属している利用者と、承認を待っている申請の数を足す
          */
         AdminOrganizationRead: {
             /** Name */
@@ -1469,6 +1920,10 @@ export interface components {
             parent_organization: components["schemas"]["OrganizationSummary"] | null;
             /** User Count */
             user_count: number;
+            /** Request Count */
+            request_count: number;
+            /** Ai Enabled */
+            ai_enabled: boolean;
         };
         /**
          * AdminPendingCounts
@@ -1479,6 +1934,17 @@ export interface components {
             unanswered_feedbacks: number;
             /** Unresolved Error Reports */
             unresolved_error_reports: number;
+            /** Organization Requests */
+            organization_requests: number;
+        };
+        /** AiBillingRead */
+        AiBillingRead: {
+            /** Accepts Subscription */
+            accepts_subscription: boolean;
+            price: components["schemas"]["AiPriceRead"];
+            plan: components["schemas"]["AiPlanRead"] | null;
+            /** Invoices */
+            invoices: components["schemas"]["AiInvoiceRead"][];
         };
         /**
          * AiCommentRead
@@ -1497,11 +1963,205 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * AiCommentStateRead
+         * @description AI コメントの進み具合。
+         */
+        AiCommentStateRead: {
+            status: components["schemas"]["AiJobStatus"] | null;
+            /** Can Request */
+            can_request: boolean;
+            funding: components["schemas"]["AiFunding"] | null;
+            /** Free Remaining */
+            free_remaining: number;
+            /** Raises To Usd */
+            raises_to_usd: number | null;
+            /** Limit Reached */
+            limit_reached: boolean;
+        };
         /** AiCommentWrite */
         AiCommentWrite: {
             /** Body */
             body: string;
         };
+        /**
+         * AiFunding
+         * @description AI の利用の費用を、何でまかなうか。
+         * @enum {string}
+         */
+        AiFunding: "complimentary" | "free" | "organization" | "subscription";
+        /** AiInvoiceRead */
+        AiInvoiceRead: {
+            /** Month */
+            month: string;
+            /** User Count */
+            user_count: number;
+            /** Uses */
+            uses: number;
+            /** Total Usd */
+            total_usd: number;
+        };
+        /**
+         * AiJobStatus
+         * @enum {string}
+         */
+        AiJobStatus: "pending" | "running" | "done" | "failed";
+        /**
+         * AiPlanRead
+         * @description 今月のサブスク。額はドル。
+         */
+        AiPlanRead: {
+            /** Month */
+            month: string;
+            /** User Count */
+            user_count: number;
+            /** Uses */
+            uses: number;
+            /** Max Usd */
+            max_usd: number;
+            /** Total Usd */
+            total_usd: number;
+            /** Is Ending */
+            is_ending: boolean;
+        };
+        /**
+         * AiPriceRead
+         * @description 料金。額はドル。
+         */
+        AiPriceRead: {
+            /**
+             * Free Uses
+             * @default 10
+             */
+            free_uses: number;
+            /**
+             * Tiers
+             * @default [
+             *       {
+             *         "max_uses": 15,
+             *         "monthly_usd": 1
+             *       },
+             *       {
+             *         "max_uses": 30,
+             *         "monthly_usd": 2
+             *       },
+             *       {
+             *         "max_uses": 60,
+             *         "monthly_usd": 3
+             *       },
+             *       {
+             *         "max_uses": 100,
+             *         "monthly_usd": 4
+             *       },
+             *       {
+             *         "monthly_usd": 5
+             *       }
+             *     ]
+             */
+            tiers: components["schemas"]["AiPriceTierRead"][];
+            /**
+             * Max Comments Per Day
+             * @default 10
+             */
+            max_comments_per_day: number;
+        };
+        /** AiPriceTierRead */
+        AiPriceTierRead: {
+            /** Max Uses */
+            max_uses: number | null;
+            /** Monthly Usd */
+            monthly_usd: number;
+        };
+        /**
+         * AiSettingRead
+         * @description AI の利用(こちらの費用で Claude に書かせるもの)の、本人の状態。
+         */
+        AiSettingRead: {
+            /** Consented */
+            consented: boolean;
+            /** Complimentary */
+            complimentary: boolean;
+            /** Free Limit */
+            free_limit: number;
+            /** Free Remaining */
+            free_remaining: number;
+            /** Organization Subscribes */
+            organization_subscribes: boolean;
+            billing: components["schemas"]["AiBillingRead"];
+        };
+        /** AiSettingWrite */
+        AiSettingWrite: {
+            /** Consented */
+            consented: boolean;
+        };
+        /**
+         * AiSubscriptionWrite
+         * @description 申し込む・上限を変える・解約を取り消す。
+         */
+        AiSubscriptionWrite: {
+            /** Max Usd */
+            max_usd: number;
+        };
+        /** AiUsageByUser */
+        AiUsageByUser: {
+            /** Calls */
+            calls: number;
+            /** Failed Calls */
+            failed_calls: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** User Id */
+            user_id: number | null;
+            /** User Name */
+            user_name: string | null;
+            /** Game Comments */
+            game_comments: number;
+            /** Today Menus */
+            today_menus: number;
+        };
+        /** AiUsageMonth */
+        AiUsageMonth: {
+            /** Calls */
+            calls: number;
+            /** Failed Calls */
+            failed_calls: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Month */
+            month: string;
+        };
+        /**
+         * AiUsageReport
+         * @description Claude API の費用。月ごとの合計(新しい順)と、month の利用者ごとの内訳(多い順)。
+         */
+        AiUsageReport: {
+            /** Month */
+            month: string;
+            /** Months */
+            months: components["schemas"]["AiUsageMonth"][];
+            /** Users */
+            users: components["schemas"]["AiUsageByUser"][];
+            /** Invoices */
+            invoices: components["schemas"]["AdminAiInvoiceRead"][];
+        };
+        /**
+         * AnalysisCondition
+         * @description 統計で並べて比べる、ゲームの状況。値は games の列の名前。
+         * @enum {string}
+         */
+        AnalysisCondition: "place" | "venue" | "weather" | "wind_speed" | "wind_direction";
         /** AnnouncementRead */
         AnnouncementRead: {
             /** Id */
@@ -1519,6 +2179,32 @@ export interface components {
          * @enum {string}
          */
         ArrowColor: "white" | "black" | "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink";
+        /**
+         * ArrowGroup
+         * @description 弓・距離・的ごとの、矢の集まり方。位置と幅は的の実寸の cm。
+         */
+        ArrowGroup: {
+            /** Bow Type */
+            bow_type: string | null;
+            /** Distance M */
+            distance_m: number;
+            /** Target Type */
+            target_type: string;
+            /** Arrow Count */
+            arrow_count: number;
+            /** Average Score */
+            average_score: number;
+            /** Positioned Count */
+            positioned_count: number;
+            /** Center X Cm */
+            center_x_cm: number | null;
+            /** Center Y Cm */
+            center_y_cm: number | null;
+            /** Spread Cm */
+            spread_cm: number | null;
+            /** Is Off Center */
+            is_off_center: boolean | null;
+        };
         /** Body_import_export_file_api_v1_import_post */
         Body_import_export_file_api_v1_import_post: {
             source: components["schemas"]["ImportSource"];
@@ -1538,6 +2224,21 @@ export interface components {
         CommentWrite: {
             /** Body */
             body: string;
+        };
+        /**
+         * ConditionScore
+         * @description 状況ごとの、矢一本の平均。書いていないゲームは入らない。
+         */
+        ConditionScore: {
+            condition: components["schemas"]["AnalysisCondition"];
+            /** Value */
+            value: string;
+            /** Game Count */
+            game_count: number;
+            /** Arrow Count */
+            arrow_count: number;
+            /** Average Score */
+            average_score: number;
         };
         /** DiaryCreate */
         DiaryCreate: {
@@ -1624,6 +2325,18 @@ export interface components {
              * Format: date
              */
             recorded_at: string;
+        };
+        /**
+         * EndOrderScore
+         * @description ラウンドの何エンド目かごとの、矢一本の平均。
+         */
+        EndOrderScore: {
+            /** Number */
+            number: number;
+            /** Arrow Count */
+            arrow_count: number;
+            /** Average Score */
+            average_score: number;
         };
         /** EndPhotoRead */
         EndPhotoRead: {
@@ -1736,6 +2449,22 @@ export interface components {
              */
             points: components["schemas"]["PointSheetWrite"][];
         };
+        /**
+         * EndSteadiness
+         * @description 一エンドの合計の、いつもの幅。矢の数が揃ったエンドだけを、矢の数ごとに数える。
+         */
+        EndSteadiness: {
+            /** End Size */
+            end_size: number;
+            /** End Count */
+            end_count: number;
+            /** Average */
+            average: number;
+            /** Lower */
+            lower: number;
+            /** Upper */
+            upper: number;
+        };
         /** EndUpdate */
         EndUpdate: {
             /** Number */
@@ -1820,6 +2549,15 @@ export interface components {
             /** Reply */
             reply: string;
         };
+        /** FinancesRead */
+        FinancesRead: {
+            /** Months */
+            months: components["schemas"]["MonthlyFinanceRead"][];
+            /** Accepts Tips */
+            accepts_tips: boolean;
+            /** My Tip Usd */
+            my_tip_usd: number;
+        };
         /** GameCommentRead */
         GameCommentRead: {
             /** Body */
@@ -1877,6 +2615,12 @@ export interface components {
             /** Nock Color */
             nock_color?: string | null;
             fletch_color?: components["schemas"]["ArrowColor"] | null;
+            /** Place */
+            place?: string | null;
+            venue?: components["schemas"]["Venue"] | null;
+            weather?: components["schemas"]["Weather"] | null;
+            wind_speed?: components["schemas"]["WindSpeed"] | null;
+            wind_direction?: components["schemas"]["WindDirection"] | null;
         };
         /**
          * GameKindOptions
@@ -1895,6 +2639,16 @@ export interface components {
             round_sizes: number[];
             /** Game Sizes */
             game_sizes: number[];
+            /** Places */
+            places: string[];
+            /** Venues */
+            venues: components["schemas"]["Venue"][];
+            /** Weathers */
+            weathers: components["schemas"]["Weather"][];
+            /** Wind Speeds */
+            wind_speeds: components["schemas"]["WindSpeed"][];
+            /** Wind Directions */
+            wind_directions: components["schemas"]["WindDirection"][];
         };
         /** GameRead */
         GameRead: {
@@ -1922,6 +2676,12 @@ export interface components {
             /** Nock Color */
             nock_color: string | null;
             fletch_color: components["schemas"]["ArrowColor"] | null;
+            /** Place */
+            place: string | null;
+            venue: components["schemas"]["Venue"] | null;
+            weather: components["schemas"]["Weather"] | null;
+            wind_speed: components["schemas"]["WindSpeed"] | null;
+            wind_direction: components["schemas"]["WindDirection"] | null;
             /** User Id */
             user_id: number;
             /** Id */
@@ -1971,6 +2731,12 @@ export interface components {
             /** Nock Color */
             nock_color: string | null;
             fletch_color: components["schemas"]["ArrowColor"] | null;
+            /** Place */
+            place: string | null;
+            venue: components["schemas"]["Venue"] | null;
+            weather: components["schemas"]["Weather"] | null;
+            wind_speed: components["schemas"]["WindSpeed"] | null;
+            wind_direction: components["schemas"]["WindDirection"] | null;
             /** Match Id */
             match_id: string | null;
             /** Comment */
@@ -2005,6 +2771,12 @@ export interface components {
             /** Nock Color */
             nock_color?: string | null;
             fletch_color?: components["schemas"]["ArrowColor"] | null;
+            /** Place */
+            place?: string | null;
+            venue?: components["schemas"]["Venue"] | null;
+            weather?: components["schemas"]["Weather"] | null;
+            wind_speed?: components["schemas"]["WindSpeed"] | null;
+            wind_direction?: components["schemas"]["WindDirection"] | null;
             /** Id */
             id?: number | null;
             /** Client Key */
@@ -2018,6 +2790,11 @@ export interface components {
              * @default []
              */
             rounds: components["schemas"]["RoundSheetWrite"][];
+            /**
+             * Finished
+             * @default false
+             */
+            finished: boolean;
         };
         /** GameUpdate */
         GameUpdate: {
@@ -2033,6 +2810,12 @@ export interface components {
             all_in?: boolean | null;
             /** Backfilled */
             backfilled?: boolean | null;
+            /** Place */
+            place?: string | null;
+            venue?: components["schemas"]["Venue"] | null;
+            weather?: components["schemas"]["Weather"] | null;
+            wind_speed?: components["schemas"]["WindSpeed"] | null;
+            wind_direction?: components["schemas"]["WindDirection"] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2205,20 +2988,65 @@ export interface components {
             name: string;
             /** Nickname */
             nickname: string | null;
-            /** Organization Id */
-            organization_id: number | null;
             /** Region Id */
             region_id: number | null;
             /** Id */
             id: number;
             /** Sub */
             sub: string | null;
+            /** Organization Id */
+            organization_id: number | null;
             /** Is Admin */
             is_admin: boolean;
             profile_visibility: components["schemas"]["Visibility"];
             ranking_visibility: components["schemas"]["Visibility"];
             score_visibility: components["schemas"]["Visibility"];
             diary_visibility: components["schemas"]["Visibility"];
+        };
+        /** MonthlyCostWrite */
+        MonthlyCostWrite: {
+            /** Aws Usd */
+            aws_usd: number | string;
+            /** Fee Usd */
+            fee_usd: number | string;
+            /** Maintenance Usd */
+            maintenance_usd: number | string;
+        };
+        /**
+         * MonthlyFinanceRead
+         * @description 一か月の収支(ドル)。
+         */
+        MonthlyFinanceRead: {
+            /** Month */
+            month: string;
+            /** Subscription Usd */
+            subscription_usd: number;
+            /** Tip Usd */
+            tip_usd: number;
+            /** Ai Usd */
+            ai_usd: number;
+            /** Aws Usd */
+            aws_usd: number;
+            /** Fee Usd */
+            fee_usd: number;
+            /** Maintenance Usd */
+            maintenance_usd: number;
+            /** Balance Usd */
+            balance_usd: number;
+        };
+        /** MyOrganizationRead */
+        MyOrganizationRead: {
+            organization: components["schemas"]["OrganizationSummary"] | null;
+            /** Is Manager */
+            is_manager: boolean;
+            requested_organization: components["schemas"]["OrganizationSummary"] | null;
+            /** Pending Requests */
+            pending_requests: number;
+        };
+        /** MyOrganizationWrite */
+        MyOrganizationWrite: {
+            /** Name */
+            name: string | null;
         };
         /** OrganizationCreate */
         OrganizationCreate: {
@@ -2234,6 +3062,32 @@ export interface components {
             location?: string | null;
             /** Parent Organization Id */
             parent_organization_id?: number | null;
+        };
+        /** OrganizationMemberRead */
+        OrganizationMemberRead: {
+            /** User Id */
+            user_id: number;
+            /** User Name */
+            user_name: string;
+            /** User Nickname */
+            user_nickname: string | null;
+            /** Is Manager */
+            is_manager: boolean;
+        };
+        /** OrganizationMemberUpdate */
+        OrganizationMemberUpdate: {
+            /** Is Manager */
+            is_manager: boolean;
+        };
+        /**
+         * OrganizationMembersRead
+         * @description 組織を管理する人が見る、承認を待っている申請とメンバー。
+         */
+        OrganizationMembersRead: {
+            /** Requests */
+            requests: components["schemas"]["OrganizationRequestRead"][];
+            /** Members */
+            members: components["schemas"]["OrganizationMemberRead"][];
         };
         /** OrganizationRead */
         OrganizationRead: {
@@ -2252,6 +3106,22 @@ export interface components {
             /** Id */
             id: number;
             parent_organization: components["schemas"]["OrganizationSummary"] | null;
+        };
+        /** OrganizationRequestRead */
+        OrganizationRequestRead: {
+            /** Id */
+            id: number;
+            /** User Id */
+            user_id: number;
+            /** User Name */
+            user_name: string;
+            /** User Nickname */
+            user_nickname: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** OrganizationSummary */
         OrganizationSummary: {
@@ -2277,6 +3147,8 @@ export interface components {
             location?: string | null;
             /** Parent Organization Id */
             parent_organization_id?: number | null;
+            /** Ai Enabled */
+            ai_enabled?: boolean | null;
         };
         /**
          * PhotoAnalysisWrite
@@ -2409,6 +3281,66 @@ export interface components {
             shot_at?: string | null;
         };
         /**
+         * PracticeGoalRead
+         * @description 週の射数の目標と、今どこまで来たか。
+         */
+        PracticeGoalRead: {
+            /** Weekly Arrows */
+            weekly_arrows: number | null;
+            week: components["schemas"]["PracticePeriod"];
+            month: components["schemas"]["PracticePeriod"];
+            /** Streak Weeks */
+            streak_weeks: number;
+            /** Best Streak Weeks */
+            best_streak_weeks: number;
+            /** Achieved Weeks */
+            achieved_weeks: number;
+            /** Recent Weeks */
+            recent_weeks: components["schemas"]["PracticeWeek"][];
+        };
+        /** PracticeGoalWrite */
+        PracticeGoalWrite: {
+            /** Weekly Arrows */
+            weekly_arrows: number | null;
+        };
+        /**
+         * PracticePeriod
+         * @description 今週・今月の射数と目標。start・end は両端を含む。
+         */
+        PracticePeriod: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Arrows */
+            arrows: number;
+            /** Goal */
+            goal: number | null;
+        };
+        /**
+         * PracticeWeek
+         * @description 週(月曜から)の射数と、その週に効いていた目標。
+         */
+        PracticeWeek: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Arrows */
+            arrows: number;
+            /** Goal */
+            goal: number | null;
+            /** Achieved */
+            achieved: boolean;
+        };
+        /**
          * PublicUserRead
          * @description 他人に見せる利用者。Cognito の sub・公開範囲・管理者かどうかは載せない。
          */
@@ -2468,6 +3400,16 @@ export interface components {
             distance_m: number;
             /** Target Type */
             target_type: string;
+        };
+        /**
+         * RoundHalves
+         * @description ラウンドの前半と後半の、矢一本の平均。エンド数が奇数なら真ん中のエンドは除く。
+         */
+        RoundHalves: {
+            /** First */
+            first: number;
+            /** Second */
+            second: number;
         };
         /** RoundRead */
         RoundRead: {
@@ -2582,6 +3524,35 @@ export interface components {
             target_type?: string | null;
         };
         /**
+         * ScoreAnalysis
+         * @description 改善のための分析。手法の説明は docs/analysis-methods.md。
+         */
+        ScoreAnalysis: {
+            /** Arrow Count */
+            arrow_count: number;
+            /** Distribution */
+            distribution: components["schemas"]["ScoreCount"][];
+            /** Groups */
+            groups: components["schemas"]["ArrowGroup"][];
+            /** Steadiness */
+            steadiness: components["schemas"]["EndSteadiness"][];
+            /** By End */
+            by_end: components["schemas"]["EndOrderScore"][];
+            halves: components["schemas"]["RoundHalves"] | null;
+            /** Conditions */
+            conditions: components["schemas"]["ConditionScore"][];
+        };
+        /**
+         * ScoreCount
+         * @description 点ごとの矢の数。
+         */
+        ScoreCount: {
+            /** Score */
+            score: number;
+            /** Count */
+            count: number;
+        };
+        /**
          * ScoreStatistics
          * @description Min/max/average/median over a set of scores within a period.
          */
@@ -2622,14 +3593,103 @@ export interface components {
             /** Rounds */
             rounds: components["schemas"]["RoundSheetRead"][];
         };
+        /** SightMarkRead */
+        SightMarkRead: {
+            /** Id */
+            id: number;
+            /** Bow Type */
+            bow_type: string;
+            /** Distance M */
+            distance_m: number;
+            /** Value */
+            value: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Recorded On
+             * Format: date
+             */
+            recorded_on: string;
+        };
+        /**
+         * SightMarkWrite
+         * @description 目盛り帳に書く一行。同じ弓・距離・日の行があれば上書きする。
+         */
+        SightMarkWrite: {
+            /** Bow Type */
+            bow_type: string;
+            /** Distance M */
+            distance_m: number;
+            /** Value */
+            value: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Recorded On
+             * Format: date
+             */
+            recorded_on: string;
+        };
+        /** TipWrite */
+        TipWrite: {
+            /** Amount Usd */
+            amount_usd: number;
+        };
+        /**
+         * TodayMenuRead
+         * @description AI が書いた、その日の練習の目標・注意点。author は書いたトークンの名前。
+         */
+        TodayMenuRead: {
+            /**
+             * Menu Date
+             * Format: date
+             */
+            menu_date: string;
+            /** Body */
+            body: string;
+            /** Author */
+            author: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * TodayMenuStateRead
+         * @description 今日のメニューと、画面から頼んだ分の進み具合。
+         */
+        TodayMenuStateRead: {
+            /**
+             * Menu Date
+             * Format: date
+             */
+            menu_date: string;
+            menu: components["schemas"]["TodayMenuRead"] | null;
+            status: components["schemas"]["AiJobStatus"] | null;
+            /** Can Request */
+            can_request: boolean;
+            /** Needs Consent */
+            needs_consent: boolean;
+            funding: components["schemas"]["AiFunding"] | null;
+            /** Free Remaining */
+            free_remaining: number;
+            /** Raises To Usd */
+            raises_to_usd: number | null;
+            /** Limit Reached */
+            limit_reached: boolean;
+        };
+        /** TodayMenuWrite */
+        TodayMenuWrite: {
+            /** Body */
+            body: string;
+        };
         /** UserCreate */
         UserCreate: {
             /** Name */
             name: string;
             /** Nickname */
             nickname?: string | null;
-            /** Organization Id */
-            organization_id?: number | null;
             /** Region Id */
             region_id?: number | null;
         };
@@ -2678,8 +3738,6 @@ export interface components {
             name?: string | null;
             /** Nickname */
             nickname?: string | null;
-            /** Organization Id */
-            organization_id?: number | null;
             /** Region Id */
             region_id?: number | null;
             profile_visibility?: components["schemas"]["Visibility"] | null;
@@ -2697,11 +3755,32 @@ export interface components {
             type: string;
         };
         /**
+         * Venue
+         * @enum {string}
+         */
+        Venue: "outdoor" | "indoor";
+        /**
          * Visibility
          * @description プロフィール・ランキング・スコア・日記を、本人のほかにだれへ見せるか。既定は private。
          * @enum {string}
          */
         Visibility: "private" | "organization" | "public";
+        /**
+         * Weather
+         * @enum {string}
+         */
+        Weather: "sunny" | "cloudy" | "rain" | "snow";
+        /**
+         * WindDirection
+         * @description 風の来る方。的に向かって立つ射手から見る。
+         * @enum {string}
+         */
+        WindDirection: "head" | "tail" | "left" | "right" | "shifting";
+        /**
+         * WindSpeed
+         * @enum {string}
+         */
+        WindSpeed: "calm" | "light" | "moderate" | "strong";
     };
     responses: never;
     parameters: never;
@@ -2959,6 +4038,456 @@ export interface operations {
             };
         };
     };
+    get_my_ai_setting_api_v1_users_me_ai_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingRead"];
+                };
+            };
+        };
+    };
+    save_my_ai_setting_api_v1_users_me_ai_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_my_ai_subscription_api_v1_users_me_ai_subscription_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSubscriptionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_my_ai_subscription_api_v1_users_me_ai_subscription_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingRead"];
+                };
+            };
+        };
+    };
+    get_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiBillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSubscriptionWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiBillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_organization_ai_subscription_api_v1_organizations__organization_id__ai_subscription_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiBillingRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ai_usage_api_v1_admin_ai_usage_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiUsageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_organization_api_v1_users_me_organization_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyOrganizationRead"];
+                };
+            };
+        };
+    };
+    choose_my_organization_api_v1_users_me_organization_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyOrganizationWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyOrganizationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_organization_members_api_v1_organizations__organization_id__members_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_organization_request_api_v1_organizations__organization_id__requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_organization_request_api_v1_organizations__organization_id__requests__request_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_organization_member_api_v1_organizations__organization_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_organization_member_api_v1_organizations__organization_id__members__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationMemberUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationMembersRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_organizations_api_v1_organizations_get: {
         parameters: {
             query?: {
@@ -3043,39 +4572,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationSummary"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    find_or_create_organization_api_v1_organizations_find_or_create_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrganizationCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrganizationRead"];
                 };
             };
             /** @description Validation Error */
@@ -3257,6 +4753,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": number[];
+                };
+            };
+        };
+    };
+    list_recent_places_api_v1_games_places_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
                 };
             };
         };
@@ -4843,6 +6359,68 @@ export interface operations {
             };
         };
     };
+    get_game_ai_comment_state_api_v1_games__game_id__ai_comment_state_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiCommentStateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_game_ai_comment_api_v1_games__game_id__ai_comment_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiCommentStateRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     import_export_file_api_v1_import_post: {
         parameters: {
             query?: never;
@@ -4916,6 +6494,49 @@ export interface operations {
             };
         };
     };
+    get_score_analysis_api_v1_statistics_analysis_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                end?: string | null;
+                bow_type?: string | null;
+                distance_m?: number | null;
+                target_type?: string | null;
+                end_size?: number | null;
+                round_size?: number | null;
+                game_size?: number | null;
+                place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreAnalysis"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_round_scores_api_v1_statistics_rounds_get: {
         parameters: {
             query?: {
@@ -4927,6 +6548,11 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;
@@ -4965,6 +6591,11 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;
@@ -5003,6 +6634,11 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;
@@ -5041,6 +6677,11 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;
@@ -5079,6 +6720,11 @@ export interface operations {
                 end_size?: number | null;
                 round_size?: number | null;
                 game_size?: number | null;
+                place?: string | null;
+                venue?: components["schemas"]["Venue"] | null;
+                weather?: components["schemas"]["Weather"] | null;
+                wind_speed?: components["schemas"]["WindSpeed"] | null;
+                wind_direction?: components["schemas"]["WindDirection"] | null;
             };
             header?: never;
             path?: never;
@@ -5093,6 +6739,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScoreStatistics"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_finances_api_v1_finances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancesRead"];
+                };
+            };
+        };
+    };
+    save_monthly_cost_api_v1_admin_finances__month__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonthlyCostWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancesRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_my_tip_api_v1_users_me_tips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TipWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancesRead"];
                 };
             };
             /** @description Validation Error */
@@ -5506,6 +7240,246 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DiaryRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_practice_goal_api_v1_practice_goal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeGoalRead"];
+                };
+            };
+        };
+    };
+    save_practice_goal_api_v1_practice_goal_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PracticeGoalWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeGoalRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_today_menu_api_v1_today_menu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMenuStateRead"];
+                };
+            };
+        };
+    };
+    save_today_menu_api_v1_today_menu_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TodayMenuWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMenuRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_past_menus_api_v1_today_menus_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMenuRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_today_menu_api_v1_today_menu_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMenuStateRead"];
+                };
+            };
+        };
+    };
+    list_sight_marks_api_v1_sight_marks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SightMarkRead"][];
+                };
+            };
+        };
+    };
+    save_sight_mark_api_v1_sight_marks_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SightMarkWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SightMarkRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_sight_mark_api_v1_sight_marks__sight_mark_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sight_mark_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

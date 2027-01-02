@@ -1,4 +1,4 @@
-import type { settings as ja } from "../ja/settings";
+import type { PlanTerms, settings as ja } from "../ja/settings";
 import { terms as t } from "./terms";
 
 export const settings: typeof ja = {
@@ -19,9 +19,105 @@ export const settings: typeof ja = {
     ja: "日本語",
     en: "English",
   },
+  tools: {
+    title: "Equipment",
+    sightMarks: "Sight marks",
+  },
   links: {
     title: "Account",
     profileSettings: `${t.profile} settings`,
+  },
+  ai: {
+    title: "Using AI",
+    description: 'AI writes an "AI comment" automatically when you finish a game, and "Today\'s menu" when you tap its button on the home screen.',
+    sent: "To write them, we send your game records (scores, arrow positions, place, weather and so on), comments, diary entries, practice goals, and the comments and menus AI wrote before to Anthropic, PBC (United States), which provides the AI Claude. We do not send your name or email address, but anything you wrote in comments and diary entries is sent as it is.",
+    consented: "You have agreed to this. If you withdraw, nothing more is sent and AI stops writing.",
+    complimentary: "Free for you, with no monthly count.",
+    free: (limit: number, remaining: number) =>
+      `Free up to ${limit} times a month (${remaining} left this month). Each one counts as 1, and it does not count when AI could not write it.`,
+    organizationPays: "After the free uses, your organization's subscription covers you.",
+    consent: "Agree and use AI",
+    withdraw: "Withdraw consent",
+    funding: {
+      free: (remaining: number) => `Free (${remaining} left this month)`,
+      organization: "Uses your organization's subscription",
+      subscription: "Uses your subscription",
+      raises: (price: string) => `From the next use, this month becomes ${price}`,
+      limitReached: "You have used all the AI you can use this month. It becomes available again on the 1st.",
+      openSettings: `Review in ${t.settings}`,
+    },
+    plan: {
+      title: {
+        user: "AI subscription",
+        organization: "AI subscription (paid by the organization)",
+      },
+      lead: {
+        user: (lowest: string, highest: string) =>
+          `Keep using AI after the free uses. The monthly price depends on how many times you use it: from ${lowest}, and never more than ${highest}.`,
+        organization: (lowest: string, highest: string) =>
+          `Members can keep using AI after their free uses. The monthly price depends on how many times each person used it: from ${lowest}, and never more than ${highest} a person.`,
+      },
+      open: (lowest: string) => `Subscribe from ${lowest} a month`,
+      subscribe: "Subscribe",
+      choose: {
+        user: "Choose your monthly limit. The price set by your number of uses never goes above it.",
+        organization: "Choose the monthly limit for each person. The price set by their number of uses never goes above it.",
+      },
+      tier: (maxUses: number | null) => (maxUses === null ? "No monthly count" : `Up to ${maxUses} uses a month`),
+      monthly: (price: string) => `${price} a month`,
+      terms: {
+        user: ({ lowest, freeUses, commentsPerDay }: PlanTerms) => [
+          `The ${freeUses} free uses are included in the count. A month without any use costs ${lowest}.`,
+          `The use that would raise the price never runs automatically. We show the new price next to the button instead. It goes back to ${lowest} the next month.`,
+          "When you reach your limit, it stops until the next month. You can change the limit at any time.",
+          `You can use up to ${commentsPerDay} AI comments and 1 Today's menu a day.`,
+          "A month runs from the 1st to the last day in Japan time. The price is the same if you start partway through.",
+          "You can cancel at any time and keep using it until the end of that month.",
+        ],
+        organization: ({ freeUses, commentsPerDay }: PlanTerms) => [
+          `We add up the price of each person who used the organization's share after their ${freeUses} free uses. A month nobody uses is free.`,
+          `Each person's ${freeUses} free uses are included in the count.`,
+          "A person who reaches the limit stops until the next month. You can change the limit at any time.",
+          `Each person can use up to ${commentsPerDay} AI comments and 1 Today's menu a day.`,
+          "We do not show who used it how many times.",
+          "A month runs from the 1st to the last day in Japan time. The price is the same if you start partway through.",
+          "You can cancel at any time and keep using it until the end of that month.",
+        ],
+      },
+      total: (month: string) => `Expected bill for ${month}`,
+      users: "People who used it this month",
+      userCount: (n: number) => `${n} ${n === 1 ? "person" : "people"}`,
+      uses: "Uses this month",
+      useCount: (n: number) => `${n} ${n === 1 ? "use" : "uses"}`,
+      limit: {
+        user: "Monthly limit",
+        organization: "Monthly limit per person",
+      },
+      ending: (month: string) => `Canceled. You can use it until the end of ${month}.`,
+      changeLimit: "Change the monthly limit",
+      resume: "Keep the subscription",
+      cancel: "Cancel the subscription",
+      cancelConfirm: (month: string) =>
+        `The subscription ends at the end of ${month}. You can use it until then, and ${month} will be billed.`,
+      invoices: "Past bills",
+    },
+  },
+  twoFactor: {
+    title: "Two-factor authentication",
+    description: "When you sign in, asks for a 6-digit code from an authenticator app (Google Authenticator, 1Password and so on) in addition to your password.",
+    enabled: "Two-factor authentication is on.",
+    setUp: "Set up two-factor authentication",
+    scan: "Scan the QR code with your authenticator app and enter the 6-digit code it shows.",
+    qrAlt: "QR code to scan with an authenticator app",
+    openApp: "Open in an authenticator app on this device",
+    secret: "Key to enter in the app if you cannot scan",
+    code: "6-digit code",
+    verify: "Turn on",
+    wrongCode: "The code is wrong. Enter the code your app shows now.",
+    lostNote: "If you lose the authenticator app, you cannot sign in. Before changing devices, turn this off or move the app first.",
+    disable: "Turn off",
+    disableTitle: "Turn off two-factor authentication",
+    disableConfirm: "You will be asked only for your password when you sign in.",
   },
   deleteAccount: {
     title: "Delete account",
@@ -33,7 +129,7 @@ export const settings: typeof ja = {
   },
   accessTokens: {
     title: "AI tokens",
-    description: `Issue a token that lets an AI such as Claude or ChatGPT read your ${t.record.toLowerCase()}s (${t.game.toLowerCase()}s, ${t.round.toLowerCase()}s, ${t.end.toLowerCase()}s, arrows, ${t.comment.toLowerCase()}s, ${t.diary.toLowerCase()} and ${t.statistics.toLowerCase()}). A token can only read your own ${t.record.toLowerCase()}s and write the "AI comment" on a ${t.score.toLowerCase()}; it cannot change your ${t.record.toLowerCase()}s, see other people's data or change settings.`,
+    description: `Issue a token that lets an AI such as Claude or ChatGPT read your ${t.record.toLowerCase()}s (${t.game.toLowerCase()}s, ${t.round.toLowerCase()}s, ${t.end.toLowerCase()}s, arrows, ${t.comment.toLowerCase()}s, ${t.diary.toLowerCase()} and ${t.statistics.toLowerCase()}). A token can only read your own ${t.record.toLowerCase()}s, write the "AI comment" on a ${t.score.toLowerCase()} and "Today's menu" on the home screen, and import ${t.diary.toLowerCase()} entries; it cannot change your ${t.record.toLowerCase()}s, see other people's data or change settings.`,
     name: "Name",
     nameHint: "A name to tell where you gave the token.",
     defaultName: "Claude Code",

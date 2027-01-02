@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.crud import organization_member as member_crud
 from app.crud import support as support_crud
 from app.crud import user as user_crud
 from app.db import ErrorReport, Feedback, User
@@ -171,4 +172,5 @@ def get_pending_counts(
     return AdminPendingCounts(
         unanswered_feedbacks=support_crud.count_unanswered_feedbacks(s),
         unresolved_error_reports=support_crud.count_unresolved_error_reports(s),
+        organization_requests=member_crud.count_requests(s),
     )

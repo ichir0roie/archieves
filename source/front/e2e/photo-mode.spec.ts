@@ -98,6 +98,26 @@ function analysisSaved(page: Page) {
   return page.waitForResponse((r) => r.request().method() === "PUT" && PHOTO_ANALYSIS.test(r.url()));
 }
 
+/** 的を手で合わせる 4 つの丸が十字線の端に乗っているのを確かめ、丸の位置(上・右・下・左)を返す */
+async function expectHandlesOnCrosshair(page: Page): Promise<number[][]> {
+  const { ends, handles } = await page.locator(".PhotoAlignment svg").evaluate((svg) => ({
+    // 縦(上・下)・横(左・右)の順に描いてある
+    ends: [...(svg.querySelector(".alignment-crosshair")?.getAttribute("d") ?? "").matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(
+      (match) => [Number(match[1]), Number(match[2])],
+    ),
+    handles: [...svg.querySelectorAll("circle.alignment-handle")].map((circle) => [
+      Number(circle.getAttribute("cx")),
+      Number(circle.getAttribute("cy")),
+    ]),
+  }));
+  expect(ends).toHaveLength(4);
+  const [top, bottom, left, right] = ends;
+  [top, right, bottom, left].forEach(([x, y], i) => {
+    expect(Math.hypot(handles[i][0] - x, handles[i][1] - y)).toBeLessThan(0.2);
+  });
+  return handles;
+}
+
 /** カメラの入力。撮ったあとに入力の部品が替わっても受け取れるよう、記入画面の枠に一つだけ置く */
 function camera(page: Page) {
   return page.locator("input.PhotoCameraInput");
@@ -170,12 +190,17 @@ test("the arrows are entered on the target right after the photo, fixed there an
   await page.locator(".TargetAlignButton").click();
   const handles = page.locator(".PhotoAlignment svg circle.alignment-handle");
   await expect(handles).toHaveCount(4);
+  const before = await expectHandlesOnCrosshair(page);
   const handle = await handles.first().boundingBox();
   if (!handle) throw new Error("alignment handle not laid out");
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 - 10, { steps: 4 });
   await page.mouse.up();
+  // 動かした点だけが動き、ほかの三点は残る
+  const after = await expectHandlesOnCrosshair(page);
+  expect(after[0][1]).toBeCloseTo(before[0][1] - 10, 0);
+  expect(after.slice(1)).toEqual(before.slice(1));
   // 端末の元の写真をブラウザで処理し直す(送るのは終了したあと)
   await page.locator(".PhotoAlignmentSave").click();
   await expect(page.locator(".PhotoAlignment")).toHaveCount(0, { timeout: PROCESS_TIMEOUT });
@@ -221,6 +246,27 @@ test("the arrows are entered on the target right after the photo, fixed there an
   await expect(page.locator(".PhotoPhaseBadge")).toHaveText("補正");
   await expect(page.locator(".TargetPhotoThumb")).toBeVisible({ timeout: ROUTE_TIMEOUT });
   await expect(recordedArrows(page)).toHaveCount(6);
+});
+
+test("the score view links to the photos even when it opened before the first photo was accepted", async ({ page }) => {
+  await startPhotoGame(page);
+  await takePhoto(page);
+  await expect(page.locator(".TargetCircleInput .TargetFace")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  await shootSpread(page, ["10", "9", "8", "7", "6", "5"]);
+
+  // 遅い端末・電波で、写真の受け付けがスコアの画面の読み込みより後になるのを再現する
+  let accept = () => {};
+  const opened = new Promise<void>((resolve) => (accept = resolve));
+  await page.route(PHOTO_START, async (route) => {
+    await opened;
+    await route.continue();
+  });
+  await finishSheet(page);
+  await expect(page.locator(".GameSummary")).toBeVisible();
+  await expect(page.locator(".GamePhotosLink")).toHaveCount(0);
+
+  accept();
+  await expect(page.locator(".GamePhotosLink")).toBeVisible();
 });
 
 test("shooting moves on to the next end with the camera and highlights finish after the last end's photo", async ({

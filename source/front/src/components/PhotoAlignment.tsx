@@ -6,16 +6,10 @@ import { zoneRadiusRatio } from "@/lib/score/scoreFunctions";
 import {
   applyHomography,
   defaultAlignment,
-  handlesOf,
-  isUsableShape,
-  middleOf,
-  moveMiddle,
-  shapeFromPoints,
-  shapeHomography,
-  shapeToPoints,
-  stretchShape,
-  translateShape,
-  type AlignmentShape,
+  handlesFromPoints,
+  handlesHomography,
+  handlesToPoints,
+  moveHandles,
   type Point,
 } from "@/lib/photo/alignment";
 import { useT } from "@/lib/text";
@@ -42,29 +36,26 @@ const RING_STEPS = 96;
  * 全部の輪を描くと細かすぎて印刷の線と見比べにくい
  */
 const GUIDE_SCORES = [1, 7, 9];
-/** 掴める点のうち、印刷の中心の番号(0〜3 は上・右・下・左) */
-const MIDDLE = 4;
 
 type Rect = { left: number; top: number; width: number; height: number };
 
 type Drag = {
   pointerId: number;
-  /** 掴んだ点(0〜3 は上・右・下・左、MIDDLE は中心)。null なら全体を動かす */
+  /** 掴んだ点(0〜3 は上・右・下・左)。null なら全体を動かす */
   index: number | null;
   fingerX: number;
   fingerY: number;
-  start: AlignmentShape;
+  start: Array<Point>;
 };
 
 /**
- * 写真の的を手で合わせる。元の写真の上に、的の縁(1 点の外)の楕円と、印刷の中心を置き、
- * そこから求めた的の輪を重ねて描く(形の持ち方は lib/photo/alignment.ts の AlignmentShape)。
+ * 写真の的を手で合わせる。元の写真の上に、的の縁(1 点の外)に置く上・右・下・左の 4 点を出し、そこから求めた
+ * 的の輪と十字線を重ねて描く。
  *
- * 1. 点の無い所をなぞると、全体を動かす(十字線の交わる所を印刷の中心へ運ぶ)
- * 2. 上・右・下・左の点を動かすと、その側だけ楕円が伸び縮みする(向かいの点と中心は残る)。中心が残るので、
- *    楕円を縁に合わせるだけで斜めも直る
- * 3. 中心の丸を動かすと、縁の輪はそのままで、内の輪と十字線が寄る
+ * - 点を動かすと、その点だけが動く。ほかの三点は動かさない
+ * - 点の無い所をなぞると、全体を動かす
  *
+ * 縁に置いた点も、縁に沿ってずれていると中の輪がずれる。十字線の交わる所が的の中心に来れば、斜めも合う。
  * 輪が印刷の線に重なったら、保存すると補正し直す。
  */
 export default function PhotoAlignment({ src, initial, onSave, onClose }: Props) {
@@ -73,7 +64,7 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
   const frameRef = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   const [frame, setFrame] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
-  const [shape, setShape] = useState<AlignmentShape | null>(null);
+  const [handles, setHandles] = useState<Array<Point> | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -108,30 +99,19 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
   const toScreen = ([x, y]: Point): Point =>
     rect && natural ? [rect.left + (x / natural.width) * rect.width, rect.top + (y / natural.height) * rect.height] : [0, 0];
 
-  const homography = shape && isUsableShape(shape) ? shapeHomography(shape) : null;
+  const homography = handles && handlesHomography(handles);
   const usable = homography !== null;
-  const handles = shape ? [...handlesOf(shape), middleOf(shape)] : [];
-  const center = handles.length ? toScreen(handles[MIDDLE]) : null;
+  const center = homography ? toScreen(applyHomography(homography, [0.5, 0.5])) : null;
 
-  /** 的の縦と横の直径(縁から縁まで)。射影でも直線のまま写る */
+  /** 的の縦と横の直径(縁から縁まで)。射影でも直線のまま写るので、向かい合う点を結ぶ */
   function crosshairPath(): string {
-    if (!homography) return "";
-    const diameters: Array<[Point, Point]> = [
-      [
-        [0.5, 0],
-        [0.5, 1],
-      ],
-      [
-        [0, 0.5],
-        [1, 0.5],
-      ],
-    ];
-    return diameters
-      .map(([from, to]) => {
-        const [x1, y1] = toScreen(applyHomography(homography, from));
-        const [x2, y2] = toScreen(applyHomography(homography, to));
-        return `M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}`;
-      })
+    if (!handles) return "";
+    const [top, right, bottom, left] = handles.map(toScreen);
+    return [
+      [top, bottom],
+      [left, right],
+    ]
+      .map(([[x1, y1], [x2, y2]]) => `M${x1.toFixed(1)},${y1.toFixed(1)} L${x2.toFixed(1)},${y2.toFixed(1)}`)
       .join(" ");
   }
 
@@ -157,7 +137,7 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
   }
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (!shape || !rect || drag || saving) return;
+    if (!handles || !rect || drag || saving) return;
     const [fx, fy] = fingerPoint(event);
     let nearest: number | null = null;
     let nearestDistance = GRAB_PX;
@@ -175,7 +155,7 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
       index: nearest,
       fingerX: fx,
       fingerY: fy,
-      start: shape,
+      start: handles,
     });
   }
 
@@ -186,14 +166,7 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
       ((fx - drag.fingerX) / rect.width) * natural.width,
       ((fy - drag.fingerY) / rect.height) * natural.height,
     ];
-    if (drag.index === null) {
-      setShape(translateShape(drag.start, delta));
-    } else if (drag.index === MIDDLE) {
-      const [mx, my] = middleOf(drag.start);
-      setShape(moveMiddle(drag.start, [mx + delta[0], my + delta[1]]));
-    } else {
-      setShape(stretchShape(drag.start, drag.index, delta));
-    }
+    setHandles(moveHandles(drag.start, drag.index, delta));
   }
 
   function handlePointerEnd(event: React.PointerEvent<HTMLDivElement>) {
@@ -201,8 +174,8 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
   }
 
   async function save() {
-    if (!shape || !natural || !usable || saving) return;
-    const points = shapeToPoints(shape, natural.width, natural.height);
+    if (!handles || !natural || saving) return;
+    const points = handlesToPoints(handles, natural.width, natural.height);
     if (!points) return;
     setSaving(true);
     setFailed(false);
@@ -211,7 +184,7 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
     if (!ok) setFailed(true);
   }
 
-  const active = drag && drag.index !== null && handles.length ? toScreen(handles[drag.index]) : null;
+  const active = drag && drag.index !== null && handles ? toScreen(handles[drag.index]) : null;
 
   return createPortal(
     <div
@@ -226,7 +199,7 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
             <li key={step}>{step}</li>
           ))}
         </ol>
-        {shape && !usable && <p className="AlignmentInvalid status error">{text.alignInvalid}</p>}
+        {handles && !usable && <p className="AlignmentInvalid status error">{text.alignInvalid}</p>}
         {failed && <p className="status error">{text.alignFailed}</p>}
       </div>
       <div
@@ -246,15 +219,15 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
           onLoad={(event) => {
             const { naturalWidth: width, naturalHeight: height } = event.currentTarget;
             setNatural({ width, height });
-            setShape(
+            setHandles(
               (current) =>
                 current ??
-                (initial && shapeFromPoints(initial, width, height)) ??
-                shapeFromPoints(defaultAlignment(width, height), width, height),
+                (initial && handlesFromPoints(initial, width, height)) ??
+                handlesFromPoints(defaultAlignment(width, height), width, height),
             );
           }}
         />
-        {rect && shape && (
+        {rect && handles && (
           <svg
             className="photo-alignment-overlay"
             width={frame.width}
@@ -272,7 +245,7 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
                 className="alignment-ring"
               />
             ))}
-            {handles.slice(0, MIDDLE).map((point, index) => {
+            {handles.map((point, index) => {
               const [sx, sy] = toScreen(point);
               return (
                 <g key={index}>
@@ -297,8 +270,8 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
                 <circle
                   cx={center[0]}
                   cy={center[1]}
-                  r={drag?.index === MIDDLE ? 7 : 10}
-                  className="alignment-center-handle"
+                  r={10}
+                  className="alignment-center-mark"
                 />
               </g>
             )}

@@ -39,27 +39,16 @@ def test_users_are_not_addressed_by_id_or_sub(
     assert response.status_code in (404, 405)
 
 
-def test_ensure_current_user_with_organization(
+def test_an_organization_cannot_be_claimed_when_registering(
     unregistered_client: TestClient, factories
 ) -> None:
-    organization = factories.OrganizationFactory()
-
+    """所属には承認が要る。登録で名乗っても入らない。"""
     response = unregistered_client.post(
         "/api/v1/users/me/ensure",
-        json={"name": "Kenta", "organization_id": organization.id},
+        json={"name": "Kenta", "organization_id": factories.OrganizationFactory().id},
     )
     assert response.status_code == 200
-    assert response.json()["organization_id"] == organization.id
-
-
-def test_ensure_current_user_with_missing_organization_returns_404(
-    unregistered_client: TestClient,
-) -> None:
-    response = unregistered_client.post(
-        "/api/v1/users/me/ensure",
-        json={"name": "Kenta", "organization_id": 999999999},
-    )
-    assert response.status_code == 404
+    assert response.json()["organization_id"] is None
 
 
 def test_birth_date_from_an_old_client_is_ignored(client: TestClient) -> None:
@@ -87,9 +76,17 @@ def test_update_my_basic_info(client: TestClient, current_user) -> None:
     assert body["nickname"] == "Yu-chan"
 
 
-def test_update_me_with_missing_organization_returns_404(client: TestClient) -> None:
-    response = client.patch("/api/v1/users/me", json={"organization_id": 999999999})
-    assert response.status_code == 404
+def test_an_organization_cannot_be_claimed_by_updating_me(client: TestClient, factories) -> None:
+    response = client.patch(
+        "/api/v1/users/me",
+        json={
+            "organization_id": factories.OrganizationFactory().id,
+            "is_organization_manager": True,
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["organization_id"] is None
+    assert client.get("/api/v1/users/me/organization").json()["is_manager"] is False
 
 
 def test_update_me_returns_404_when_not_registered(unregistered_client: TestClient) -> None:

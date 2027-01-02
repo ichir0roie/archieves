@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 
 from app.agent.guide import mcp_instructions
 from app.core.comments import MAX_AI_COMMENT_LENGTH
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
 from app.core.diary import MAX_DIARY_IMPORT_COUNT, MAX_DIARY_LENGTH
 
 # 新しい順。クライアントが言うバージョンがこの中にあればそれで、無ければ先頭で答える
@@ -67,6 +68,21 @@ def _optional(args: dict[str, Any], *names: str) -> dict[str, Any]:
 
 
 DATE_SCHEMA = {"type": "string", "format": "date", "description": "YYYY-MM-DD(日本時間の日付)"}
+
+
+# 統計の絞り込み(GET /statistics の query と同じ名前)
+STATISTICS_FILTERS: dict[str, Any] = {
+    "start": DATE_SCHEMA,
+    "end": DATE_SCHEMA,
+    "bow_type": {"type": "string"},
+    "distance_m": {"type": "integer"},
+    "target_type": {"type": "string"},
+    "place": {"type": "string"},
+    "venue": {"type": "string", "enum": list(Venue)},
+    "weather": {"type": "string", "enum": list(Weather)},
+    "wind_speed": {"type": "string", "enum": list(WindSpeed)},
+    "wind_direction": {"type": "string", "enum": list(WindDirection)},
+}
 
 
 @dataclass(frozen=True)
@@ -171,23 +187,38 @@ TOOLS = [
         description=(
             "期間(start〜end、両端を含む)の点の集計(件数・合計・最小・最大・平均・中央値)。"
             "target は rounds(ラウンドの合計)・ends(エンドの合計)・points(矢一本)。"
-            "bow_type・distance_m・target_type で種別を絞れる。"
+            "bow_type・distance_m・target_type・place(場所の名前)・venue(屋内外)・weather(天気)・"
+            "wind_speed(風の強さ)・wind_direction(射手から見た風の来る方)で種別を絞れる。"
         ),
         input_schema=_object(
             {
                 "target": {"type": "string", "enum": ["rounds", "ends", "points"]},
-                "start": DATE_SCHEMA,
-                "end": DATE_SCHEMA,
-                "bow_type": {"type": "string"},
-                "distance_m": {"type": "integer"},
-                "target_type": {"type": "string"},
+                **STATISTICS_FILTERS,
             },
             ["target"],
         ),
         to_request=lambda args: ApiRequest(
             "GET",
             f"/statistics/{_target(args)}/summary",
-            _optional(args, "start", "end", "bow_type", "distance_m", "target_type"),
+            _optional(args, *STATISTICS_FILTERS),
+        ),
+    ),
+    Tool(
+        name="get_score_analysis",
+        title="改善のための分析",
+        description=(
+            "期間(start〜end、両端を含む)の矢の分析。distribution(点ごとの本数。11 が X、0 が M)、"
+            "groups(弓・距離・的ごとの矢の集まり方。center_x_cm・center_y_cm は的の中心からのずれで"
+            "右と下が正、spread_cm はおよそ 6 割の矢が入る半径、is_off_center は中心のずれが"
+            "たまたまとは言いにくいか)、steadiness(一エンドの合計の、真ん中の半分が入る幅)、"
+            "by_end(何エンド目かごとの矢一本の平均)、halves(ラウンドの前半と後半の平均)、"
+            "conditions(場所・天気・風ごとの平均)。絞り込みは get_score_statistics と同じ。"
+        ),
+        input_schema=_object(STATISTICS_FILTERS),
+        to_request=lambda args: ApiRequest(
+            "GET",
+            "/statistics/analysis",
+            _optional(args, *STATISTICS_FILTERS),
         ),
     ),
     Tool(
@@ -201,6 +232,28 @@ TOOLS = [
             }
         ),
         to_request=lambda args: ApiRequest("GET", "/diaries", _optional(args, "year", "limit")),
+    ),
+    Tool(
+        name="get_practice_goal",
+        title="練習の目標",
+        description=(
+            "週の射数の目標(weekly_arrows)と、今週(week)・今月(month)の射数と目標、"
+            "続けて達成している週の数(streak_weeks)、直近の週ごとの射数(recent_weeks。"
+            "最後が今週)。射数は記録した矢の数。目標を決めていなければ goal は null。"
+        ),
+        input_schema=_object(),
+        to_request=lambda args: ApiRequest("GET", "/practice-goal"),
+    ),
+    Tool(
+        name="list_sight_marks",
+        title="照準の目盛り帳",
+        description=(
+            "本人の照準の目盛り帳。弓の種類(bow_type)と距離(distance_m)ごとの、サイトの目盛りや"
+            "ベアボウの弦を取る位置(value)・メモ(note)・合わせた日(recorded_on)。"
+            "弓・距離ごとに新しい日が先で、先頭が今の値。"
+        ),
+        input_schema=_object(),
+        to_request=lambda args: ApiRequest("GET", "/sight-marks"),
     ),
     Tool(
         name="import_diaries",
@@ -263,6 +316,52 @@ TOOLS = [
             f"/games/{_int(args, 'game_id')}/ai-comment",
             body={"body": args.get("body")},
         ),
+        read_only=False,
+    ),
+    Tool(
+        name="get_today_menu",
+        title="今日のメニュー",
+        description=(
+            "今日(menu_date、日本時間)のメニュー(menu の body)と、書いた人(author)。"
+            "まだ書いていなければ menu は null。status・can_request はアプリの画面のためのもの。"
+        ),
+        input_schema=_object(),
+        to_request=lambda args: ApiRequest("GET", "/today-menu"),
+    ),
+    Tool(
+        name="list_past_menus",
+        title="前の日までのメニュー",
+        description=(
+            "昨日までに AI が書いた「今日のメニュー」を、新しい順に limit 件(省くと 30 件)返す。"
+            "今日のメニューを、前のメニューの続きにするときに読む。"
+            "before を渡すと、その日より前の分を返す。"
+        ),
+        input_schema=_object(
+            {
+                "before": DATE_SCHEMA,
+                "limit": {"type": "integer", "minimum": 1},
+            }
+        ),
+        to_request=lambda args: ApiRequest(
+            "GET",
+            "/today-menus",
+            _optional(args, "before", "limit"),
+        ),
+    ),
+    Tool(
+        name="write_today_menu",
+        title="今日のメニューを書く",
+        description=(
+            "今日(日本時間)の練習の目標・気をつけること・練習の流れを書く。"
+            "アプリのホームの「今日のメニュー」に出る。あれば上書きする。"
+            "先に list_game_sheets と list_diaries で直近の記録と日記を読む。"
+            "画面はマークダウンを解釈しないので、【見出し】と「・」の箇条書きの、ただの文で書く。"
+        ),
+        input_schema=_object(
+            {"body": {"type": "string", "minLength": 1, "maxLength": MAX_AI_COMMENT_LENGTH}},
+            ["body"],
+        ),
+        to_request=lambda args: ApiRequest("PUT", "/today-menu", body={"body": args.get("body")}),
         read_only=False,
     ),
 ]

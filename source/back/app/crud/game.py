@@ -284,6 +284,22 @@ def list_game_years(s: Session, user_id: int) -> list[int]:
     return [int(value) for value in s.scalars(stmt)]
 
 
+def list_recent_places(s: Session, user_id: int, limit: int) -> list[str]:
+    """ゲームに書いた場所。最後に使った場所が先"""
+    stmt = (
+        select(Game.place)
+        .where(
+            Game.deleted_at.is_(None),
+            Game.user_id == user_id,
+            Game.place.is_not(None),
+        )
+        .group_by(Game.place)
+        .order_by(func.max(Game.recorded_at).desc(), func.max(Game.id).desc())
+        .limit(limit)
+    )
+    return [place for place in s.scalars(stmt) if place is not None]
+
+
 def list_deleted_games(
     s: Session,
     user_id: int,

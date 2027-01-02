@@ -512,3 +512,39 @@ def test_update_point_can_clear_the_shot_time(client: TestClient, current_user, 
 
     assert response.status_code == 200
     assert response.json()["shot_at"] is None
+
+
+def test_recent_places_list_my_places_latest_first(
+    client: TestClient, current_user, factories
+) -> None:
+    def game(day: int, place: str | None, **fields) -> None:
+        factories.GameFactory(
+            user=current_user,
+            recorded_at=date(2026, 5, day),
+            place=place,
+            **fields,
+        )
+
+    game(1, "A射場")
+    game(3, "B射場")
+    game(5, "A射場")
+    game(6, None)
+    game(7, "消した射場", deleted_at=date(2026, 5, 8))
+    factories.GameFactory(place="他人の射場")
+
+    response = client.get("/api/v1/games/places")
+
+    assert response.status_code == 200
+    assert response.json() == ["A射場", "B射場"]
+
+
+def test_the_place_can_be_written_and_cleared_on_a_game(client: TestClient) -> None:
+    created = client.post(
+        "/api/v1/games",
+        json={"recorded_at": "2026-05-01", "place": "A射場"},
+    ).json()
+    assert created["place"] == "A射場"
+
+    url = f"/api/v1/games/{created['id']}"
+    assert client.patch(url, json={"place": None}).json()["place"] is None
+    assert client.patch(url, json={"place": "あ" * 51}).status_code == 422

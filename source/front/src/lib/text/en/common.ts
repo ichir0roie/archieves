@@ -57,6 +57,8 @@ export const common: typeof ja = {
     match: t.match,
     scoreLog: t.scoreLog,
     analysis: t.statistics,
+    goal: "Practice goal",
+    todayMenu: "Today's menu",
     profile: t.profile,
     ranking: t.ranking,
     announcements: t.announcement,
@@ -67,6 +69,8 @@ export const common: typeof ja = {
     adminFeedback: "Review feedback",
     adminOrganizations: "Manage organizations",
     adminErrorReports: "Review errors",
+    adminAiUsage: "AI costs",
+    adminFinances: "Income and costs",
     signOut: "Sign out",
   },
   options: {
@@ -81,6 +85,29 @@ export const common: typeof ja = {
       recurve: "Recurve",
       compound: "Compound",
       barebow: "Barebow",
+    },
+    venue: {
+      outdoor: "Outdoor",
+      indoor: "Indoor",
+    },
+    weather: {
+      sunny: "Sunny",
+      cloudy: "Cloudy",
+      rain: "Rain",
+      snow: "Snow",
+    },
+    windSpeed: {
+      calm: "Calm",
+      light: "Light",
+      moderate: "Moderate",
+      strong: "Strong",
+    },
+    windDirection: {
+      head: "Head",
+      tail: "Tail",
+      left: "Left",
+      right: "Right",
+      shifting: "Shifting",
     },
   },
   errors: {

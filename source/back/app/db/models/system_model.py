@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, String, false
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.names import (
@@ -42,6 +43,10 @@ class Organization(TimestampMixin, Base):
         BigInteger, ForeignKey("organizations.id", ondelete="SET NULL"), index=True, default=None
     )
 
+    # 所属の人みんなに AI の利用(services/ai_access.py)を無料で開ける。下の組織には及ばない。
+    # 管理者だけが変える
+    ai_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
     parent_organization: Mapped[Organization | None] = relationship(
         remote_side="Organization.id", back_populates="child_organizations", lazy="joined"
     )
@@ -49,6 +54,19 @@ class Organization(TimestampMixin, Base):
         back_populates="parent_organization", lazy="noload"
     )
     users: Mapped[list[User]] = relationship(back_populates="organization", lazy="noload")
+
+
+class OrganizationRequest(TimestampMixin, Base):
+    """今ある組織に入りたいという申請。一人に一つで、承認か却下・取り下げで消す。"""
+
+    __tablename__ = "organization_requests"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), unique=True
+    )
+    organization_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
 
 
 class Region(TimestampMixin, Base):
@@ -68,8 +86,13 @@ class User(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(MAX_USER_NAME_LENGTH))
     nickname: Mapped[str | None] = mapped_column(String(MAX_NICKNAME_LENGTH), default=None)
 
+    # 承認された所属だけを入れる(services/organization_members.py)
     organization_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("organizations.id", ondelete="SET NULL"), index=True, default=None
+    )
+    # 所属の組織に入る人を決められる
+    is_organization_manager: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
     )
 
     region_id: Mapped[int | None] = mapped_column(
@@ -79,6 +102,17 @@ class User(TimestampMixin, Base):
     # 管理者は画面から付け外しせず、db の行を直に書き換えて決める。
     # 直に INSERT しても埋まるよう、既定は db の側にも置く
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+    # AI の利用(services/ai_access.py)を、この人に無料で開ける(回数を数えない)。
+    # 画面からは変えられず、is_admin と同じく db の行を直に書き換える。
+    # 所属の人みんなに開けるなら organizations.ai_enabled
+    ai_comment_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
+    # 記録と日記を外部(Anthropic)に送ることに、本人が画面で同意した時刻。無ければ送らない
+    ai_consented_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
 
     # 本人のほかにだれへ見せるか(app/core/visibility.py)。既定は非公開
     profile_visibility: Mapped[str] = mapped_column(

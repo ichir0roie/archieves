@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api import deps
 from app.api.pagination import Limit, Skip
+from app.core.places import MAX_RECENT_PLACES
 from app.crud import game as game_crud
 from app.crud import photo as photo_crud
 from app.db import User
@@ -24,6 +25,7 @@ from app.schemas.game import (
     RoundUpdate,
 )
 from app.schemas.game_sheet import GameSheetRead, GameSheetWrite
+from app.services import ai_comments as ai_comment_service
 from app.services import game_sheet as game_sheet_service
 from app.services import photos as photo_service
 from app.services.photo_storage import PhotoStorage, get_photo_storage
@@ -61,6 +63,15 @@ def list_game_years(
 ) -> list[int]:
     """ゲームのある年。新しい年が先"""
     return game_crud.list_game_years(s, user_id=me.id)
+
+
+@router.get("/games/places", response_model=list[str])
+def list_recent_places(
+    me: User = Depends(deps.get_reader),
+    s: Session = Depends(deps.get_session),
+) -> list[str]:
+    """ゲームに書いた場所(入力の画面の候補)。最後に使った場所が先"""
+    return game_crud.list_recent_places(s, user_id=me.id, limit=MAX_RECENT_PLACES)
 
 
 @router.get("/games/sheets", response_model=list[GameSheetRead])
@@ -132,6 +143,8 @@ def save_game_sheet(
     )
     discarded_keys: list[str] = []
     game = game_sheet_service.save_game_sheet(s, me, game, sheet_in, discarded_keys)
+    if sheet_in.finished:
+        ai_comment_service.enqueue_on_finish(s, me, game, datetime.now(UTC))
     result = game_sheet_service.read_game_sheet(game)
     s.commit()
     # 消したエンド・ラウンドの写真のファイルは、コミットのあとで消す

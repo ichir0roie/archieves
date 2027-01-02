@@ -46,6 +46,8 @@ def others(factories):
         ("get", "/games/{game}/comment"),
         ("put", "/games/{game}/comment"),
         ("delete", "/games/{game}/comment"),
+        ("get", "/games/{game}/ai-comment/state"),
+        ("post", "/games/{game}/ai-comment/request"),
         ("get", "/rounds/{round}"),
         ("patch", "/rounds/{round}"),
         ("delete", "/rounds/{round}"),
@@ -118,6 +120,7 @@ LISTS_ONCE_FILTERED_BY_USER_ID = [
     "/games",
     "/games/years",
     "/games/scores?year=2026",
+    "/games/places",
     "/trash/games",
     "/trash/rounds",
     "/statistics/game-kinds",
@@ -264,6 +267,7 @@ TOKEN_READABLE_ROUTES = {
     "/api/v1/games",
     "/api/v1/games/years",
     "/api/v1/games/scores",
+    "/api/v1/games/places",
     "/api/v1/games/sheets",
     "/api/v1/games/{game_id}/sheet",
     "/api/v1/games/{game_id}",
@@ -281,21 +285,29 @@ TOKEN_READABLE_ROUTES = {
     "/api/v1/ends/{end_id}/comment",
     "/api/v1/export/records.db",
     "/api/v1/statistics/game-kinds",
+    "/api/v1/statistics/analysis",
     "/api/v1/statistics/rounds",
     "/api/v1/statistics/rounds/summary",
     "/api/v1/statistics/ends",
     "/api/v1/statistics/ends/summary",
     "/api/v1/statistics/points/summary",
+    "/api/v1/practice-goal",
+    "/api/v1/today-menu",
+    "/api/v1/today-menus",
+    "/api/v1/sight-marks",
     "/api/v1/diaries",
     "/api/v1/diaries/years",
 }
-# トークンで書ける口(AI コメント)。画面からのログインでは書けない
+# トークンで書ける口(AI コメント・今日のメニュー・日記の取り込み)。画面からのログインでは書けない
 TOKEN_WRITABLE_ROUTES = {
     ("PUT", "/api/v1/games/{game_id}/ai-comment"),
+    ("PUT", "/api/v1/today-menu"),
     ("POST", "/api/v1/diaries/import"),
 }
 # トークンだけで繋ぐ口(MCP)。中で REST を呼び直し、どこまで通すかはそちらが決める
 TOKEN_ONLY_ROUTES = {("POST", "/api/v1/mcp")}
+# AI コメントを書く Lambda だけが、専用の合言葉で呼ぶ口
+WORKER_ROUTES_PREFIX = "/api/v1/worker/"
 UNAUTHENTICATED_ROUTES = {
     "/api/v1/health",
     "/api/v1/guide",
@@ -330,6 +342,9 @@ def test_every_endpoint_declares_who_it_lets_in(method: str, route: APIRoute) ->
 
     if route.path in UNAUTHENTICATED_ROUTES:
         assert not {deps.authenticate, deps.get_optional_me} & calls
+    elif route.path.startswith(WORKER_ROUTES_PREFIX):
+        assert deps.require_worker in calls
+        assert deps.authenticate not in calls
     elif route.path.startswith("/api/v1/public/"):
         assert deps.get_optional_me in calls
         assert deps.authenticate not in calls
@@ -399,6 +414,7 @@ def test_a_token_cannot_read_another_users_records(
         (method, route)
         for method, route in _api_routes()
         if route.path not in UNAUTHENTICATED_ROUTES
+        and not route.path.startswith(WORKER_ROUTES_PREFIX)
         and (method, route.path) not in TOKEN_WRITABLE_ROUTES | TOKEN_ONLY_ROUTES
         and not (method == "GET" and route.path in TOKEN_READABLE_ROUTES)
     ],
@@ -406,6 +422,7 @@ def test_a_token_cannot_read_another_users_records(
         f"{method} {route.path}"
         for method, route in _api_routes()
         if route.path not in UNAUTHENTICATED_ROUTES
+        and not route.path.startswith(WORKER_ROUTES_PREFIX)
         and (method, route.path) not in TOKEN_WRITABLE_ROUTES | TOKEN_ONLY_ROUTES
         and not (method == "GET" and route.path in TOKEN_READABLE_ROUTES)
     ],
@@ -422,3 +439,10 @@ def test_a_token_is_refused_everywhere_else(
 
     assert response.status_code == 403
     assert response.json() == {"detail": ACCESS_TOKEN_NOT_ALLOWED}
+
+
+def test_the_worker_routes_are_closed_to_users(
+    client: TestClient, token_client: TestClient
+) -> None:
+    assert client.post("/api/v1/worker/ai-jobs/claim").status_code == 403
+    assert token_client.post("/api/v1/worker/ai-jobs/claim").status_code == 403

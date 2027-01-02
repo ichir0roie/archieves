@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
 from app.crud import statistics as statistics_crud
 from app.crud.statistics import GameKindFilter
 from app.db import User
@@ -11,6 +12,7 @@ from app.schemas.statistics import (
     EndScoreSummary,
     GameKindOptions,
     RoundScoreSummary,
+    ScoreAnalysis,
     ScoreStatistics,
 )
 
@@ -26,6 +28,11 @@ def _game_kind(
     end_size: int | None = None,
     round_size: int | None = None,
     game_size: int | None = None,
+    place: str | None = None,
+    venue: Venue | None = None,
+    weather: Weather | None = None,
+    wind_speed: WindSpeed | None = None,
+    wind_direction: WindDirection | None = None,
 ) -> GameKindFilter:
     return GameKindFilter(
         bow_type=bow_type,
@@ -34,6 +41,11 @@ def _game_kind(
         end_size=end_size,
         round_size=round_size,
         game_size=game_size,
+        place=place,
+        venue=venue,
+        weather=weather,
+        wind_speed=wind_speed,
+        wind_direction=wind_direction,
     )
 
 
@@ -44,6 +56,18 @@ def get_game_kind_options(
 ) -> GameKindOptions:
     """統計の絞り込みに選べる種別の値。"""
     return statistics_crud.game_kind_options(s, user_id=me.id)
+
+
+@router.get("/analysis", response_model=ScoreAnalysis)
+def get_score_analysis(
+    start: date | None = None,
+    end: date | None = None,
+    me: User = Depends(deps.get_reader),
+    kind: GameKindFilter = Depends(_game_kind),
+    s: Session = Depends(deps.get_session),
+) -> ScoreAnalysis:
+    """改善のための分析。点の内訳・矢の集まり方・エンドの幅・エンドの順・状況ごとの平均。"""
+    return statistics_crud.score_analysis(s, start=start, end=end, user_id=me.id, kind=kind)
 
 
 @router.get("/rounds", response_model=list[RoundScoreSummary])

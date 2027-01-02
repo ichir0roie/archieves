@@ -12,10 +12,14 @@ from datetime import date, timedelta
 from sqlalchemy import insert
 
 from app.core.bow_types import BowType
+from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
+from app.core.practice_goals import week_start
 from app.core.scoring import MAX_RING_SCORE, MISS_SCORE, X_SCORE
 from app.core.target_types import get_target_type
 from app.crud.game import point_cm
 from app.db.models.game_model import End, Game, Point, Round
+from app.db.models.practice_goal_model import PracticeGoal
+from app.db.models.sight_mark_model import SightMark
 from app.db.models.system_model import User
 from mods.factory_db import FactorySession
 
@@ -30,6 +34,12 @@ ROUND_KINDS = [
     (70, "122cm", 6),
     (50, "122cm", 2),
     (30, "80cm", 2),
+]
+# 場所と、その重み。None は書かなかったゲーム
+PLACES = [
+    ("市民アーチェリー場", 5),
+    ("県営アーチェリー場", 2),
+    (None, 1),
 ]
 # 70m での着弾のばらつき(的の上の cm、標準偏差)。始めの年から終わりの年へ、この幅で上達する
 SPREAD_CM_START = 14.0
@@ -60,6 +70,23 @@ def _arrow(
     return score, x, y
 
 
+def _conditions(rng: random.Random) -> dict[str, str]:
+    """屋内外・天気・風。書かなかったゲームも混ぜる。"""
+    if rng.random() < 0.3:
+        return {}
+    if rng.random() < 0.2:
+        return {"venue": Venue.INDOOR}
+    wind_speed = rng.choice(list(WindSpeed))
+    conditions: dict[str, str] = {
+        "venue": Venue.OUTDOOR,
+        "weather": rng.choice([Weather.SUNNY, Weather.SUNNY, Weather.CLOUDY, Weather.RAIN]),
+        "wind_speed": wind_speed,
+    }
+    if wind_speed != WindSpeed.CALM:
+        conditions["wind_direction"] = rng.choice(list(WindDirection))
+    return conditions
+
+
 def create_user_history(user: User, years: int = 5, seed: int | None = None) -> None:
     """user に、今日までの years 年分の試合・ラウンド・エンド・点を足してコミットする。"""
     rng = random.Random(seed)
@@ -80,6 +107,11 @@ def create_user_history(user: User, years: int = 5, seed: int | None = None) -> 
             recorded_at=day,
             game_size=rng.choice([1, 2, 2, 3]),
             bow_type=bow_type,
+            place=rng.choices(
+                [place for place, _ in PLACES],
+                weights=[weight for _, weight in PLACES],
+            )[0],
+            **_conditions(rng),
         )
         for day in days
     ]
@@ -146,6 +178,27 @@ def create_user_history(user: User, years: int = 5, seed: int | None = None) -> 
                 }
             )
     s.execute(insert(Point), points)
+    # 目盛り帳は、距離ごとに何度か合わせ直した形にする
+    s.add_all(
+        SightMark(
+            user_id=user.id,
+            bow_type=bow_type,
+            distance_m=distance_m,
+            value=f"{distance_m / 15 + rng.uniform(-0.3, 0.3):.1f}",
+            recorded_on=today - timedelta(days=days_ago),
+        )
+        for distance_m, _, _ in ROUND_KINDS
+        for days_ago in (200, 90, 10)
+    )
+    # 半年前から週の目標を持ち、途中で一度上げた形にする
+    s.add_all(
+        PracticeGoal(
+            user_id=user.id,
+            effective_from=week_start(today - timedelta(days=days_ago)),
+            weekly_arrows=weekly_arrows,
+        )
+        for days_ago, weekly_arrows in ((180, 60), (60, 100))
+    )
     s.commit()
     logger.info(
         f"{user.sub} に {start}〜{today} の試合 {len(games)}・ラウンド {len(rounds)}"

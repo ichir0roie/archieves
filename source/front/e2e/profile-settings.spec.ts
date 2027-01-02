@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ensureRegistered } from "./ensureRegistered";
-import { createOtherUser } from "./otherUser";
+import { chooseOrganizationAs, createOtherUser } from "./otherUser";
 import { recordGame } from "./recordGame";
 
 // どのテストも同じモックの利用者のプロフィールを丸ごと保存する。並べて走らせると、
@@ -22,7 +22,7 @@ test("saving profile settings persists the entered fields", async ({ page }) => 
   await expect(page.getByLabel("ニックネーム")).toHaveValue("テスト太郎");
 });
 
-test("organization field offers existing matches and creates a new one when none matches", async ({
+test("a new organization is created and managed by who typed it", async ({
   page,
 }) => {
   await ensureRegistered(page);
@@ -35,16 +35,51 @@ test("organization field offers existing matches and creates a new one when none
   await expect(page).toHaveURL("/");
 
   await page.goto("/profile/settings");
+  await expect(page.getByLabel("所属")).toHaveValue(organizationName);
   await page.getByLabel("所属").fill("");
   await page.getByLabel("所属").fill(organizationPrefix);
   await expect(page.getByRole("option", { name: organizationName })).toBeVisible();
+  // 手元の db には前に回したときの組織が残り、候補の一覧が伸びて下のリンクに重なる。欄から抜けて閉じる
+  await page.getByLabel("所属").blur();
+  await expect(page.getByRole("option")).toHaveCount(0);
 
-  await page.getByRole("option", { name: organizationName }).click();
+  await page.getByRole("link", { name: "メンバーの管理" }).click();
+  await expect(page.getByRole("heading", { name: "メンバー(1 人)" })).toBeVisible();
+  await expect(page.getByText("承認を待っている申請はありません")).toBeVisible();
+});
+
+test("joining an existing organization waits until its manager approves", async ({ page }) => {
+  await ensureRegistered(page);
+  const organizationName = `E2E Approval Club ${Date.now()}`;
+  await page.getByLabel("所属").fill(organizationName);
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL("/");
+
+  const other = await createOtherUser(page.request, "申請する人");
+  await chooseOrganizationAs(page.request, other, organizationName);
+
+  await page.goto("/profile/settings");
+  await page.getByRole("link", { name: "メンバーの管理(申請 1 件)" }).click();
+  await expect(page.locator(".OrganizationRequests")).toContainText("申請する人");
+  await page.getByRole("button", { name: "承認する" }).click();
+  await expect(page.getByRole("heading", { name: "メンバー(2 人)" })).toBeVisible();
+  await expect(page.locator(".OrganizationRequests")).not.toContainText("申請する人");
+});
+
+test("the organization field shows where I am waiting to join", async ({ page }) => {
+  const organizationName = `E2E Waiting Club ${Date.now()}`;
+  await ensureRegistered(page);
+  const other = await createOtherUser(page.request, "管理する人");
+  await chooseOrganizationAs(page.request, other, organizationName);
+  await page.getByLabel("所属").fill(organizationName);
   await page.getByRole("button", { name: "保存" }).click();
   await expect(page).toHaveURL("/");
 
   await page.goto("/profile/settings");
   await expect(page.getByLabel("所属")).toHaveValue(organizationName);
+  await expect(page.locator(".OrganizationRequest")).toContainText(
+    `「${organizationName}」に申請中です`,
+  );
 });
 
 test("home page greets the signed-in user with their database name", async ({ page }) => {

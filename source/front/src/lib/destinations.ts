@@ -19,15 +19,26 @@ export const MATCH_LIST_PATH = "/match/list";
 export const MATCH_NEW_PATH = "/match/new";
 export const MATCH_PATH = "/match";
 
+/** 運営の収支。ほかの人は設定の画面から開き、メニューには管理者(毎月の費用を入れる)にだけ出す */
+export const FINANCES_PATH = "/finances";
+
+/** 練習の目標の画面。メニューのほか、ホームの今週の目標からも開く */
+export const GOAL_PATH = "/goal";
+
+/** 今日のメニュー。ホームでは行き先の一覧に入れず、その上に今日の分を出す(components/HomeTodayMenu.tsx) */
+export const TODAY_MENU: Destination = { href: "/today-menu", label: "todayMenu" };
+
 /** ホームでは大きなボタンにし、ほかの行き先と分けて出す */
 export const START_GAME: Destination = { href: "/game/setup", label: "startGame" };
 
 /** メニュー(Nav)とホームのボタンに並べる行き先。この順に並べる */
 export const DESTINATIONS: ReadonlyArray<Destination> = [
   START_GAME,
+  TODAY_MENU,
   { href: MATCH_LIST_PATH, label: "match" },
   { href: "/score-log", label: "scoreLog" },
   { href: "/analysis", label: "analysis" },
+  { href: GOAL_PATH, label: "goal" },
   { href: "/diary", label: "diary" },
   { href: "/profile/me", label: "profile" },
   { href: "/ranking", label: "ranking" },
@@ -38,6 +49,8 @@ export const DESTINATIONS: ReadonlyArray<Destination> = [
   { href: "/admin/feedbacks", label: "adminFeedback", adminOnly: true },
   { href: "/admin/error-reports", label: "adminErrorReports", adminOnly: true },
   { href: "/admin/organizations", label: "adminOrganizations", adminOnly: true },
+  { href: "/admin/ai-usage", label: "adminAiUsage", adminOnly: true },
+  { href: FINANCES_PATH, label: "adminFinances", adminOnly: true },
 ];
 
 /** ログインしていない人のメニューに並べる行き先(lib/auth/openPaths.ts の、ログインなしで開ける画面) */

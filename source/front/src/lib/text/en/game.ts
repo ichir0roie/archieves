@@ -83,6 +83,11 @@ export const game: typeof ja = {
       purple: "Purple",
       pink: "Pink",
     },
+    conditions: `${t.place} and weather (optional)`,
+    conditionsHint: "All of these are optional. Tap a selected button again to clear it.",
+    windDirectionHint: "Where the wind comes from as you face the target. Weather and wind are not carried over to the next game.",
+    place: t.place,
+    placeHint: "Such as the name of your range. You can start without it. The next game starts with the same place. It is not shown in shared scores.",
     inputMode: "Input",
     inputModes: {
       target: "Target",
@@ -103,6 +108,8 @@ export const game: typeof ja = {
     handednessHint: "The number buttons fan out from the base of your dominant thumb.",
     backfill: (date: string) => `Entering later: scores of ${date}`,
   },
+  windValue: (speed: string, direction: string) => `${speed} (${direction})`,
+  conditionSeparator: ", ",
   entry: {
     home: "Back to Home",
     round: t.round,
@@ -146,9 +153,9 @@ export const game: typeof ja = {
       fillEstimates: "Enter estimated arrows",
       alignTitle: "Align the target",
       alignSteps: [
-        "Drag anywhere off the points to bring the crossing of the crosshair onto the center of the target",
-        "Move the top, right, bottom and left points onto the outermost line of the target (outside the white). Only the side you move stretches and the center stays put. This also lines up the red and gold rings on a photo taken at an angle",
-        "If the center is off, drag the center circle alone back onto it",
+        "Drag anywhere off the points to lay the whole guide over the target",
+        "Put the top, right, bottom and left points one by one on the outermost line of the target (outside the white). Only the point you move moves; the other three stay where they are",
+        "If the crossing of the crosshair is off the center of the target, slide the points along the line until it fits. This also lines up the red and gold rings on a photo taken at an angle",
       ],
       alignHandles: ["Top", "Right", "Bottom", "Left"],
       alignSave: "Save and realign",

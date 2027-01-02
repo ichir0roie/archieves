@@ -2,13 +2,14 @@
 
 - get_me: 画面からログインした本人。書き込み・設定・トークンの発行など
 - get_reader: get_me に加え、本人が発行したトークン(Claude Code など)。本人の記録を読む GET だけ
-- get_ai_commenter: 本人が発行したトークンだけ。AI コメントを書く口
+- get_ai_commenter: 本人が発行したトークンだけ。AI コメント・今日のメニューを書く口
 - get_diary_importer: 本人が発行したトークンだけ。日記を取り込む口
 - require_access_token: 本人が発行したトークンだけ。MCP の口
   (中で REST を呼び直し、そちらが改めて確かめる)
 - get_admin: 画面からログインした管理者
 - get_browser_claims: 画面からのログイン(利用者の行が無くてもよいもの)
 - get_optional_me: ログインしていなくても通す /public。トークンでは通さない
+- require_worker: AI コメントを書く Lambda。利用者ではなく、API の合言葉の名前で見分ける
 """
 
 import logging
@@ -17,6 +18,7 @@ from collections.abc import Callable
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.ai_jobs import WORKER_API_KEY_NAME
 from app.core.errors import (
     ACCESS_TOKEN_NOT_ALLOWED,
     AI_COMMENT_NEEDS_ACCESS_TOKEN,
@@ -51,6 +53,7 @@ __all__ = [
     "require_access_token",
     "require_profile_visible",
     "require_self",
+    "require_worker",
 ]
 
 logger = logging.getLogger(__name__)
@@ -118,8 +121,9 @@ def require_access_token(
 def get_ai_commenter(
     found: tuple[AccessToken, User] | None = Depends(get_access_token),
 ) -> tuple[AccessToken, User]:
-    """AI コメントを書く、トークンとその持ち主。トークンで書く口なので、画面からのログインは 403。
+    """AI コメント・今日のメニューを書く、トークンとその持ち主。
 
+    トークンで書く口なので、画面からのログインは 403。
     トークンで書けるのは、ここと get_diary_importer(日記の取り込み)だけ。
     """
     if found is None:
@@ -211,6 +215,12 @@ def get_optional_me(
     if claims is None:
         return None
     return user_crud.get_user_by_sub(s, claims.sub)
+
+
+def require_worker(request: Request) -> None:
+    """worker の合言葉で来た要求だけを通す。合言葉を確かめない手元・テストでは、だれも通さない。"""
+    if getattr(request.state, "api_key_name", None) != WORKER_API_KEY_NAME:
+        raise ForbiddenError("Worker only")
 
 
 def get_admin(me: User = Depends(get_me)) -> User:

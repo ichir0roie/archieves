@@ -4,8 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSignedIn } from "@/components/AuthGate";
+import HomeTodayMenu from "@/components/HomeTodayMenu";
+import PracticeGoalCard from "@/components/PracticeGoalCard";
 import { useCachedAppUser } from "@/hooks/useCachedAppUser";
 import { useLoad } from "@/hooks/useLoad";
+import { usePracticeGoal } from "@/hooks/usePracticeGoal";
 import { getPendingCounts, type AdminPendingCounts } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/currentUser";
 import { SIGN_IN_PATH } from "@/lib/auth/openPaths";
@@ -13,6 +16,7 @@ import {
   SCORE_CARD_PATH,
   SIGNED_OUT_DESTINATIONS,
   START_GAME,
+  TODAY_MENU,
   destinationsFor,
 } from "@/lib/destinations";
 import { loadScoreSheetCache } from "@/lib/storage";
@@ -23,6 +27,7 @@ function pendingCountFor(href: string, counts: AdminPendingCounts | null): numbe
   if (counts === null) return 0;
   if (href === "/admin/feedbacks") return counts.unanswered_feedbacks;
   if (href === "/admin/error-reports") return counts.unresolved_error_reports;
+  if (href === "/admin/organizations") return counts.organization_requests;
   return 0;
 }
 
@@ -91,8 +96,9 @@ function SignedOutHome() {
 }
 
 /**
- * ログインしている人のホーム。開いただけで API を叩かないよう、行き先のボタンだけを並べ、名前はキャッシュから出す。
- * 管理者だけは例外で、未回答の意見・未対応のエラーの件数を読んで、管理者の行き先のボタンに出す
+ * ログインしている人のホーム。開いただけで叩く API は今日のメニューの一つだけにし、名前はキャッシュから出す。
+ * ほかに読むのは、管理者(未回答の意見・未対応のエラー・所属の申請の件数を読んで、管理者の行き先のボタンに出す)と、
+ * 練習の目標を決めた人(今週の本数を読む)
  */
 function SignedInHome() {
   const T = useT();
@@ -102,6 +108,7 @@ function SignedInHome() {
     () => (isAdmin ? getPendingCounts() : Promise.resolve(null)),
     [isAdmin],
   );
+  const goal = usePracticeGoal();
   // 入力の画面を ✕ で抜けたゲームは、手元のキャッシュに残っている(終了するまで消さない)
   const [canResume, setCanResume] = useState(false);
 
@@ -120,12 +127,16 @@ function SignedInHome() {
     };
   }, []);
   const otherDestinations = destinationsFor(isAdmin).filter(
-    (item) => item !== START_GAME,
+    (item) => item !== START_GAME && item !== TODAY_MENU,
   );
 
   return (
     <div className="page">
       <Hero subtitle={currentUser ? T.home.welcome(currentUser.name) : T.home.tagline} />
+
+      <HomeTodayMenu />
+
+      {goal && <PracticeGoalCard goal={goal} />}
 
       <div className="HomeMenu">
         <div className="grid">

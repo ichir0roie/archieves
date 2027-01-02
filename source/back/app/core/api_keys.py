@@ -12,11 +12,16 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.core.ai_jobs import WORKER_API_KEY_NAME
+
 logger = logging.getLogger(__name__)
 
 API_KEY_HEADER = "x-archieves-api-key"
 # 合言葉なしで通すパス。Lambda Web Adapter の起動確認と、外からの死活監視が叩く
 PUBLIC_PATHS = {"/api/v1/health"}
+# worker の鍵で通すパス。AUTH_MODE=proxy は合言葉を持つ呼び出しの言う利用者をそのまま信じるので、
+# worker の鍵でほかを通すと、だれの記録でも読み書きできてしまう
+WORKER_PATH_PREFIX = "/api/v1/worker/"
 
 
 def parse_api_keys(raw: str) -> dict[str, str]:
@@ -52,6 +57,10 @@ def install_api_key_check(app: FastAPI, keys: dict[str, str]) -> None:
                 status_code=401,
                 content={"detail": f"{API_KEY_HEADER} が無いか違う"},
             )
+        if caller == WORKER_API_KEY_NAME and not request.url.path.startswith(WORKER_PATH_PREFIX):
+            return JSONResponse(status_code=403, content={"detail": "Worker key"})
+        # /worker のエンドポイントが、だれの鍵で来たかを確かめる(app/api/deps.py の require_worker)
+        request.state.api_key_name = caller
         # おかしな書き込みがあったときに、どの鍵で来たかを切り分けられるよう、鍵の名前だけを出す
         logger.info(f"{caller}: {request.method} {request.url.path}")
         return await call_next(request)

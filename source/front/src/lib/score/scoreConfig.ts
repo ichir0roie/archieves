@@ -1,4 +1,5 @@
 import type { ArrowColor, BowType } from "@/lib/api/schemas";
+import { NO_CONDITIONS, isValidConditions, type GameConditions } from "./conditions";
 
 /**
  * archieves-api's Round carries end_size/round_size/distance_m/target_type
@@ -171,7 +172,7 @@ export function isBowType(value: unknown): value is BowType {
  * pre-recording setup screen (see /game/setup), applied to every round
  * ScoreManager creates for the resulting game.
  */
-export interface RoundSetup {
+export interface RoundSetup extends GameConditions {
   /** BOW_TYPES の id、またはその他で入力した名前 */
   bowType: string;
   distanceM: number;
@@ -191,7 +192,12 @@ export interface RoundSetup {
    */
   nockColor: string | null;
   fletchColor: ArrowColor | null;
+  /** ゲームをした場所の名前。書かなければ null。次のゲームも同じ場所で始める */
+  place: string | null;
 }
+
+/** 場所の名前の長さ。バックエンドの app/core/places.py の PLACE_MAX_LENGTH と揃える */
+export const PLACE_MAX_LENGTH = 50;
 
 /** ノックの色(#rrggbb、小文字)。API の NOCK_COLOR_PATTERN と同じ */
 const NOCK_COLOR_PATTERN = /^#[0-9a-f]{6}$/;
@@ -251,10 +257,19 @@ export const DEFAULT_ROUND_SETUP: RoundSetup = {
   allIn: false,
   nockColor: null,
   fletchColor: null,
+  place: null,
+  ...NO_CONDITIONS,
 };
 
 function isBowName(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "" && value.length <= BOW_TYPE_MAX_LENGTH;
+}
+
+function isPlaceOrNull(value: unknown): value is string | null {
+  return (
+    value === null ||
+    (typeof value === "string" && value.trim() !== "" && value.length <= PLACE_MAX_LENGTH)
+  );
 }
 
 function isWithin(value: unknown, min: number, max: number): value is number {
@@ -273,6 +288,8 @@ export function isValidRoundSetup(setup: RoundSetup): boolean {
     typeof setup.allIn === "boolean" &&
     (setup.nockColor === null || isNockColor(setup.nockColor)) &&
     isArrowColorOrNull(setup.fletchColor) &&
+    isPlaceOrNull(setup.place) &&
+    isValidConditions(setup) &&
     isSelectableTargetType(setup.targetType)
   );
 }

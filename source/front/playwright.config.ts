@@ -5,6 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 const webPort = Number(process.env.ARCHIEVES_E2E_WEB_PORT ?? 13100);
 // 既定はテスト用の API サーバー(source/back/debug/test_env/run_test_api_server.py)
 const apiUrl = process.env.ARCHIEVES_API_URL ?? "http://127.0.0.1:8080";
+const PHOTO_MODE_SPEC = /photo-mode\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -13,7 +14,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // 既定(CPU の半分)だと手元のメモリを使い切り、systemd-oomd が VS Code ごと落とす
+  workers: process.env.CI ? 1 : 3,
   reporter: [["html", { open: "never" }]],
   use: {
     baseURL: `http://localhost:${webPort}`,
@@ -22,6 +24,14 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testIgnore: PHOTO_MODE_SPEC,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // 写真の処理が重く、並べると互いに待たせて時間切れになる
+      name: "photo-mode",
+      testMatch: PHOTO_MODE_SPEC,
+      workers: 1,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
