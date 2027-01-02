@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- スコアの画面(一覧・点数表・ゴミ箱・公開)の文言。Web の source/front/src/lib/text/ja/profile.ts と揃える -->
+<resources>
+    <string name="score_sheet_arrow_map">すべての矢の位置</string>
+    <string name="score_sheet_game_title">ゲーム</string>
+    <string name="score_sheet_date_id">%1$s · #%2$d</string>
+    <string name="score_sheet_no_scores">このゲームにはまだスコアがありません</string>
+    <string name="score_sheet_round_end">ラウンド %1$d エンド %2$d</string>
+    <string name="score_sheet_open_end">エンド %1$d の矢の位置を開く</string>
+    <string name="score_sheet_end_map">このエンドの矢の位置</string>
+    <string name="score_sheet_end_no_position">このエンドの矢には位置の記録がありません</string>
+    <string name="score_sheet_edit">編集(入力画面に戻る)</string>
+    <string name="score_sheet_review_photos">写真を見て補正する</string>
+    <string name="score_sheet_photos">元の写真</string>
+    <string name="score_sheet_discard_unsaved">保存していない記録があります。捨ててこのゲームを編集しますか?</string>
+    <string name="score_sheet_discard_unsaved_confirm">捨てて編集</string>
+    <string name="score_sheet_failed_comment">%1$sのコメントを保存できませんでした</string>
+    <string name="score_sheet_failed_comment_deleting">(コメントの削除)</string>
+    <string name="score_sheet_failed_comment_retry">もう一度保存</string>
+    <string name="score_sheet_failed_comment_discard">捨てる</string>
+    <string name="score_sheet_failed_comment_discard_confirm">保存できなかったコメントがあります。捨てて編集へ進みますか?</string>
+    <string name="score_sheet_count_x">X</string>
+    <string name="score_sheet_count_ten">10</string>
+    <string name="score_sheet_count_miss">M</string>
+    <string name="score_sheet_menu">その他の操作</string>
+    <string name="score_sheet_delete_game">このゲームを削除</string>
+    <string name="score_sheet_delete_title">ゲームの削除</string>
+    <string name="score_sheet_delete_confirm">このゲームを削除します。削除したゲームはゴミ箱から戻せます。</string>
+    <string name="score_sheet_match_result">試合: 結果</string>
+    <string name="score_sheet_action_failed">操作できませんでした。%1$s</string>
+    <string name="ai_comment_writing">AI がコメントを書いています。1〜3 分ほどで出ます</string>
+    <string name="ai_comment_rewriting">AI がコメントを書き直しています。1〜3 分ほどで変わります</string>
+    <string name="ai_comment_failed">AI がコメントを書けませんでした</string>
+    <string name="ai_comment_write">AI にコメントを書いてもらう</string>
+    <string name="ai_comment_rewrite">書き直してもらう</string>
+    <string name="ai_comment_author">%1$s · %2$s</string>
+    <string name="ai_comment_delete">AIコメントを削除</string>
+    <string name="ai_comment_delete_confirm">AIコメントを削除します。元に戻せません。</string>
+    <string name="ai_funding_organization">所属の組織のサブスクから使います</string>
+    <string name="ai_funding_subscription">自分のサブスクから使います</string>
+    <string name="ai_funding_raises">次の 1 回から、今月の月額が %1$s になります</string>
+    <string name="ai_funding_limit_reached">今月 AI を使える分を使い切りました。来月の 1 日にまた使えるようになります。</string>
+    <string name="ai_funding_open_settings">設定で確かめる</string>
+    <string name="trash_title">ゴミ箱</string>
+    <string name="trash_empty">削除したゲームはありません</string>
+    <string name="trash_deleted_at">削除日 %1$s</string>
+    <string name="trash_restore">戻す</string>
+    <string name="trash_game_id">#%1$d</string>
+    <string name="trash_restore_failed">戻せませんでした。%1$s</string>
+    <string name="score_log_backfill">あとから入力</string>
+    <string name="score_log_backfill_next">次へ</string>
+    <string name="score_log_trash">ゴミ箱</string>
+    <string name="score_log_share">%1$sのスコアの公開URLを共有</string>
+    <string name="score_log_share_title">スコアの公開URL</string>
+    <string name="score_log_collapse">%1$sを閉じる</string>
+    <string name="score_log_expand">%1$sを開く</string>
+    <plurals name="ai_funding_free">
+        <item quantity="other">無料で使えます(今月はあと %1$d 回)</item>
+    </plurals>
+</resources>

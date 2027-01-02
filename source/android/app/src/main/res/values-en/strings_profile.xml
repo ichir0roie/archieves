@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ranking_period">Period</string>
+    <string name="ranking_period_month">Monthly</string>
+    <string name="ranking_period_year">Yearly</string>
+    <string name="ranking_period_total">All time</string>
+    <string name="ranking_metric">Rank by</string>
+    <string name="ranking_metric_total">Total points</string>
+    <string name="ranking_metric_round">Average per round</string>
+    <string name="ranking_metric_point">Average per arrow</string>
+    <string name="ranking_bow_type">Bow type</string>
+    <string name="ranking_distance">Distance</string>
+    <string name="ranking_organization">Affiliation</string>
+    <string name="ranking_organization_hint">Type the start of a name and choose a suggestion to filter</string>
+    <string name="ranking_all">All</string>
+    <string name="ranking_match_filter">Match %1$s only</string>
+    <string name="ranking_match_clear">Clear the match filter</string>
+    <string name="ranking_match_note">When narrowed to a match, everyone who played in it is listed regardless of their sharing settings.</string>
+    <string name="ranking_visibility_note">Only people who share their ranking (with everyone, or with your group) are listed.</string>
+    <string name="ranking_empty">No data found</string>
+    <string name="ranking_value_total">%1$s pts</string>
+    <string name="ranking_value_round">%1$s pts/round</string>
+    <string name="ranking_value_point">%1$s pts/arrow</string>
+    <plurals name="ranking_rounds">
+        <item quantity="one">%1$d round</item>
+        <item quantity="other">%1$d rounds</item>
+    </plurals>
+
+    <plurals name="profile_period">
+        <item quantity="one">Statistics for the last %1$d game (%2$s – %3$s)</item>
+        <item quantity="other">Statistics for the last %1$d games (%2$s – %3$s)</item>
+    </plurals>
+    <string name="profile_no_games">No games yet</string>
+    <string name="profile_recent_scores">Recent scores</string>
+    <plurals name="profile_open_recent_scores">
+        <item quantity="one">See the scores of the last %1$d game</item>
+        <item quantity="other">See the scores of the last %1$d games</item>
+    </plurals>
+    <string name="profile_recent_diaries">Recent diary entries</string>
+    <string name="profile_no_diaries">No diary entries yet</string>
+    <string name="profile_private">This profile is not public</string>
+    <string name="profile_to_settings">Profile settings</string>
+    <string name="profile_stat_round">Total points per round</string>
+    <string name="profile_stat_end">Total points per end</string>
+    <string name="profile_stat_point">Points per arrow</string>
+    <string name="profile_stat_average">Avg pts</string>
+    <string name="profile_stat_min">Min</string>
+    <string name="profile_stat_max">Max</string>
+    <string name="profile_stat_median">Median</string>
+    <string name="profile_stat_count">Count</string>
+
+    <string name="profile_shared_title">Shared scores</string>
+    <string name="profile_shared_empty">No scores to show. They are private or have been deleted.</string>
+    <plurals name="profile_shared_count">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <string name="profile_shared_distance">Distance</string>
+    <string name="profile_shared_target_size">Target size</string>
+    <string name="profile_shared_bow_type">Bow type</string>
+    <string name="profile_shared_no_scores">This game has no scores yet</string>
+
+    <string name="profile_settings_title">Profile settings</string>
+    <string name="profile_name">Name</string>
+    <string name="profile_nickname">Nickname</string>
+    <string name="profile_organization">Affiliation</string>
+    <string name="profile_organization_hint">Joining an existing organization needs approval from someone who manages it. If the name is new, the organization is created and you manage it.</string>
+    <string name="profile_organization_none">No affiliation</string>
+    <string name="profile_organization_change">Change</string>
+    <string name="profile_organization_name">Organization name</string>
+    <string name="profile_organization_dialog_hint">Type the start of a name to see existing organizations</string>
+    <string name="profile_organization_clear">No affiliation</string>
+    <string name="profile_organization_requested">Waiting for approval to join \"%1$s\". Until then, you stay in \"%2$s\".</string>
+    <string name="profile_organization_requested_none">Waiting for approval to join \"%1$s\". Until then, you have no affiliation.</string>
+    <string name="profile_manage_members">Manage members</string>
+    <plurals name="profile_manage_members_requests">
+        <item quantity="one">Manage members (%1$d request)</item>
+        <item quantity="other">Manage members (%1$d requests)</item>
+    </plurals>
+    <string name="profile_leave_confirm">You will leave \"%1$s\". To come back, you need to request again and be approved.</string>
+    <string name="profile_leave">Leave</string>
+    <string name="profile_visibility_profile">Who can see your profile</string>
+    <string name="profile_visibility_ranking">Who can see you in the ranking</string>
+    <string name="profile_visibility_score">Who can see your scores</string>
+    <string name="profile_visibility_diary">Who can see your diary</string>
+    <string name="profile_visibility_private">Only me</string>
+    <string name="profile_visibility_organization">My group</string>
+    <string name="profile_visibility_public">Everyone</string>
+    <string name="profile_visibility_hint">\"My group\" shows it only to people with the same affiliation (same as \"Only me\" if you have none). With \"Only me\" you are not listed in the ranking, even for yourself. Scores shared with \"Everyone\" can be opened from the share URL without signing in. Your latest diary entries appear on your profile for the people you share them with.</string>
+    <string name="profile_saving">Saving…</string>
+    <string name="profile_save_failed">Could not save. Try again later</string>
+    <string name="profile_register">Register</string>
+    <string name="profile_register_intro">First, register your profile. You can change your name and sharing settings later.</string>
+
+    <string name="organization_title">Organization info</string>
+    <string name="organization_location">Location</string>
+    <string name="organization_homepage">Website</string>
+    <string name="organization_parent">Parent organization</string>
+    <string name="organization_requests">Requests to join</string>
+    <string name="organization_no_requests">No requests are waiting for approval</string>
+    <string name="organization_requested_at">Requested %1$s</string>
+    <string name="organization_approve">Approve</string>
+    <string name="organization_reject">Decline</string>
+    <string name="organization_members">Members (%1$d)</string>
+    <string name="organization_no_members">No members</string>
+    <string name="organization_members_note">People you approve can see the profiles, scores, diaries and so on that members share with \"My group\". Approve only people you know.</string>
+    <string name="organization_manager">Manager</string>
+    <string name="organization_make_manager">Make a manager</string>
+    <string name="organization_unmake_manager">Remove as manager</string>
+    <string name="organization_remove">Remove</string>
+    <string name="organization_remove_title">Remove member</string>
+    <string name="organization_remove_confirm">\"%1$s\" will be removed from the organization. To come back, they need to request again and be approved.</string>
+    <string name="organization_member_actions">Actions for %1$s</string>
+    <string name="organization_action_failed">Could not do that. Try again later</string>
+</resources>

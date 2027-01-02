@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diary_list_title">日記一覧</string>
+    <string name="diary_to_list">日記一覧へ</string>
+    <string name="diary_description">その日に思ったことを書き残せます。書いたものは、プロフィールの設定で公開しない限り自分だけが見られます。</string>
+    <string name="diary_body">本文</string>
+    <string name="diary_submit">書く</string>
+    <string name="diary_submitting">送信中…</string>
+    <string name="diary_recent">直近の日記</string>
+    <string name="diary_empty">まだ日記はありません</string>
+    <string name="diary_edit_title">日記を編集</string>
+    <string name="diary_saving">保存中…</string>
+    <string name="diary_send_failed">送信できませんでした。しばらくしてからやり直してください</string>
+    <string name="diary_delete_confirm_title">日記を削除</string>
+    <string name="diary_delete_confirm">この日記を削除します。削除した日記は元に戻せません。</string>
+    <string name="diary_collapse_all">全部閉じる</string>
+    <string name="diary_expand_all">全部開く</string>
+    <string name="diary_expand">開く</string>
+    <plurals name="diary_count">
+        <item quantity="other">%1$d件</item>
+    </plurals>
+</resources>

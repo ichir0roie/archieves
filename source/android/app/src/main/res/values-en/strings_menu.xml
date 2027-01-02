@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_title_with_date">Today\'s menu %1$s</string>
+    <string name="menu_lead">Tap and AI writes it from your recent records and diary</string>
+    <string name="menu_writing">AI is writing today\'s menu. It takes 1–3 minutes and continues if you leave this screen</string>
+    <string name="menu_failed">AI could not write today\'s menu</string>
+    <string name="menu_write">Ask AI to write it</string>
+    <string name="menu_empty">There is no menu for today yet.</string>
+    <string name="menu_empty_lead">AI sums up today\'s goals, points to watch and practice steps from your recent records and diary. One menu a day.</string>
+    <string name="menu_request_failed">Could not ask AI. Please try again later</string>
+    <string name="menu_needs_consent">To have AI write it, you need to agree to sending your records and diary to Anthropic.</string>
+    <string name="menu_open_consent">Review what is sent</string>
+    <string name="menu_consent_title">Using AI</string>
+    <string name="menu_consent_sent">To write them, we send your game records (scores, arrow positions, place, weather and so on), comments, diary entries, practice goals, and the comments and menus AI wrote before to Anthropic, PBC (United States), which provides the AI Claude. We do not send your name or email address, but anything you wrote in comments and diary entries is sent as it is.</string>
+    <string name="menu_consent_agree">Agree and use AI</string>
+    <string name="menu_how_to_title">Ask your own AI to write it</string>
+    <string name="menu_how_to">Connect an AI such as Claude or ChatGPT with \"AI tokens\" in Settings and ask it to \"write today\'s menu\". It uses your recent scores and diary, and the menu appears here.</string>
+    <string name="menu_open_settings">Open Settings</string>
+    <string name="menu_past_title">Earlier menus</string>
+    <string name="menu_open_past">See earlier menus</string>
+    <string name="menu_expand">Open</string>
+</resources>

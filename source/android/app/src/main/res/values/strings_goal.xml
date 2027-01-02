@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="goal_description">週に射つ本数を決めると、今週と今月の本数がホームに出ます。数えるのは、ゲームに記録した矢です。</string>
+    <string name="goal_card_label">練習の目標を見る</string>
+    <string name="goal_this_week">今週の本数</string>
+    <string name="goal_of_goal">/ %1$d本</string>
+    <string name="goal_remaining">あと%1$s・残り%2$s</string>
+    <string name="goal_achieved">今週の目標を達成しました</string>
+    <string name="goal_month">今月 %1$d / %2$d本</string>
+    <string name="goal_weekly">1週間の本数</string>
+    <string name="goal_monthly_hint">今月の目標は %1$d本になります</string>
+    <string name="goal_change_hint">週は月曜から日曜までです。変えると今週から効き、前の週の達成は変わりません。</string>
+    <string name="goal_save">この目標にする</string>
+    <string name="goal_stop">目標をやめる</string>
+    <string name="goal_save_failed">保存できませんでした。しばらくしてからやり直してください</string>
+    <string name="goal_history">週ごとの本数</string>
+    <string name="goal_best_streak">いちばん長い連続</string>
+    <string name="goal_achieved_weeks">達成した週</string>
+    <string name="goal_chart_label">直近12週の、週ごとの本数の棒グラフ</string>
+    <string name="goal_chart_bar">%1$s からの週 %2$s</string>
+    <string name="goal_chart_bar_goal">%1$s からの週 %2$s(目標 %3$d本)</string>
+    <string name="goal_chart_this_week">今週</string>
+    <string name="goal_chart_goal_key">線は、その週の目標です</string>
+    <string name="goal_table_show">数字で見る</string>
+    <string name="goal_table_week">週</string>
+    <string name="goal_table_arrows">本数</string>
+    <string name="goal_table_goal">目標</string>
+    <string name="goal_table_from">%1$s から</string>
+    <string name="goal_table_achieved">達成</string>
+    <plurals name="goal_arrows">
+        <item quantity="other">%1$d本</item>
+    </plurals>
+    <plurals name="goal_days">
+        <item quantity="other">%1$d日</item>
+    </plurals>
+    <plurals name="goal_weeks">
+        <item quantity="other">%1$d週</item>
+    </plurals>
+    <plurals name="goal_streak">
+        <item quantity="other">%1$d週連続で達成中</item>
+    </plurals>
+    <plurals name="goal_next_streak">
+        <item quantity="other">今週も達成すると%1$d週連続です</item>
+    </plurals>
+</resources>

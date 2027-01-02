@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="goal_description">Set how many arrows to shoot in a week, and the home screen shows your count for this week and month. Only arrows recorded in games are counted.</string>
+    <string name="goal_card_label">See the practice goal</string>
+    <string name="goal_this_week">Arrows this week</string>
+    <string name="goal_of_goal">/ %1$d</string>
+    <string name="goal_remaining">%1$s to go, %2$s left</string>
+    <string name="goal_achieved">You reached this week\'s goal</string>
+    <string name="goal_month">This month %1$d / %2$d</string>
+    <string name="goal_weekly">Arrows per week</string>
+    <string name="goal_monthly_hint">This month\'s goal becomes %1$d</string>
+    <string name="goal_change_hint">A week runs from Monday to Sunday. A change applies from this week and leaves earlier weeks as they were.</string>
+    <string name="goal_save">Set this goal</string>
+    <string name="goal_stop">Stop the goal</string>
+    <string name="goal_save_failed">Could not save. Please try again later</string>
+    <string name="goal_history">Arrows by week</string>
+    <string name="goal_best_streak">Longest streak</string>
+    <string name="goal_achieved_weeks">Weeks achieved</string>
+    <string name="goal_chart_label">Bar chart of arrows per week for the last 12 weeks</string>
+    <string name="goal_chart_bar">Week of %1$s: %2$s</string>
+    <string name="goal_chart_bar_goal">Week of %1$s: %2$s (goal %3$d)</string>
+    <string name="goal_chart_this_week">Now</string>
+    <string name="goal_chart_goal_key">The line is that week\'s goal</string>
+    <string name="goal_table_show">See the numbers</string>
+    <string name="goal_table_week">Week</string>
+    <string name="goal_table_arrows">Arrows</string>
+    <string name="goal_table_goal">Goal</string>
+    <string name="goal_table_from">From %1$s</string>
+    <string name="goal_table_achieved">Reached</string>
+    <plurals name="goal_arrows">
+        <item quantity="one">%1$d arrow</item>
+        <item quantity="other">%1$d arrows</item>
+    </plurals>
+    <plurals name="goal_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="goal_weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <plurals name="goal_streak">
+        <item quantity="one">%1$d week in a row</item>
+        <item quantity="other">%1$d weeks in a row</item>
+    </plurals>
+    <plurals name="goal_next_streak">
+        <item quantity="one">Reach it this week for %1$d week in a row</item>
+        <item quantity="other">Reach it this week for %1$d weeks in a row</item>
+    </plurals>
+</resources>

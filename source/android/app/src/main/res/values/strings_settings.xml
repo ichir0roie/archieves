@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_app">アプリ</string>
+    <string name="settings_section_tools">道具</string>
+    <string name="settings_section_account">アカウント</string>
+    <string name="settings_section_ai" translatable="false">AI</string>
+    <string name="settings_section_data">データ</string>
+    <string name="settings_section_about">このサービスについて</string>
+    <string name="settings_input_hint">的のズームと感度、数字のボタンの並び</string>
+    <string name="settings_failed">完了できませんでした。しばらくしてからやり直してください</string>
+    <string name="settings_payment_failed">支払いを完了できませんでした。何も変えていません</string>
+    <string name="settings_open_failed">開けるアプリがありません</string>
+    <string name="settings_copied">コピーしました</string>
+    <string name="settings_copy_value">%1$sをコピー</string>
+    <string name="settings_share_value">%1$sを共有</string>
+
+    <string name="settings_language">言語</string>
+    <string name="settings_language_description">画面に出す言語を選びます。選んだ言語はこの端末に保存されます。</string>
+    <string name="settings_language_system">端末の設定に合わせる</string>
+    <string name="settings_language_ja" translatable="false">日本語</string>
+    <string name="settings_language_en" translatable="false">English</string>
+
+
+    <string name="settings_ai_title">AI の利用</string>
+    <string name="settings_ai_state_consented">同意しています</string>
+    <string name="settings_ai_state_not_consented">同意していません</string>
+    <string name="settings_ai_description">ゲームを終えると「AIコメント」を自動で、ホームのボタンを押すと「今日のメニュー」を、AI が書きます。</string>
+    <string name="settings_ai_sent">書いてもらうために、ゲームの記録(点数・矢の位置・場所・天気など)、コメント、日記、練習の目標、前に AI が書いたコメントとメニューを、AI の Claude を提供する Anthropic, PBC(米国)に送ります。名前とメールアドレスは送りません。ただし、コメントや日記に書いたことは、そのまま送られます。</string>
+    <string name="settings_ai_consented">送ることに同意しています。取り消すと、これからは送らず、AI も書きません。</string>
+    <string name="settings_ai_complimentary">無料で、回数を気にせず使えます。</string>
+    <plurals name="settings_ai_free">
+        <item quantity="other">毎月 %1$d 回まで無料で使えます(今月はあと %2$d 回)。どちらも 1 回に数え、AI が書けなかったときは数えません。</item>
+    </plurals>
+    <string name="settings_ai_organization_pays">無料の分を使い切ったあとは、所属の組織のサブスクで使えます。</string>
+    <string name="settings_ai_consent">同意して使う</string>
+    <string name="settings_ai_withdraw">同意を取り消す</string>
+
+    <string name="settings_plan_title">AI のサブスク</string>
+    <string name="settings_plan_lead">無料の分を使い切ったあとも使えます。月額は使った回数で決まり、%1$s から、最大でも %2$s です。</string>
+    <string name="settings_plan_open">月額 %1$s から申し込む</string>
+    <string name="settings_plan_subscribe">申し込む</string>
+    <string name="settings_plan_choose">月額の上限を選んでください。使った回数で決まる月額が、これより高くなることはありません。</string>
+    <plurals name="settings_plan_tier">
+        <item quantity="other">月 %1$d 回まで</item>
+    </plurals>
+    <string name="settings_plan_tier_unlimited">回数の上限なし</string>
+    <string name="settings_plan_monthly">月額 %1$s</string>
+    <plurals name="settings_plan_term_count">
+        <item quantity="other">回数には、無料の %1$d 回も入ります。使わない月も %2$s かかります。</item>
+    </plurals>
+    <string name="settings_plan_term_raise">月額が上がる 1 回は自動では書かず、頼むボタンのそばで額を知らせます。次の月は %1$s に戻ります。</string>
+    <string name="settings_plan_term_limit">上限の回数に届いたら、次の月まで止まります。上限はいつでも変えられます。</string>
+    <string name="settings_plan_term_daily">1 日に使えるのは、AIコメント %1$d 回・今日のメニュー 1 つまでです。</string>
+    <string name="settings_plan_term_month">月は日本時間の 1 日から末日までです。途中で申し込んでも、月額は変わりません。</string>
+    <string name="settings_plan_term_cancel">いつでも解約でき、その月の終わりまで使えます。</string>
+    <string name="settings_plan_total">%1$sの請求の見込み</string>
+    <string name="settings_plan_uses">今月の回数</string>
+    <plurals name="settings_plan_use_count">
+        <item quantity="other">%1$d 回</item>
+    </plurals>
+    <string name="settings_plan_limit">月額の上限</string>
+    <string name="settings_plan_limit_with_tier">%1$s (%2$s)</string>
+    <string name="settings_plan_ending">解約しました。%1$sの終わりまで使えます。</string>
+    <string name="settings_plan_change_limit">月額の上限を変える</string>
+    <string name="settings_plan_resume">解約をやめて続ける</string>
+    <string name="settings_plan_cancel">サブスクを解約する</string>
+    <string name="settings_plan_cancel_confirm">%1$sの終わりで解約します。それまでは使えて、%1$sの分は請求されます。</string>
+    <string name="settings_plan_invoices">これまでの請求</string>
+    <string name="settings_plan_title_organization">AI のサブスク(組織で払う)</string>
+    <string name="settings_plan_lead_organization">所属している人が、無料の分を使い切ったあとも使えます。月額は、その月に使った人それぞれの回数で決まり、一人 %1$s から、最大でも %2$s です。</string>
+    <string name="settings_plan_choose_organization">一人あたりの月額の上限を選んでください。使った回数で決まる月額が、これより高くなることはありません。</string>
+    <plurals name="settings_plan_organization_term_sum">
+        <item quantity="other">無料の %1$d 回を使い切って、組織の分を使った人だけ、それぞれの月額を足して請求します。だれも使わない月はかかりません。</item>
+    </plurals>
+    <plurals name="settings_plan_organization_term_count">
+        <item quantity="other">回数には、その人の無料の %1$d 回も入ります。</item>
+    </plurals>
+    <string name="settings_plan_organization_term_limit">上限の回数に届いた人は、次の月まで止まります。上限はいつでも変えられます。</string>
+    <string name="settings_plan_organization_term_daily">1 日に使えるのは、一人 AIコメント %1$d 回・今日のメニュー 1 つまでです。</string>
+    <string name="settings_plan_organization_term_private">だれが何回使ったかは表示しません。</string>
+    <string name="settings_plan_users">今月使った人</string>
+    <plurals name="settings_plan_user_count">
+        <item quantity="other">%1$d 人</item>
+    </plurals>
+    <string name="settings_plan_limit_organization">一人の月額の上限</string>
+    <string name="settings_plan_invoice_organization">%1$s · %2$s</string>
+
+    <string name="settings_two_factor_title">二段階認証</string>
+    <string name="settings_two_factor_state_on">有効</string>
+    <string name="settings_two_factor_state_off">無効</string>
+    <string name="settings_two_factor_description">サインインのときに、パスワードに加えて認証アプリ(Google Authenticator・1Password など)の 6 桁のコードを求めます。</string>
+    <string name="settings_two_factor_enabled">二段階認証は有効です。</string>
+    <string name="settings_two_factor_set_up">二段階認証を設定する</string>
+    <string name="settings_two_factor_add">認証アプリにこのアカウントを足し、出てきた 6 桁のコードを入れてください。</string>
+    <string name="settings_two_factor_open_app">この端末の認証アプリで開く</string>
+    <string name="settings_two_factor_qr_hint">ほかの端末の認証アプリで読み取るときは、この QR を使います。</string>
+    <string name="settings_two_factor_qr">認証アプリに読ませる QR コード</string>
+    <string name="settings_two_factor_no_app">開ける認証アプリがありません。下のキーを認証アプリに入れてください</string>
+    <string name="settings_two_factor_secret">認証アプリへ入れるキー</string>
+    <string name="settings_two_factor_code">6 桁のコード</string>
+    <string name="settings_two_factor_verify">有効にする</string>
+    <string name="settings_two_factor_wrong_code">コードが違います。認証アプリの今のコードを入れてください。</string>
+    <string name="settings_two_factor_lost_note">認証アプリを無くすとサインインできなくなります。機種を変えるときは、先に無効にするか、認証アプリを移してください。</string>
+    <string name="settings_two_factor_disable">無効にする</string>
+    <string name="settings_two_factor_disable_title">二段階認証を無効にする</string>
+    <string name="settings_two_factor_disable_confirm">サインインのときに、パスワードだけを求めるようになります。</string>
+
+    <string name="settings_delete_account_title">アカウントの削除</string>
+    <string name="settings_delete_account_description">アカウントと、これまでの記録・日記・コメント・意見箱に送ったものをすべて削除します。削除したものは戻せません。残したい記録は、先にエクスポートしてください。</string>
+    <string name="settings_delete_account_submit">アカウントを削除する</string>
+    <string name="settings_delete_account_confirm">アカウントとすべての記録を削除します。この操作は取り消せません。</string>
+    <string name="settings_delete_account_deleting">削除中…</string>
+
+    <string name="settings_tokens_title">AI のトークン</string>
+    <string name="settings_tokens_description">Claude・ChatGPT などの AI に、自分の記録(ゲーム・ラウンド・エンド・矢・コメント・日記・統計)を読ませるためのトークンを発行します。トークンでできるのは自分の記録を読むことと、スコアの画面の「AIコメント」とホームの「今日のメニュー」を書くこと、日記を取り込むことだけで、記録の書き換え・他の人のデータ・設定には使えません。</string>
+    <string name="settings_tokens_name">名前</string>
+    <string name="settings_tokens_name_hint">どこに渡したかを見分けるための名前です。</string>
+    <string name="settings_tokens_default_name" translatable="false">Claude Code</string>
+    <string name="settings_tokens_term">有効期限</string>
+    <plurals name="settings_tokens_days">
+        <item quantity="other">%1$d日</item>
+    </plurals>
+    <string name="settings_tokens_submit">トークンを発行する</string>
+    <string name="settings_tokens_submitting">発行中…</string>
+    <string name="settings_tokens_issued_title">トークンを発行しました</string>
+    <string name="settings_tokens_issued_note">このトークンは今しか表示しません。コピーして、他の人に見せないところに保管してください。</string>
+    <string name="settings_tokens_setup_note">使う AI に合わせて、次のどれかを設定してください。設定すれば、AI に頼むだけで記録を読み、AIコメントや今日のメニューを書きます。</string>
+    <string name="settings_tokens_token">トークン</string>
+    <string name="settings_tokens_mcp_title">MCP(Claude Code・Cursor・Gemini CLI・VS Code など)</string>
+    <string name="settings_tokens_mcp_note">MCP のサーバー(HTTP)として URL を足し、ヘッダーに Authorization を付けます。</string>
+    <string name="settings_tokens_mcp_url">MCP の URL</string>
+    <string name="settings_tokens_mcp_header">ヘッダー</string>
+    <string name="settings_tokens_claude_code_command">Claude Code に足すコマンド</string>
+    <string name="settings_tokens_connector_title">コネクタ(claude.ai・ChatGPT など、URL だけで繋ぐもの)</string>
+    <string name="settings_tokens_connector_note">カスタムコネクタ(MCP)に、この URL を認証なしで足します。URL そのものがトークンなので、人に見せないでください。</string>
+    <string name="settings_tokens_connector_url">トークン入りの MCP の URL</string>
+    <string name="settings_tokens_rest_title">API(Claude Code on the web など、MCP を使わない AI)</string>
+    <string name="settings_tokens_rest_note">環境(environment)の設定で network secret を足し(種類は Bearer、ヘッダーは Authorization、ホストとトークンは下と上の値)、環境変数を入れます。頼むときは「ARCHIEVES_API_URL/guide を読んでから」と添えてください。</string>
+    <string name="settings_tokens_secret_host">network secret のホスト</string>
+    <string name="settings_tokens_env_var">環境変数</string>
+    <string name="settings_tokens_list_title">発行したトークン</string>
+    <string name="settings_tokens_empty">発行したトークンはありません。</string>
+    <string name="settings_tokens_created">発行 %1$s</string>
+    <string name="settings_tokens_expires">期限 %1$s</string>
+    <string name="settings_tokens_expired">期限切れ</string>
+    <string name="settings_tokens_revoke">失効させる</string>
+    <string name="settings_tokens_revoke_title">トークンの失効</string>
+    <string name="settings_tokens_revoke_confirm">「%1$s」を失効させます。このトークンを渡した AI は、もう記録を読めなくなります。</string>
+    <string name="settings_tokens_too_many">発行できるトークンの数を越えています。使っていないトークンを失効させてください。</string>
+
+    <string name="settings_import_title">インポート</string>
+    <string name="settings_import_source">エクスポート元</string>
+    <string name="settings_import_source_mytargets" translatable="false">Android: MyTargets</string>
+    <string name="settings_import_source_archieves">archieves(このアプリ)</string>
+    <string name="settings_import_description_archieves">このアプリでエクスポートしたファイル (.db) をアップロードすると、ゲーム・日記・目盛り帳・練習の目標を自分の記録としてインポートします。ゲームは新しく足します。同じ日記と、もうある目盛り・目標は飛ばします。</string>
+    <string name="settings_import_description_mytargets">MyTargets のバックアップ (.sqlite / .sqlite3 / .db) をアップロードすると、自分のゲームとしてインポートします。</string>
+    <string name="settings_import_done">インポートが完了しました</string>
+    <string name="settings_import_summary">ゲーム %1$d 件 / ラウンド %2$d 件 / エンド %3$d 件 / 矢 %4$d 本</string>
+    <string name="settings_import_notes_summary">日記 %1$d 件 / 目盛り %2$d 件</string>
+    <string name="settings_import_choose_file">ファイルを選択</string>
+    <string name="settings_import_importing">インポート中…</string>
+    <string name="settings_import_submit">インポート</string>
+    <string name="settings_import_rejected">このファイルは取り込めませんでした。エクスポート元とファイルを確かめてください</string>
+    <string name="settings_import_unreadable">ファイルを読めませんでした。選び直してください</string>
+
+    <string name="settings_export_title">エクスポート</string>
+    <string name="settings_export_description">自分の記録(ゲーム・コメント・日記・目盛り帳・練習の目標)を SQLite のファイル (.db) でダウンロードします。写真は入りません。表と列の説明もファイルの中に入っているので、他のアプリや AI でも読めます。この画面のインポートで取り込み直せます。</string>
+    <string name="settings_export_submit">ダウンロード (.db)</string>
+    <string name="settings_export_exporting">作成中…</string>
+    <string name="settings_export_saved">保存しました</string>
+    <string name="settings_export_save_failed">選んだ所に保存できませんでした</string>
+
+    <string name="finances_title">運営の収支</string>
+    <string name="finances_link">運営の収支を見る</string>
+    <string name="finances_description">このサービスに入ったお金と、かかったお金です。単位は US ドルで、月が終わったあとに公開します。</string>
+    <string name="finances_empty">公開した月はまだありません</string>
+    <string name="finances_subscription">サブスク</string>
+    <string name="finances_tip">おひねり</string>
+    <string name="finances_ai">AI(Anthropic)</string>
+    <string name="finances_aws">サーバー(AWS)</string>
+    <string name="finances_fee">決済の手数料</string>
+    <string name="finances_maintenance">運用保守</string>
+    <string name="finances_left">残った額</string>
+    <string name="finances_short">足りなかった額</string>
+    <string name="finances_tip_description">気が向いたらどうぞ。サーバー・AI・運用保守に使います。払っても払わなくても、使える機能は変わりません。</string>
+    <string name="finances_tip_confirm">今月の請求に、おひねり %1$s を足します。</string>
+    <string name="finances_tip_add">おひねりを足す</string>
+    <string name="finances_tip_this_month">今月のおひねり %1$s。ありがとうございます。</string>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_announcements_empty">お知らせはありません</string>
+    <string name="support_feedback_description">ご意見・ご要望・不具合をお送りください。返信はこの画面に表示されます。</string>
+    <string name="support_feedback_body">内容</string>
+    <string name="support_feedback_email">返信先のメールアドレス</string>
+    <string name="support_feedback_email_hint">空のときはサインインしているアカウントのメールアドレスを使います。</string>
+    <string name="support_feedback_submit">送信</string>
+    <string name="support_feedback_submitting">送信中…</string>
+    <string name="support_feedback_sent">送信しました</string>
+    <string name="support_feedback_send_failed">送れませんでした。しばらくしてからやり直してください</string>
+    <string name="support_feedback_history">送った内容</string>
+    <string name="support_feedback_empty">まだ送った内容はありません</string>
+    <string name="support_feedback_reply">返信</string>
+    <string name="support_feedback_reply_at">返信 · %1$s</string>
+    <string name="support_feedback_no_reply">返信待ち</string>
+    <string name="support_guide_record_title">記録する</string>
+    <string-array name="support_guide_record_items">
+        <item>ホームの「ゲーム開始」で、弓の種類・距離・的の種類・矢の本数を選んで始めます</item>
+        <item>的で入力: 矢の当たった所を押します。押しているあいだは指の上にズームが出るので、指を動かして狙い、離すと記録します</item>
+        <item>数字だけで入力: ゲーム設定の「入れ方」で「数字だけ」を選ぶと、数字のボタンで点数だけを入れます(矢の位置は記録しません)</item>
+        <item>練習した場所・天気・風は、ゲーム設定の「場所・天気(任意)」に残せます。残しておくと、統計を場所や風ごとに見られます</item>
+        <item>サイトの目盛りや弦を取る位置は、ゲーム設定の距離の下の「照準を書く」で残せます。次から、その距離を選ぶと前回の値が出ます</item>
+        <item>入力中の記録は端末に置き、「終了」でまとめて保存します。途中で閉じても、ホームの「続ける」から戻れます</item>
+        <item>過去の日付の記録は、スコアの画面の「あとから入力」で付けられます</item>
+    </string-array>
+    <string name="support_guide_review_title">見返す</string>
+    <string-array name="support_guide_review_items">
+        <item>スコア: ゲームごとの点数表と、矢の当たった位置を見られます。エンドの行を押すと、そのエンドの矢だけを的に出します</item>
+        <item>ゲーム・ラウンド・エンドには、コメントのアイコンからコメントを書けます</item>
+        <item>統計: 点数の推移や平均のほか、矢の集まり方・後半に落ちていないか・場所や風ごとの平均を見て、次に直す所を探せます</item>
+        <item>AIコメント: 設定の「AI の利用」で同意すると、ゲームを終えたときに、良かった点や次に試すことを AI がスコアの画面に書きます</item>
+        <item>練習の目標: 週に射つ本数を決めると、今週と今月の本数、続けて達成した週の数がホームに出ます</item>
+        <item>今日のメニュー: ホームのボタンを押すと、直近の練習と日記をもとに、今日の目標・気をつけること・練習の流れを AI が書いてホームに出します</item>
+        <item>日記: その日の調子や気づきを、スコアと並べて書き残せます</item>
+    </string-array>
+    <string name="support_guide_export_title">記録の持ち出し・AI</string>
+    <string-array name="support_guide_export_items">
+        <item>設定の「エクスポート」で、自分の記録を SQLite のファイルでダウンロードできます</item>
+        <item>設定の「AI のトークン」で、Claude・ChatGPT などの AI に自分の記録を読ませたり、「AIコメント」や「今日のメニュー」を書いてもらったりできます</item>
+    </string-array>
+    <string name="support_guide_help_title">困ったとき</string>
+    <string-array name="support_guide_help_items">
+        <item>分からないこと・不具合は、「その他」の「意見箱」から送ってください。返信はその画面に出ます</item>
+    </string-array>
+    <string name="support_guide_open_feedback">意見箱を開く</string>
+</resources>

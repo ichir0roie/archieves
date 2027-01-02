@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 人の画面(ランキング・プロフィール・プロフィールの設定と登録・組織・公開のスコア)の文言。Web の source/front/src/lib/text/ja/profile.ts・stats.ts と揃える -->
+<resources>
+    <string name="ranking_period">期間</string>
+    <string name="ranking_period_month">月間</string>
+    <string name="ranking_period_year">年間</string>
+    <string name="ranking_period_total">全期間</string>
+    <string name="ranking_metric">順位の基準</string>
+    <string name="ranking_metric_total">合計点</string>
+    <string name="ranking_metric_round">ラウンド平均</string>
+    <string name="ranking_metric_point">矢平均</string>
+    <string name="ranking_bow_type">弓の種類</string>
+    <string name="ranking_distance">距離</string>
+    <string name="ranking_distance_value" translatable="false">%1$dm</string>
+    <string name="ranking_organization">所属</string>
+    <string name="ranking_organization_hint">名前の先頭を打って、候補から選ぶとその所属で絞ります</string>
+    <string name="ranking_all">すべて</string>
+    <string name="ranking_filter_value" translatable="false">%1$s: %2$s</string>
+    <string name="ranking_match_filter">試合 %1$s のみ</string>
+    <string name="ranking_match_clear">試合の絞り込みを外す</string>
+    <string name="ranking_match_note">試合で絞ったときは、公開範囲に依らず試合に出た人を全員載せます。</string>
+    <string name="ranking_visibility_note">ランキングを公開している人(全体公開か、同じ所属へのグループ公開)だけが載ります。</string>
+    <string name="ranking_empty">該当するデータがありません</string>
+    <string name="ranking_value_total">%1$s点</string>
+    <string name="ranking_value_round">%1$s点/ラウンド</string>
+    <string name="ranking_value_point">%1$s点/本</string>
+    <plurals name="ranking_rounds">
+        <item quantity="other">%1$d ラウンド</item>
+    </plurals>
+
+    <string name="profile_nickname_value" translatable="false">(%1$s)</string>
+    <plurals name="profile_period">
+        <item quantity="other">直近%1$dゲームの統計 (%2$s 〜 %3$s)</item>
+    </plurals>
+    <string name="profile_no_games">まだゲームがありません</string>
+    <string name="profile_recent_scores">直近のスコア</string>
+    <plurals name="profile_open_recent_scores">
+        <item quantity="other">直近%1$dゲームのスコアを見る</item>
+    </plurals>
+    <string name="profile_recent_diaries">直近の日記</string>
+    <string name="profile_no_diaries">まだ日記がありません</string>
+    <string name="profile_private">このプロフィールは公開されていません</string>
+    <string name="profile_to_settings">プロフィール設定へ</string>
+    <string name="profile_stat_round">ラウンド合計点</string>
+    <string name="profile_stat_end">エンド合計点</string>
+    <string name="profile_stat_point">矢1本あたり</string>
+    <string name="profile_stat_average">平均点</string>
+    <string name="profile_stat_min">最小</string>
+    <string name="profile_stat_max">最大</string>
+    <string name="profile_stat_median">中央値</string>
+    <string name="profile_stat_count">件数</string>
+
+    <string name="profile_shared_title">公開スコア</string>
+    <string name="profile_shared_empty">表示できるスコアがありません。非公開か、削除されたスコアです。</string>
+    <plurals name="profile_shared_count">
+        <item quantity="other">%1$dゲーム</item>
+    </plurals>
+    <string name="profile_shared_distance">距離</string>
+    <string name="profile_shared_target_size">的の大きさ</string>
+    <string name="profile_shared_bow_type">弓の種類</string>
+    <string name="profile_shared_no_scores">このゲームにはまだスコアがありません</string>
+
+    <string name="profile_settings_title">プロフィール設定</string>
+    <string name="profile_name">名前</string>
+    <string name="profile_nickname">ニックネーム</string>
+    <string name="profile_organization">所属</string>
+    <string name="profile_organization_hint">今ある組織に入るには、組織を管理する人の承認が要ります。まだ無い名前なら、組織を作って管理する人になります。</string>
+    <string name="profile_organization_none">所属なし</string>
+    <string name="profile_organization_change">変える</string>
+    <string name="profile_organization_name">組織の名前</string>
+    <string name="profile_organization_dialog_hint">名前の先頭を打つと、今ある組織が候補に出ます</string>
+    <string name="profile_organization_clear">所属なしにする</string>
+    <string name="profile_organization_requested">「%1$s」に申請中です。承認されるまで、所属は「%2$s」のままです。</string>
+    <string name="profile_organization_requested_none">「%1$s」に申請中です。承認されるまで、所属は無しのままです。</string>
+    <string name="profile_manage_members">メンバーの管理</string>
+    <plurals name="profile_manage_members_requests">
+        <item quantity="other">メンバーの管理(申請 %1$d 件)</item>
+    </plurals>
+    <string name="profile_leave_confirm">「%1$s」から抜けます。戻るには、もう一度申請して承認を受けます。</string>
+    <string name="profile_leave">抜ける</string>
+    <string name="profile_visibility_profile">プロフィールの公開範囲</string>
+    <string name="profile_visibility_ranking">ランキングの公開範囲</string>
+    <string name="profile_visibility_score">スコアの公開範囲</string>
+    <string name="profile_visibility_diary">日記の公開範囲</string>
+    <string name="profile_visibility_private">非公開</string>
+    <string name="profile_visibility_organization">グループ公開</string>
+    <string name="profile_visibility_public">全体公開</string>
+    <string name="profile_visibility_hint">グループ公開は、同じ所属の人にだけ見せます(所属が無いときは非公開と同じ)。非公開のランキングには自分も載りません。全体公開のスコアは、公開URLからサインインしていない人も見られます。日記は、公開した相手のプロフィールの画面に直近の分が載ります。</string>
+    <string name="profile_saving">保存中…</string>
+    <string name="profile_save_failed">保存できませんでした。しばらくしてからやり直してください</string>
+    <string name="profile_register">登録</string>
+    <string name="profile_register_intro">はじめに、プロフィールを登録してください。名前と公開範囲は、あとから変えられます。</string>
+
+    <string name="organization_title">組織情報</string>
+    <string name="organization_location">所在</string>
+    <string name="organization_homepage">ホームページ</string>
+    <string name="organization_parent">上位組織</string>
+    <string name="organization_requests">参加の申請</string>
+    <string name="organization_no_requests">承認を待っている申請はありません</string>
+    <string name="organization_requested_at">申請 %1$s</string>
+    <string name="organization_approve">承認する</string>
+    <string name="organization_reject">断る</string>
+    <string name="organization_members">メンバー(%1$d 人)</string>
+    <string name="organization_no_members">メンバーはいません</string>
+    <string name="organization_members_note">承認した人には、公開範囲を「グループ公開」にしているメンバーのプロフィール・スコア・日記などが見えます。知っている人だけを承認してください。</string>
+    <string name="organization_manager">管理する人</string>
+    <string name="organization_make_manager">管理する人にする</string>
+    <string name="organization_unmake_manager">管理から外す</string>
+    <string name="organization_remove">外す</string>
+    <string name="organization_remove_title">メンバーを外す</string>
+    <string name="organization_remove_confirm">「%1$s」を組織から外します。戻るには、もう一度申請して承認を受けます。</string>
+    <string name="organization_member_actions">%1$sの操作</string>
+    <string name="organization_action_failed">操作できませんでした。しばらくしてからやり直してください</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diary_list_title">All entries</string>
+    <string name="diary_to_list">See all entries</string>
+    <string name="diary_description">Write down what you thought today. Only you can see your entries unless you share them in your profile settings.</string>
+    <string name="diary_body">Entry</string>
+    <string name="diary_submit">Write</string>
+    <string name="diary_submitting">Sending…</string>
+    <string name="diary_recent">Recent entries</string>
+    <string name="diary_empty">No entries yet</string>
+    <string name="diary_edit_title">Edit entry</string>
+    <string name="diary_saving">Saving…</string>
+    <string name="diary_send_failed">Could not send. Please try again later</string>
+    <string name="diary_delete_confirm_title">Delete entry</string>
+    <string name="diary_delete_confirm">This entry will be deleted. Deleted entries cannot be restored.</string>
+    <string name="diary_collapse_all">Collapse all</string>
+    <string name="diary_expand_all">Expand all</string>
+    <string name="diary_expand">Open</string>
+    <plurals name="diary_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+</resources>

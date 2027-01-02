@@ -6,6 +6,9 @@ class MockAuth : Auth {
 
     override suspend fun isSignedIn(): Boolean = signedIn
 
+    // テスト用の API のモックの利用者(source/back の mock の sub)と同じ名前にしておく
+    override suspend fun account(): Account? = if (signedIn) Account("local-dev-user", "local-dev-user@example.com") else null
+
     override suspend fun signIn(
         email: String,
         password: String,
@@ -24,4 +27,11 @@ class MockAuth : Auth {
         if (!signedIn) throw SignInRequiredException()
         return "mock-token-local-dev-user"
     }
+
+    override val twoFactor: TwoFactor? = null
+
+    override val accounts: Accounts? = null
+
+    // モックの利用者には、消す相手がいない
+    override suspend fun deleteUser(): Boolean = true
 }
