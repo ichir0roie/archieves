@@ -226,6 +226,34 @@
           "endsPattern": "\\[tools\\.dev\\] 画面: http://localhost"
         }
       }
+    },
+    {
+      // 端末が複数つながっているときは ANDROID_SERIAL で指す(.claude/docs/android.md の「実機」)
+      "label": "android: install and open on device (local)",
+      "type": "shell",
+      "command": "./.claude/scripts/android-install.sh",
+      "args": [
+        "local"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "android: check (test, lint, build)",
+      "type": "shell",
+      "command": "./.claude/scripts/android.sh",
+      "args": [
+        ":core:test",
+        ":app:testLocalDebugUnitTest",
+        ":app:lintLocalDebug",
+        ":app:assembleLocalDebug"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
     }
   ]
 }

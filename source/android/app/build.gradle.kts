@@ -28,6 +28,8 @@ android {
     flavorDimensions += "environment"
     productFlavors {
         create("local") {
+            // Android Studio で開いたとき、はじめに選ばれるものにする
+            isDefault = true
             dimension = "environment"
             applicationIdSuffix = ".local"
             versionNameSuffix = "-local"
@@ -77,12 +79,14 @@ android {
         }
         managedDevices {
             allDevices {
-                // 軽いイメージ(ATD)は API 30 だけにある
+                // 対応する古い OS の側を、軽いイメージ(ATD)のうち一番古い API 30 で確かめる
                 create<ManagedVirtualDevice>("api30") {
                     device = "Pixel 2"
                     apiLevel = 30
                     systemImageSource = "aosp-atd"
-                    testedAbi = "x86"
+                    // 付けないと x86 のイメージを選ぶ。そちらだけ別のライセンスへの同意が要る
+                    require64Bit = true
+                    testedAbi = "x86_64"
                 }
             }
         }
