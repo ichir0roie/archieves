@@ -61,9 +61,9 @@ type Drag = {
  * そこから求めた的の輪を重ねて描く(形の持ち方は lib/photo/alignment.ts の AlignmentShape)。
  *
  * 1. 点の無い所をなぞると、全体を動かす(十字線の交わる所を印刷の中心へ運ぶ)
- * 2. 上・右・下・左の点を動かすと、その側だけ楕円が伸び縮みする(向かいの点と中心は残る)。中心が残るので、
- *    楕円を縁に合わせるだけで斜めも直る
- * 3. 中心の丸を動かすと、縁の輪はそのままで、内の輪と十字線が寄る
+ * 2. 十字線の端の上・右・下・左の点を動かすと、その側だけ楕円が伸び縮みする(中心は残る)。中心が残るので、
+ *    楕円を縁に合わせるだけで斜めも直る。上・下は縦にだけ動き、右・左は上下に動かすと十字線の横ごと傾く
+ * 3. 中心の丸を動かすと、縁の輪はそのままで、内の輪と十字線(端の点も)が寄る
  *
  * 輪が印刷の線に重なったら、保存すると補正し直す。
  */
@@ -110,7 +110,8 @@ export default function PhotoAlignment({ src, initial, onSave, onClose }: Props)
 
   const homography = shape && isUsableShape(shape) ? shapeHomography(shape) : null;
   const usable = homography !== null;
-  const handles = shape ? [...handlesOf(shape), middleOf(shape)] : [];
+  const edges = shape && usable ? handlesOf(shape) : null;
+  const handles = shape && edges ? [...edges, middleOf(shape)] : [];
   const center = handles.length ? toScreen(handles[MIDDLE]) : null;
 
   /** 的の縦と横の直径(縁から縁まで)。射影でも直線のまま写る */

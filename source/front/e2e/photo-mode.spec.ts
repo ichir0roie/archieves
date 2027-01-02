@@ -98,6 +98,25 @@ function analysisSaved(page: Page) {
   return page.waitForResponse((r) => r.request().method() === "PUT" && PHOTO_ANALYSIS.test(r.url()));
 }
 
+/** 的を手で合わせる 4 つの丸が、十字線の端に乗っている */
+async function expectHandlesOnCrosshair(page: Page) {
+  const { ends, handles } = await page.locator(".PhotoAlignment svg").evaluate((svg) => ({
+    // 縦(上・下)・横(左・右)の順に描いてある
+    ends: [...(svg.querySelector(".alignment-crosshair")?.getAttribute("d") ?? "").matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(
+      (match) => [Number(match[1]), Number(match[2])],
+    ),
+    handles: [...svg.querySelectorAll("circle.alignment-handle")].map((circle) => [
+      Number(circle.getAttribute("cx")),
+      Number(circle.getAttribute("cy")),
+    ]),
+  }));
+  expect(ends).toHaveLength(4);
+  const [top, bottom, left, right] = ends;
+  [top, right, bottom, left].forEach(([x, y], i) => {
+    expect(Math.hypot(handles[i][0] - x, handles[i][1] - y)).toBeLessThan(0.2);
+  });
+}
+
 /** カメラの入力。撮ったあとに入力の部品が替わっても受け取れるよう、記入画面の枠に一つだけ置く */
 function camera(page: Page) {
   return page.locator("input.PhotoCameraInput");
@@ -170,12 +189,14 @@ test("the arrows are entered on the target right after the photo, fixed there an
   await page.locator(".TargetAlignButton").click();
   const handles = page.locator(".PhotoAlignment svg circle.alignment-handle");
   await expect(handles).toHaveCount(4);
+  await expectHandlesOnCrosshair(page);
   const handle = await handles.first().boundingBox();
   if (!handle) throw new Error("alignment handle not laid out");
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 - 10, { steps: 4 });
   await page.mouse.up();
+  await expectHandlesOnCrosshair(page);
   // 端末の元の写真をブラウザで処理し直す(送るのは終了したあと)
   await page.locator(".PhotoAlignmentSave").click();
   await expect(page.locator(".PhotoAlignment")).toHaveCount(0, { timeout: PROCESS_TIMEOUT });

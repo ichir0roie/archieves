@@ -3,7 +3,8 @@
  *
  * 1. 色の帯(金・赤・青)の塊を取る。畳は金と同じ色相なので、「丸く詰まっていて、
  *    まわりを赤が囲む」金の塊を的の中心として選ぶ(両隣の的が写っていても、画像の中央に近いもの)
- * 2. 金・金+赤・金+赤+青 の外形に楕円を当てはめる。矢・穴で欠けた所は凸包で埋める
+ * 2. 金・金+赤・金+赤+青 の外形に楕円を当てはめる。矢・穴で欠けた所は凸包で埋める。
+ *    大きさの比が合わない帯(紙が破れて金が欠けた・日陰で青が白い紙まで広がった)は使わない
  * 3. 同心円の像の性質で、斜めから撮った歪み(射影)を戻す。本当の中心の像は、二つの楕円の極線が
  *    同じになる点(一般化固有ベクトル)で、その極線が消失線になる。消失線を無限遠へ送ってから、
  *    外側の楕円を円にする
@@ -42,13 +43,27 @@ type Ring = "yellow" | "red" | "blue";
 
 /** 帯の外側の半径(的の半径に対する割合)。金の外は 9 点の外、赤の外は 7 点の外、青の外は 5 点の外 */
 const RING_RADIUS: Record<Ring, number> = { yellow: 0.2, red: 0.4, blue: 0.6 };
-/** 楕円の大きさの比の、受ける幅。外れた当てはめ(帯が矢・影で切れた)を捨てる */
+/**
+ * 二つの帯の大きさの比の、受ける幅(本当の比に対する割合)。外れた当てはめ(帯が矢・影で切れた)を捨てる。
+ * 青と組むときは狭くする。決まった色の幅だけで青を取ったときの実測で、正しく取れた写真では赤との比が
+ * 本当の 0.95〜1.04 倍に収まり、青が黒い帯や白い紙まで広がった写真では 1.24 倍以上だった
+ */
 const RING_RATIO_TOLERANCE: [number, number] = [0.75, 1.3];
+const BLUE_RATIO_TOLERANCE: [number, number] = [0.88, 1.13];
 /**
  * 金・赤の帯から出した二つの中心の差の上限(的に対する割合)。崩れていない写真では 0.016 以下で、
  * 崩れた写真(赤の楕円が帯の上の矢で歪んだ)では 0.05 ほど離れる
  */
 const MAX_CENTER_DISAGREEMENT = 0.02;
+
+/**
+ * 青の帯をつなぐ幅(px)。赤との境の細い線をまたげればよい。黒・白の帯に印刷された細い線は日陰では青に
+ * 見えるので、広くつなぐと、青の帯がその線まで片側へ広がる
+ */
+const BLUE_GAP = 5;
+/** 青とみなす彩度・明度の下限(青の帯の中央値に対する割合)。明度は、帯に人の影が落ちた所も残るよう低くする */
+const BLUE_MIN_SATURATION_RATIO = 0.8;
+const BLUE_MIN_VALUE_RATIO = 0.5;
 
 export type TargetFit = {
   /** 画像の px を、的に対する割合へ写す 3x3 */
@@ -288,48 +303,84 @@ function homographyFrom(ellipses: Partial<Record<Ring, Ellipse>>, size: number):
   return { homography: multiply(rotate, homography), center };
 }
 
+/**
+ * 大きさの比が合う帯だけを残す。金は真ん中で矢が集まって最初に破れるので、金が合わなくても、
+ * 赤と青が合えばその二つで決める。二つそろわなければ null
+ */
+function agreedRings(ellipses: Partial<Record<Ring, Ellipse>>): Partial<Record<Ring, Ellipse>> | null {
+  const { yellow, red, blue } = ellipses;
+  const agrees = (outer: Ring, inner: Ring, [low, high]: [number, number]) => {
+    const o = ellipses[outer];
+    const i = ellipses[inner];
+    if (!o || !i) return false;
+    const ratio = (o.a + o.b) / RING_RADIUS[outer] / ((i.a + i.b) / RING_RADIUS[inner]);
+    return low < ratio && ratio < high;
+  };
+  const goldFitsRed = agrees("red", "yellow", RING_RATIO_TOLERANCE);
+  if (agrees("blue", "red", BLUE_RATIO_TOLERANCE)) return goldFitsRed ? { yellow, red, blue } : { red, blue };
+  if (agrees("blue", "yellow", BLUE_RATIO_TOLERANCE)) return { yellow, blue };
+  return goldFitsRed ? { yellow, red } : null;
+}
+
+/**
+ * 青の帯の画素。日陰の写真では白い紙も黒い帯の照り返しも青くかぶり、決まった色の幅では青に入るので、
+ * 赤のすぐ外(青の帯の中)の青の濃さ・明るさを測り、それに近い画素だけを残す
+ */
+function blueBand({ width, height, s, v }: HsvImage, blue: Mask, red: Ellipse): Mask {
+  // 青の外は赤の外の 1.5 倍
+  const outer = insideTest(red, 1.38);
+  const inner = insideTest(red, 1.12);
+  const saturations: number[] = [];
+  const values: number[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      if (!blue.data[i] || !outer(x, y) || inner(x, y)) continue;
+      saturations.push(s[i]);
+      values.push(v[i]);
+    }
+  }
+  const data = new Uint8Array(width * height);
+  if (saturations.length > 0) {
+    const minSaturation = median(saturations) * BLUE_MIN_SATURATION_RATIO;
+    const minValue = median(values) * BLUE_MIN_VALUE_RATIO;
+    for (let i = 0; i < data.length; i++) data[i] = blue.data[i] && s[i] >= minSaturation && v[i] >= minValue ? 1 : 0;
+  }
+  return { width, height, data };
+}
+
+function median(values: number[]): number {
+  return values.sort((a, b) => a - b)[values.length >> 1];
+}
+
 /** 画像の中の的。見つからなければ null */
 export function findTarget(image: RgbImage): TargetFit | null {
   const { width, height } = image;
-  const masks = ringMasks(rgbToHsv(gaussianBlur5(image)));
+  const hsv = rgbToHsv(gaussianBlur5(image));
+  const masks = ringMasks(hsv);
   // 矢・穴で切れた帯をつなぐ幅
   const gap = Math.max(9, Math.floor(Math.max(height, width) / 60));
   const gold = findGold(closeEllipse(masks.yellow, gap), masks.red);
   if (gold === null) return null;
   // 帯ごとに、金の塊と重なる塊を選ぶ(畳の黄は使わない)
-  const regions: Record<Ring, Mask> = {
-    yellow: gold,
-    red: or(gold, masks.red),
-    blue: or(gold, masks.red, masks.blue),
-  };
-  const ellipses: Partial<Record<Ring, Ellipse>> = {};
-  for (const key of ["yellow", "red", "blue"] as const) {
-    const components = connectedComponents(closeEllipse(regions[key], gap));
+  const outline = (region: Mask, gapPx: number): Ellipse | undefined => {
+    const components = connectedComponents(closeEllipse(region, gapPx));
     const overlap = new Int32Array(components.count);
     for (let i = 0; i < gold.data.length; i++) {
       if (gold.data[i]) overlap[components.labels[i]]++;
     }
     let label = 0;
     for (let l = 1; l < components.count; l++) if (overlap[l] > overlap[label]) label = l;
-    const ellipse = fitOuterEllipse(componentRowExtents(components, width, label));
-    if (ellipse) ellipses[key] = ellipse;
-  }
-  if (!ellipses.yellow) return null;
-  // 帯の大きさの比で、当てはめの外れを捨てる(赤の外は金の外の 2 倍、青の外は 3 倍)
-  const sizeOf = (e: Ellipse) => e.a + e.b;
-  const goldSize = sizeOf(ellipses.yellow);
-  const [low, high] = RING_RATIO_TOLERANCE;
-  for (const key of ["red", "blue"] as const) {
-    const ellipse = ellipses[key];
-    if (!ellipse) continue;
-    const expected = RING_RADIUS[key] / RING_RADIUS.yellow;
-    const ratio = sizeOf(ellipse) / goldSize;
-    if (!(expected * low < ratio && ratio < expected * high)) delete ellipses[key];
-  }
-  if (!ellipses.red && !ellipses.blue) return null;
-  const { homography, center } = homographyFrom(ellipses, Math.max(height, width));
-  const outerKey: Ring = ellipses.blue ? "blue" : "red";
-  const outer = ellipses[outerKey] as Ellipse;
+    return fitOuterEllipse(componentRowExtents(components, width, label)) ?? undefined;
+  };
+  const yellow = outline(gold, gap);
+  const red = outline(or(gold, masks.red), gap);
+  const blue = red && outline(or(gold, masks.red, blueBand(hsv, masks.blue, red)), BLUE_GAP);
+  const agreed = agreedRings({ yellow, red, blue });
+  if (agreed === null) return null;
+  const { homography, center } = homographyFrom(agreed, Math.max(height, width));
+  const outerKey: Ring = agreed.blue ? "blue" : "red";
+  const outer = agreed[outerKey] as Ellipse;
   return {
     homography,
     centerX: center[0],

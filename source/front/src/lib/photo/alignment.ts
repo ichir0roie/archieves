@@ -85,8 +85,7 @@ export function defaultAlignment(width: number, height: number): Array<Point> {
  * 伸びたり飛び出したりする。そこで、次の二つに分けて持つ。
  *
  * - 的の縁(1 点の外)の楕円: 中心 center と、楕円の上の右の点・下の点への向き right・down(right と down は
- *   共役な半径)。上・右・下・左の点は center ∓ down・center ± right。一番大きい輪で合わせるので、手のぶれが
- *   内の輪では小さくなる
+ *   共役な半径)。一番大きい輪で合わせるので、手のぶれが内の輪では小さくなる
  * - 印刷の的の中心 middle: 楕円を単位円にした座標で持つ。斜めに撮ると、輪の中心は楕円の中心からずれる。
  *   楕円と本当の中心で、射影が一つに決まる(lib/photo/vision/target.ts の homographyFrom と同じ考え)
  *
@@ -94,6 +93,14 @@ export function defaultAlignment(width: number, height: number): Array<Point> {
  */
 /** 形の楕円の半径(的に対する割合)。的の縁 */
 export const SHAPE_RADIUS = 0.5;
+
+/** 十字線の端の、的の上の位置(的に対する割合)。上・右・下・左 */
+const EDGE_POINTS: ReadonlyArray<Point> = [
+  [0.5, 0.5 - SHAPE_RADIUS],
+  [0.5 + SHAPE_RADIUS, 0.5],
+  [0.5, 0.5 + SHAPE_RADIUS],
+  [0.5 - SHAPE_RADIUS, 0.5],
+];
 
 export type AlignmentShape = {
   center: Point;
@@ -152,14 +159,13 @@ export function middleOf(shape: AlignmentShape): Point {
   ];
 }
 
-/** 上・右・下・左の点(写真の px) */
-export function handlesOf({ center, right, down }: AlignmentShape): Array<Point> {
-  return [
-    [center[0] - down[0], center[1] - down[1]],
-    [center[0] + right[0], center[1] + right[1]],
-    [center[0] + down[0], center[1] + down[1]],
-    [center[0] - right[0], center[1] - right[1]],
-  ];
+/**
+ * 掴む上・右・下・左の点(写真の px)。十字線(的の縦と横の直径)の端。
+ * 楕円の上の右の点・下の点とは別の所になる(斜めに撮ると、的の中心が楕円の中心からずれるため)
+ */
+export function handlesOf(shape: AlignmentShape): Array<Point> | null {
+  const h = shapeHomography(shape);
+  return h && EDGE_POINTS.map((point) => applyHomography(h, point));
 }
 
 /**
@@ -225,8 +231,13 @@ export function shapeFromPoints(points: ReadonlyArray<Point>, width: number, hei
   if (!isUsableAlignment(points)) return null;
   const px = points.map(([x, y]): Point => [x * width, y * height]);
   const h = solveHomography(ALIGNMENT_TARGET_POINTS, px);
-  const inverse = h && invert(h);
-  if (!h || !inverse) return null;
+  return h && shapeFromHomography(h);
+}
+
+/** 的(的に対する割合)→ 写真の px の射影から形を作る。決まらなければ null */
+function shapeFromHomography(h: Homography): AlignmentShape | null {
+  const inverse = invert(h);
+  if (!inverse) return null;
   // 的の縁 (x-0.5)²+(y-0.5)²=r² を、写真の上の二次曲線にする(C' = H⁻ᵀ C H⁻¹)
   const r = SHAPE_RADIUS;
   const circle: Mat3 = [
@@ -282,24 +293,45 @@ function clampMiddle([x, y]: Point): Point {
 }
 
 /**
- * 上・右・下・左の一つを delta だけ動かす。向かいの点はその場に残し、楕円の中心を半分だけずらす。
- * 向かいの点も鏡写しに動かすと、斜めに撮った写真(楕円の中心と印刷の中心がずれる)では、片方を線に乗せると
- * もう片方が外れて合わせきれない。印刷の中心は写真の上で動かさない
+ * 上・右・下・左の一つを delta だけ動かす。点は十字線から外れず、印刷の中心は写真の上で動かない。
+ *
+ * - 上・下: 十字線の縦は写真でも縦(shapeHomography の向きの決め方)なので、縦にだけ動く。ほかの点は残る
+ * - 右・左: 指に付いて動く。上下に動かすと十字線の横が中心を軸に傾き、向かいの点も中心からの長さを保って回る
  */
 export function stretchShape(shape: AlignmentShape, index: number, [dx, dy]: Point): AlignmentShape {
-  const pinned = middleOf(shape);
-  // 上・左は center から引く向きなので、向きを逆にして足す
-  const sign = index === 0 || index === 3 ? -1 : 1;
-  const hx = dx / 2;
-  const hy = dy / 2;
-  const horizontal = index === 1 || index === 3;
-  const next: AlignmentShape = {
-    ...shape,
-    center: [shape.center[0] + hx, shape.center[1] + hy],
-    right: horizontal ? [shape.right[0] + sign * hx, shape.right[1] + sign * hy] : shape.right,
-    down: horizontal ? shape.down : [shape.down[0] + sign * hx, shape.down[1] + sign * hy],
-  };
-  return moveMiddle(next, pinned);
+  const handles = handlesOf(shape);
+  if (!handles) return shape;
+  const middle = middleOf(shape);
+  const arms = handles.map(([x, y]): Point => [x - middle[0], y - middle[1]]);
+  const opposite = (index + 2) % 4;
+  const oppositeLength = Math.hypot(...arms[opposite]);
+  let direction: Point;
+  let length: number;
+  if (index === 0 || index === 2) {
+    const sign = index === 0 ? -1 : 1;
+    direction = [0, sign];
+    length = (arms[index][1] + dy) * sign;
+  } else {
+    const sign = index === 3 ? -1 : 1;
+    // 中心の向こうへ越えない・縦に近づかない(45° まで)
+    const x = Math.max(1, (arms[index][0] + dx) * sign);
+    const y = Math.max(-x, Math.min(x, arms[index][1] + dy));
+    length = Math.hypot(x, y);
+    direction = [(x * sign) / length, y / length];
+  }
+  // 向かい合う点の長さの差 / 和は、印刷の中心と楕円の中心のずれ(単位円の座標)の、その向きの成分。
+  // 縦・横を合わせたずれが MAX_MIDDLE_OFFSET を超えない所で止める
+  const [a, b] = [arms[(index + 1) % 4], arms[(index + 3) % 4]].map((arm) => Math.hypot(...arm));
+  const limit = Math.sqrt(Math.max(0, MAX_MIDDLE_OFFSET ** 2 - ((a - b) / (a + b)) ** 2));
+  const ratio = (1 + limit) / (1 - limit);
+  length = Math.max(oppositeLength / ratio, Math.min(oppositeLength * ratio, length));
+  arms[index] = [direction[0] * length, direction[1] * length];
+  arms[opposite] = [-direction[0] * oppositeLength, -direction[1] * oppositeLength];
+  const h = solveHomography(
+    EDGE_POINTS,
+    arms.map(([x, y]): Point => [middle[0] + x, middle[1] + y]),
+  );
+  return (h && shapeFromHomography(h)) ?? shape;
 }
 
 /** 全体を delta だけ動かす */

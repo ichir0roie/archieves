@@ -18,7 +18,7 @@ import { diagonal, multiply, type Mat3 } from "./matrix";
 import { findTarget, fitFromPoints, scaleFit } from "./target";
 
 /** API に結果と一緒に残す、処理のバージョン */
-export const ANALYZER_VERSION = "web-2";
+export const ANALYZER_VERSION = "web-3";
 
 /**
  * 表示の画像の長辺(px)。スマホの写真で的が写る幅(2000〜2500px)に見合い、入力の画面のズームで
