@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="match_list_title">試合一覧</string>
+    <string name="match_list_empty">まだ試合はありません</string>
+    <string name="match_list_organizer">主催</string>
+    <string name="match_list_participant">参加・自分のゲーム %1$d</string>
+    <string name="match_held_at">日時</string>
+    <string name="match_arrows">矢の数</string>
+    <string name="match_organizer">作った人:</string>
+    <plurals name="match_game_count">
+        <item quantity="other">%1$d ゲーム</item>
+    </plurals>
+    <string name="match_create_title">試合を作る</string>
+    <string name="match_create_sizes">揃える数</string>
+    <string name="match_create_submit">作る</string>
+    <string name="match_create_failed">試合を作れませんでした。しばらくしてからやり直してください</string>
+    <string name="match_find_label">試合のコード</string>
+    <string name="match_find_open">開く</string>
+    <string name="match_detail_join">この試合に参加</string>
+    <string name="match_detail_to_list">試合一覧へ</string>
+    <string name="match_menu">試合の操作</string>
+    <string name="match_scan_open">QR で参加</string>
+    <string name="match_scan_not_match">試合の QR ではありません</string>
+    <string name="match_scan_unavailable">QR の読み取りを始められませんでした。少し待ってやり直すか、コードで開きます</string>
+    <string name="match_share_open">QR・コード</string>
+    <string name="match_share_code">コード</string>
+    <string name="match_share_qr">試合に参加する URL の QR コード</string>
+    <string name="match_share_send">共有</string>
+    <string name="match_share_copy_url">URL をコピー</string>
+    <string name="match_share_copy_code">コードをコピー</string>
+    <string name="match_share_copied">コピーしました</string>
+    <string name="match_info_title">タイトル</string>
+    <string name="match_info_title_placeholder">例: 秋の記録会(省くとコードで出します)</string>
+    <string name="match_info_description">内容</string>
+    <string name="match_info_description_placeholder">種目・集合の時刻など</string>
+    <string name="match_info_edit_title">試合を編集</string>
+    <string name="match_info_delete_title">試合を削除</string>
+    <string name="match_info_delete_confirm">「%1$s」を削除します。参加した人のゲームは消えず、試合から外れて残ります。元に戻せません</string>
+    <string name="match_saving">保存中…</string>
+    <string name="match_save_failed">保存できませんでした。しばらくしてからやり直してください</string>
+    <string name="match_delete_failed">削除できませんでした。しばらくしてからやり直してください</string>
+    <string name="match_result_title">結果</string>
+    <string name="match_result_count">参加</string>
+    <string name="match_result_average">平均</string>
+    <string name="match_result_standard_deviation">標準偏差</string>
+    <string name="match_result_median">中央値</string>
+    <string name="match_result_max">最高</string>
+    <string name="match_result_min">最低</string>
+    <string name="match_result_empty">まだ記録がありません</string>
+    <string name="match_result_rank">%1$d位</string>
+    <string name="match_result_gear" translatable="false">%1$s %2$dm</string>
+    <string name="match_result_total">合計点 %1$d</string>
+    <string name="match_result_ten" translatable="false">10: %1$d</string>
+    <string name="match_result_x" translatable="false">X: %1$d</string>
+    <string name="match_result_miss" translatable="false">M: %1$d</string>
+    <string name="match_result_deviation">偏差値 %1$s</string>
+    <string name="match_result_tie_note">同点は 10(X を含む)と X の本数の多い順</string>
+    <string name="match_result_ranking">ランキングで見る</string>
+    <string name="match_result_open_score">自分のスコアを開く</string>
+    <string name="match_result_open_profile">プロフィールを開く</string>
+</resources>

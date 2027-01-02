@@ -19,8 +19,8 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
-    testImplementation(libs.kotlinx.serialization.json)
 }
 
 // Web と同じ結果になるかを確かめるデータ

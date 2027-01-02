@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_announcements_empty">No news</string>
+    <string name="support_feedback_description">Send us your opinions, requests or bug reports. Replies appear on this screen.</string>
+    <string name="support_feedback_body">Message</string>
+    <string name="support_feedback_email">Email for replies</string>
+    <string name="support_feedback_email_hint">If empty, the email of the signed-in account is used.</string>
+    <string name="support_feedback_submit">Send</string>
+    <string name="support_feedback_submitting">Sending…</string>
+    <string name="support_feedback_sent">Sent</string>
+    <string name="support_feedback_send_failed">Could not send. Please try again later</string>
+    <string name="support_feedback_history">Sent messages</string>
+    <string name="support_feedback_empty">No messages sent yet</string>
+    <string name="support_feedback_reply">Reply</string>
+    <string name="support_feedback_reply_at">Reply · %1$s</string>
+    <string name="support_feedback_no_reply">Awaiting reply</string>
+    <string name="support_guide_record_title">Record</string>
+    <string-array name="support_guide_record_items">
+        <item>Tap \"Start game\" on the home screen and choose the bow type, distance, target and number of arrows</item>
+        <item>Target input: press where the arrow hit. While pressing, a zoom appears above your finger; move to aim and release to record</item>
+        <item>Number input: choose \"Numbers only\" under \"Input\" in the game settings to enter scores with number buttons (arrow positions are not recorded)</item>
+        <item>You can keep the place, weather and wind under \"Place and weather (optional)\" in the game settings, and then see statistics by place or wind</item>
+        <item>Keep your sight setting with \"Write a sight mark\" under the distance in the game settings. It shows up the next time you choose that distance</item>
+        <item>Scores in progress stay on the device and are saved together when you tap \"Finish\". If you close the app midway, resume from \"Continue\" on the home screen</item>
+        <item>Record past dates with \"Enter later\" on the score screen</item>
+    </string-array>
+    <string name="support_guide_review_title">Review</string>
+    <string-array name="support_guide_review_items">
+        <item>Score: see each game\'s score sheet and where the arrows hit. Tap an end row to show only that end\'s arrows on the target</item>
+        <item>Write comments on a game, round or end from the comment icon</item>
+        <item>Statistics: follow your score trend, and find what to work on from your arrow groups, how scores change over a round, and averages by place or wind</item>
+        <item>AI comment: once you agree under \"Using AI\" in Settings, AI writes what went well and what to try next on the score screen whenever you finish a game</item>
+        <item>Practice goal: set how many arrows to shoot in a week, and the home screen shows your count for the week and month and your streak</item>
+        <item>Today\'s menu: tap the button on the home screen and AI writes today\'s goals, points to watch and practice steps from your recent practice and diary, shown right there</item>
+        <item>Diary: keep notes on how the day went alongside your scores</item>
+    </string-array>
+    <string name="support_guide_export_title">Export and AI</string>
+    <string-array name="support_guide_export_items">
+        <item>Download your records as an SQLite file from \"Export\" in Settings</item>
+        <item>Let AI such as Claude or ChatGPT read your records and write AI comments and today\'s menu with \"AI tokens\" in Settings</item>
+    </string-array>
+    <string name="support_guide_help_title">Need help?</string>
+    <string-array name="support_guide_help_items">
+        <item>Send questions or bug reports from \"Feedback\" under \"More\". Replies appear on that screen</item>
+    </string-array>
+    <string name="support_guide_open_feedback">Open Feedback</string>
+</resources>

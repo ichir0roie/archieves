@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 撮っている途中の写真(photo/PhotoStore.kt の newCaptureFile)だけを、カメラのアプリに書かせる -->
+<paths>
+    <files-path
+        name="capture"
+        path="photos/capture/" />
+</paths>

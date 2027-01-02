@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_title_with_date">今日のメニュー %1$s</string>
+    <string name="menu_lead">押すと、直近の記録と日記から AI が書きます</string>
+    <string name="menu_writing">AI が今日のメニューを書いています。1〜3 分ほどで出ます。この画面を離れても続きます</string>
+    <string name="menu_failed">AI が今日のメニューを書けませんでした</string>
+    <string name="menu_write">AI に書いてもらう</string>
+    <string name="menu_author" translatable="false">%1$s · %2$s</string>
+    <string name="menu_empty">今日のメニューはまだありません。</string>
+    <string name="menu_empty_lead">直近の記録と日記から、今日の目標・気をつけること・練習の流れを AI がまとめます。書けるのは 1 日に 1 つです。</string>
+    <string name="menu_request_failed">AI に頼めませんでした。しばらくしてからやり直してください</string>
+    <string name="menu_needs_consent">AI に書いてもらうには、記録と日記を Anthropic に送ることへの同意が要ります。</string>
+    <string name="menu_open_consent">送る内容を確かめる</string>
+    <string name="menu_consent_title">AI の利用</string>
+    <string name="menu_consent_sent">書いてもらうために、ゲームの記録(点数・矢の位置・場所・天気など)、コメント、日記、練習の目標、前に AI が書いたコメントとメニューを、AI の Claude を提供する Anthropic, PBC(米国)に送ります。名前とメールアドレスは送りません。ただし、コメントや日記に書いたことは、そのまま送られます。</string>
+    <string name="menu_consent_agree">同意して使う</string>
+    <string name="menu_how_to_title">自分の AI に書いてもらう</string>
+    <string name="menu_how_to">設定の「AI のトークン」でつないだ Claude・ChatGPT などの AI に「今日のメニューを書いて」と頼むと、直近の記録と日記をもとに書いて、ここに出します。</string>
+    <string name="menu_open_settings">設定を開く</string>
+    <string name="menu_past_title">前の日までのメニュー</string>
+    <string name="menu_open_past">前の日までのメニューを見る</string>
+    <string name="menu_expand">開く</string>
+</resources>

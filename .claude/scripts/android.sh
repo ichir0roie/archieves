@@ -23,6 +23,9 @@ if [ ! -d "$ANDROID_HOME" ]; then
   exit 1
 fi
 
+# daemon はスレッドが多く、glibc の既定だとスレッドごとの領域(arena)にヒープの外のメモリが溜まって戻らない
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}"
+
 cd "$REPO/source/android"
 # 足りなくなっても、止まるのをこの枠の中だけにする(.claude/docs/testing.md の「手元のメモリ」)
 if command -v systemd-run >/dev/null && [ -z "${CI:-}" ]; then

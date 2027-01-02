@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- このアプリが持っている言語。OS の設定の「アプリの言語」と、設定の画面の言語の切り替えが、ここから選ばせる -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="ja" />
+    <locale android:name="en" />
+</locale-config>

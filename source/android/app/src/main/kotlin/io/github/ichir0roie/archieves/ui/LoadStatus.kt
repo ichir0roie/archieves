@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.ichir0roie.archieves.R
+import io.github.ichir0roie.archieves.state.LoadFailure
+import io.github.ichir0roie.archieves.state.Loadable
 
 /** 読み込み中の印と、失敗したときの知らせ・やり直し。どちらでもなければ何も出さない */
 @Composable
@@ -33,16 +35,20 @@ fun LoadStatus(
         } else {
             Text(
                 text =
-                    stringResource(
-                        when (failure) {
-                            LoadFailure.OFFLINE -> R.string.load_offline
-                            LoadFailure.NOT_REGISTERED -> R.string.load_not_registered
-                            LoadFailure.SERVER -> R.string.load_server
-                        },
-                    ),
+                    stringResource(failure.message),
                 color = MaterialTheme.colorScheme.error,
             )
             OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
         }
     }
 }
+
+/** 失敗の知らせの文 */
+val LoadFailure.message: Int
+    get() =
+        when (this) {
+            LoadFailure.OFFLINE -> R.string.load_offline
+            LoadFailure.NOT_REGISTERED -> R.string.load_not_registered
+            LoadFailure.UNAVAILABLE -> R.string.load_unavailable
+            LoadFailure.REJECTED, LoadFailure.SERVER -> R.string.load_server
+        }

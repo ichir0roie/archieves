@@ -2,7 +2,8 @@
 
     .venv/bin/python -m tools.dump_kotlin_types
 
-アプリが使う型が増えたら ROOTS に足す(中で指している型は一緒に書き出す)。
+アプリから呼べる口(管理者用の口を除く)の、要求と応答に出る型を全部書き出す(中で指している型も一緒に)。
+使っていない型は、配る形のビルドで落ちる。
 tests/test_kotlin_types.py が、書き出したものと今の openapi.json の食い違いを落とす。
 """
 
@@ -17,11 +18,11 @@ KOTLIN_PATH = (
     REPO_ROOT / "source/android/app/src/main/kotlin/io/github/ichir0roie/archieves/api/ApiTypes.kt"
 )
 
-ROOTS = [
-    "GameRead",
-    "GameScoreSummary",
-    "GameSheetRead",
-]
+# アプリに画面を作らない口。管理者の画面は Web だけにある
+SKIPPED_PATHS = (
+    "/api/v1/admin/",
+    "/api/v1/mcp",
+)
 
 HEADER = """\
 // source/back の `python -m tools.dump_kotlin_types` が openapi.json から作る。手で直さない
@@ -57,6 +58,9 @@ def _kotlin_type(schema: dict) -> tuple[str, bool]:
     if schema.get("type") == "array":
         item, nullable = _kotlin_type(schema["items"])
         return f"List<{item}{'?' if nullable else ''}>", False
+    if schema.get("type") == "object" and "additionalProperties" in schema:
+        value, nullable = _kotlin_type(schema["additionalProperties"])
+        return f"Map<String, {value}{'?' if nullable else ''}>", False
     if schema.get("type") in SCALARS:
         return SCALARS[schema["type"]], False
     raise ValueError(f"Kotlin の型に直せない: {schema}")
@@ -91,10 +95,28 @@ def _declaration(name: str, schema: dict) -> str:
     return _class(name, schema)
 
 
+def _roots(openapi: dict) -> list[str]:
+    """アプリから呼べる口の、要求と、成功の応答に出る型。"""
+    names = []
+    for path, operations in openapi["paths"].items():
+        if path.startswith(SKIPPED_PATHS):
+            continue
+        for operation in operations.values():
+            names += _refs(operation.get("requestBody", {}))
+            names += _refs(
+                [
+                    response
+                    for status, response in operation.get("responses", {}).items()
+                    if status.startswith("2")
+                ]
+            )
+    return names
+
+
 def render(openapi: dict) -> str:
     schemas = openapi["components"]["schemas"]
     names: set[str] = set()
-    pending = list(ROOTS)
+    pending = _roots(openapi)
     while pending:
         name = pending.pop()
         if name not in names:

@@ -1,18 +1,26 @@
-package io.github.ichir0roie.archieves.ui
+package io.github.ichir0roie.archieves.ui.score
 
 import io.github.ichir0roie.archieves.api.GameRead
 import io.github.ichir0roie.archieves.api.GameScoreSummary
 
-/** 一覧に出す、一年分のゲーム。year が null なら、まだ一つも無い */
+/**
+ * 一覧に出す、一年分のゲーム。year が null なら、まだ一つも無い。
+ *
+ * @property canShare スコアを全体公開している。公開 URL の共有を出す
+ */
 data class ScoreLog(
     val years: List<Int>,
     val year: Int?,
     val months: List<Month>,
+    val canShare: Boolean = false,
 ) {
     data class Month(
         val month: Int,
         val games: List<Game>,
     )
+
+    /** 月の開閉を覚えるキー */
+    fun keyOf(month: Month): String = "$year-${month.month}"
 
     data class Game(
         val id: Int,

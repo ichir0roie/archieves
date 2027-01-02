@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="analysis_title">統計ダッシュボード</string>
+    <string name="analysis_preset_year">直近1年</string>
+    <string name="analysis_preset_month">直近1か月</string>
+    <string name="analysis_preset_all">全期間</string>
+    <string name="analysis_preset_custom">その他</string>
+    <string name="analysis_start_month">開始月</string>
+    <string name="analysis_end_month">終了月</string>
+    <string name="analysis_month_unset">指定なし</string>
+    <string name="analysis_all">すべて</string>
+    <string name="analysis_filter_value" translatable="false">%1$s: %2$s</string>
+    <string name="analysis_kind_distance">距離</string>
+    <string name="analysis_kind_end_size">1エンドの矢数</string>
+    <string name="analysis_kind_round_size">エンド数</string>
+    <string name="analysis_kind_game_size">ラウンド数</string>
+    <string name="analysis_conditions">場所・天気・風で絞る</string>
+    <string name="analysis_conditions_hint">選ぶと、それを書いたゲームだけになります</string>
+    <string name="analysis_card_round">ラウンド合計点</string>
+    <string name="analysis_card_end">エンド合計点</string>
+    <string name="analysis_card_point">矢1本あたり</string>
+    <string name="analysis_average_unit">平均点</string>
+    <string name="analysis_metric_min">最小</string>
+    <string name="analysis_metric_max">最大</string>
+    <string name="analysis_metric_median">中央値</string>
+    <string name="analysis_metric_count">件数</string>
+    <string name="analysis_axis">グラフの軸</string>
+    <string name="analysis_axis_round">ラウンド平均</string>
+    <string name="analysis_axis_end">エンド平均</string>
+    <string name="analysis_axis_point">矢1本の平均</string>
+    <string name="analysis_chart_empty">表示できるラウンドがありません</string>
+    <string name="analysis_chart_label">日ごとの%1$sの推移を示す線グラフ</string>
+    <string name="analysis_chart_point">%1$s: %2$s点(%3$d件の平均)。この日までの流れ %4$s点</string>
+    <string name="analysis_chart_legend_day">その日の平均</string>
+    <plurals name="analysis_chart_legend_smoothed">
+        <item quantity="other">直近%1$d日ぶんの平均</item>
+    </plurals>
+    <string name="analysis_arrows">%1$d本</string>
+    <string name="analysis_percent" translatable="false">%1$d%%</string>
+    <string name="analysis_distribution_title">点の内訳</string>
+    <string name="analysis_distribution_lead">点を落としているのが、外れなのか、7・8点の多さなのかが分かります</string>
+    <string name="analysis_distribution_count">%1$d本</string>
+    <string name="analysis_groups_title">矢の集まり方</string>
+    <string name="analysis_groups_lead">中心のずれは照準で、広がりは射形で直します</string>
+    <plurals name="analysis_group_average">
+        <item quantity="other">平均%1$s点(%2$d本)</item>
+    </plurals>
+    <string name="analysis_group_map">集まりの中心と広がりを重ねた的</string>
+    <string name="analysis_group_center">中心のずれ</string>
+    <string name="analysis_group_spread">広がり</string>
+    <string name="analysis_group_right">右に%1$scm</string>
+    <string name="analysis_group_left">左に%1$scm</string>
+    <string name="analysis_group_low">下に%1$scm</string>
+    <string name="analysis_group_high">上に%1$scm</string>
+    <string name="analysis_group_no_offset">なし</string>
+    <string name="analysis_group_radius">半径%1$scmに、およそ6割が入る</string>
+    <string name="analysis_group_no_positions">位置を記録した矢がありません(数字だけの入力では位置が残りません)</string>
+    <string name="analysis_group_too_few">位置のある矢が%1$d本なので、ずれはまだ読めません</string>
+    <string name="analysis_group_off_center">中心がはっきりずれています。照準を直すと点が伸びそうです</string>
+    <string name="analysis_group_on_center">中心のずれは、たまたま出るくらいの大きさです。照準はこのままでよさそうです</string>
+    <string name="analysis_steadiness_title">エンドのいつもの幅</string>
+    <string name="analysis_steadiness_lead">エンドの合計のうち、真ん中の半分が入る幅です。狭いほど安定しています</string>
+    <string name="analysis_steadiness_end_size">%1$d本のエンド(%2$d回)</string>
+    <string name="analysis_steadiness_range">%1$s〜%2$s点</string>
+    <string name="analysis_steadiness_average">平均%1$s点</string>
+    <string name="analysis_by_end_title">何エンド目かごとの平均</string>
+    <string name="analysis_by_end_lead">最初のエンドが苦手か、後半に落ちるかが分かります(矢1本の平均)</string>
+    <string name="analysis_by_end_halves">前半 %1$s点、後半 %2$s点</string>
+    <string name="analysis_by_end_number">%1$dエンド目</string>
+    <string name="analysis_by_condition_title">場所・天気・風ごとの平均</string>
+    <string name="analysis_by_condition_lead">矢1本の平均です。距離が混ざると差が分からなくなるので、上で距離を選んでから見てください</string>
+</resources>

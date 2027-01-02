@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 写真モード(撮影・補正・的を合わせる・矢の色登録・元の写真の一覧)の文言。Web の source/front/src/lib/text/ja の game.entry.photo・game.setup.nockRegistration・profile.scoreView と揃える -->
+<resources>
+    <string name="photo_take">写真を撮る</string>
+    <string name="photo_retake">撮り直す</string>
+    <string name="photo_take_next">次のエンドを撮る</string>
+    <string name="photo_pick">写真を選ぶ</string>
+    <string name="photo_no_photo">このエンドの写真はまだありません</string>
+    <string name="photo_processing">処理中</string>
+    <string name="photo_no_target">的を見つけられませんでした。撮り直すか、「的を合わせる」で的を手で合わせてください</string>
+    <string name="photo_failed">写真を読めませんでした。撮り直してください</string>
+    <string name="photo_too_large">写真が大きすぎます。撮り直してください</string>
+    <string name="photo_convert_failed">写真を読み込めませんでした</string>
+    <string name="photo_no_camera">カメラ・写真の選択を開けませんでした</string>
+    <plurals name="photo_estimates_partial">
+        <item quantity="other">推測した矢 %1$d/%2$d 本</item>
+    </plurals>
+    <plurals name="photo_estimates">
+        <item quantity="other">推測した矢 %1$d 本</item>
+    </plurals>
+    <string name="photo_no_estimates">矢を見つけられませんでした。的を押して入れてください</string>
+    <string name="photo_uploading">写真を送っています(残り %1$d 枚)。アプリを閉じても、続きを送ります</string>
+    <string name="photo_upload_failed">写真を送れませんでした(残り %1$d 枚)。電波のある所で送り直します</string>
+    <string name="photo_open">写真を大きく見る</string>
+    <string name="photo_viewer">写真</string>
+    <string name="photo_align">的を合わせる</string>
+    <string name="photo_fill_estimates">推測した矢を入れる</string>
+    <string name="photo_align_step_1">点の無い所をなぞって、全体を的に重ねる</string>
+    <string name="photo_align_step_2">上・右・下・左の点を、的の一番外の線(白の外)の上に 1 つずつ置く。動かした点だけが動き、ほかの 3 つはそのまま残る</string>
+    <string name="photo_align_step_3">十字線の交わる所が的の中心からずれていたら、点を線に沿ってずらして合わせる。斜めに撮った写真も、これで赤と金の外の輪が合う</string>
+    <string name="photo_align_steps_show">合わせ方を見る</string>
+    <string name="photo_align_steps_hide">合わせ方を閉じる</string>
+    <string name="photo_align_frame">元の写真と、的に合わせる 4 つの点</string>
+    <string name="photo_align_top">上</string>
+    <string name="photo_align_right">右</string>
+    <string name="photo_align_bottom">下</string>
+    <string name="photo_align_left">左</string>
+    <string name="photo_align_save">保存して補正し直す</string>
+    <string name="photo_align_cancel">やめる</string>
+    <string name="photo_align_saving">補正し直しています…</string>
+    <string name="photo_align_failed">補正し直せませんでした。もう一度保存してください</string>
+    <string name="photo_align_invalid">点の並びが崩れています。上・右・下・左を時計回りに置いてください</string>
+    <string name="photo_replace_confirm">合わせ直した的で推測し直した矢で、このエンドの矢を置き換えますか?</string>
+    <string name="photo_replace_yes">置き換える</string>
+    <string name="photo_replace_no">そのままにする</string>
+    <string name="photo_nock_take_hint">自分の矢のノックが写るように、矢の写真を撮ってください</string>
+    <string name="photo_nock_pick_hint">拡大して、ノックを押してください。何本かの矢のノックを押すと、日なたと日陰の違いをならします。押した所の印をもう一度押すと消せます</string>
+    <string name="photo_nock_take">矢を撮る</string>
+    <string name="photo_nock_load_failed">写真を読めませんでした。撮り直してください</string>
+    <string name="photo_nock_image">矢の写真。押した所の色を測ります</string>
+    <string name="photo_nock_zoom_in">拡大する</string>
+    <string name="photo_nock_zoom_out">縮小する</string>
+    <string name="photo_nock_zoom_fit">全体</string>
+    <string name="photo_nock_no_samples">押した所の色が、ここに並びます</string>
+    <string name="photo_nock_remove_sample">%1$d 番目を消す</string>
+    <plurals name="photo_nock_result">
+        <item quantity="other">%1$d か所の平均を登録します</item>
+    </plurals>
+    <string name="photo_nock_cancel">やめる</string>
+    <string name="photo_nock_save">登録</string>
+    <string name="photo_list_empty">このゲームには写真がありません</string>
+    <string name="photo_list_caption">ラウンド %1$d エンド %2$d</string>
+    <string name="photo_list_not_processed">まだ処理していません</string>
+    <string name="photo_list_open">%1$s の元の写真を見る</string>
+</resources>

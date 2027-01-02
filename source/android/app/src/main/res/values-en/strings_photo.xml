@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_take">Take a photo</string>
+    <string name="photo_retake">Retake</string>
+    <string name="photo_take_next">Shoot the next end</string>
+    <string name="photo_pick">Choose a photo</string>
+    <string name="photo_no_photo">No photo for this end yet</string>
+    <string name="photo_processing">Processing</string>
+    <string name="photo_no_target">The target was not found. Retake the photo, or align the target by hand with \"Align target\"</string>
+    <string name="photo_failed">The photo could not be read. Please retake it</string>
+    <string name="photo_too_large">The photo is too large. Please retake it</string>
+    <string name="photo_convert_failed">Could not load the photo</string>
+    <string name="photo_no_camera">Could not open the camera or the photo picker</string>
+    <plurals name="photo_estimates_partial">
+        <item quantity="one">%1$d/%2$d arrow estimated</item>
+        <item quantity="other">%1$d/%2$d arrows estimated</item>
+    </plurals>
+    <plurals name="photo_estimates">
+        <item quantity="one">%1$d arrow estimated</item>
+        <item quantity="other">%1$d arrows estimated</item>
+    </plurals>
+    <string name="photo_no_estimates">No arrows found. Tap the target to enter them</string>
+    <string name="photo_uploading">Sending photos (remaining: %1$d). The rest is sent even if you close the app</string>
+    <string name="photo_upload_failed">Could not send the photos (remaining: %1$d). They will be sent again when there is a connection</string>
+    <string name="photo_open">View photo larger</string>
+    <string name="photo_viewer">Photo</string>
+    <string name="photo_align">Align target</string>
+    <string name="photo_fill_estimates">Enter estimated arrows</string>
+    <string name="photo_align_step_1">Drag anywhere off the points to lay the whole guide over the target</string>
+    <string name="photo_align_step_2">Put the top, right, bottom and left points one by one on the outermost line of the target (outside the white). Only the point you move moves; the other three stay where they are</string>
+    <string name="photo_align_step_3">If the crossing of the crosshair is off the center of the target, slide the points along the line until it fits. This also lines up the red and gold rings on a photo taken at an angle</string>
+    <string name="photo_align_steps_show">Show how to align</string>
+    <string name="photo_align_steps_hide">Hide how to align</string>
+    <string name="photo_align_frame">The original photo and the four points to put on the target</string>
+    <string name="photo_align_top">Top</string>
+    <string name="photo_align_right">Right</string>
+    <string name="photo_align_bottom">Bottom</string>
+    <string name="photo_align_left">Left</string>
+    <string name="photo_align_save">Save and realign</string>
+    <string name="photo_align_cancel">Cancel</string>
+    <string name="photo_align_saving">Realigning…</string>
+    <string name="photo_align_failed">Could not realign. Please save again.</string>
+    <string name="photo_align_invalid">The points are out of order. Place top, right, bottom and left clockwise.</string>
+    <string name="photo_replace_confirm">Replace this end\'s arrows with the arrows estimated on the realigned target?</string>
+    <string name="photo_replace_yes">Replace</string>
+    <string name="photo_replace_no">Keep</string>
+    <string name="photo_nock_take_hint">Take a photo of your arrows with the nocks in view.</string>
+    <string name="photo_nock_pick_hint">Zoom in and tap the nocks. Tapping the nocks of a few arrows evens out sun and shade. Tap a mark again to remove it.</string>
+    <string name="photo_nock_take">Take a photo</string>
+    <string name="photo_nock_load_failed">Couldn\'t read the photo. Please take it again.</string>
+    <string name="photo_nock_image">Photo of your arrows. Tap a spot to measure its color</string>
+    <string name="photo_nock_zoom_in">Zoom in</string>
+    <string name="photo_nock_zoom_out">Zoom out</string>
+    <string name="photo_nock_zoom_fit">Fit</string>
+    <string name="photo_nock_no_samples">The colors of the spots you tap appear here.</string>
+    <string name="photo_nock_remove_sample">Remove spot %1$d</string>
+    <plurals name="photo_nock_result">
+        <item quantity="one">Registers the color of %1$d spot</item>
+        <item quantity="other">Registers the average of %1$d spots</item>
+    </plurals>
+    <string name="photo_nock_cancel">Cancel</string>
+    <string name="photo_nock_save">Register</string>
+    <string name="photo_list_empty">This game has no photos</string>
+    <string name="photo_list_caption">Round %1$d End %2$d</string>
+    <string name="photo_list_not_processed">Not processed yet</string>
+    <string name="photo_list_open">View the original photo of %1$s</string>
+</resources>

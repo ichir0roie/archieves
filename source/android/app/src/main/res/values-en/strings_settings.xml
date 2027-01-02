@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_app">App</string>
+    <string name="settings_section_tools">Equipment</string>
+    <string name="settings_section_account">Account</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_section_about">About this service</string>
+    <string name="settings_input_hint">Target zoom and sensitivity, number pad layout</string>
+    <string name="settings_failed">Could not complete this. Try again later</string>
+    <string name="settings_payment_failed">The payment could not be completed. Nothing was changed</string>
+    <string name="settings_open_failed">No app can open this</string>
+    <string name="settings_copied">Copied</string>
+    <string name="settings_copy_value">Copy %1$s</string>
+    <string name="settings_share_value">Share %1$s</string>
+
+    <string name="settings_language">Language</string>
+    <string name="settings_language_description">Choose the language of the screens. Your choice is saved on this device.</string>
+    <string name="settings_language_system">Use the device language</string>
+
+
+    <string name="settings_ai_title">Using AI</string>
+    <string name="settings_ai_state_consented">Agreed</string>
+    <string name="settings_ai_state_not_consented">Not agreed</string>
+    <string name="settings_ai_description">AI writes an \"AI comment\" automatically when you finish a game, and \"Today\'s menu\" when you tap its button on the home screen.</string>
+    <string name="settings_ai_sent">To write them, we send your game records (scores, arrow positions, place, weather and so on), comments, diary entries, practice goals, and the comments and menus AI wrote before to Anthropic, PBC (United States), which provides the AI Claude. We do not send your name or email address, but anything you wrote in comments and diary entries is sent as it is.</string>
+    <string name="settings_ai_consented">You have agreed to this. If you withdraw, nothing more is sent and AI stops writing.</string>
+    <string name="settings_ai_complimentary">Free for you, with no monthly count.</string>
+    <plurals name="settings_ai_free">
+        <item quantity="one">Free up to %1$d time a month (%2$d left this month). Each one counts as 1, and it does not count when AI could not write it.</item>
+        <item quantity="other">Free up to %1$d times a month (%2$d left this month). Each one counts as 1, and it does not count when AI could not write it.</item>
+    </plurals>
+    <string name="settings_ai_organization_pays">After the free uses, your organization\'s subscription covers you.</string>
+    <string name="settings_ai_consent">Agree and use AI</string>
+    <string name="settings_ai_withdraw">Withdraw consent</string>
+
+    <string name="settings_plan_title">AI subscription</string>
+    <string name="settings_plan_lead">Keep using AI after the free uses. The monthly price depends on how many times you use it: from %1$s, and never more than %2$s.</string>
+    <string name="settings_plan_open">Subscribe from %1$s a month</string>
+    <string name="settings_plan_subscribe">Subscribe</string>
+    <string name="settings_plan_choose">Choose your monthly limit. The price set by your number of uses never goes above it.</string>
+    <plurals name="settings_plan_tier">
+        <item quantity="one">Up to %1$d use a month</item>
+        <item quantity="other">Up to %1$d uses a month</item>
+    </plurals>
+    <string name="settings_plan_tier_unlimited">No monthly count</string>
+    <string name="settings_plan_monthly">%1$s a month</string>
+    <plurals name="settings_plan_term_count">
+        <item quantity="one">The %1$d free use is included in the count. A month without any use costs %2$s.</item>
+        <item quantity="other">The %1$d free uses are included in the count. A month without any use costs %2$s.</item>
+    </plurals>
+    <string name="settings_plan_term_raise">The use that would raise the price never runs automatically. We show the new price next to the button instead. It goes back to %1$s the next month.</string>
+    <string name="settings_plan_term_limit">When you reach your limit, it stops until the next month. You can change the limit at any time.</string>
+    <string name="settings_plan_term_daily">You can use up to %1$d AI comments and 1 Today\'s menu a day.</string>
+    <string name="settings_plan_term_month">A month runs from the 1st to the last day in Japan time. The price is the same if you start partway through.</string>
+    <string name="settings_plan_term_cancel">You can cancel at any time and keep using it until the end of that month.</string>
+    <string name="settings_plan_total">Expected bill for %1$s</string>
+    <string name="settings_plan_uses">Uses this month</string>
+    <plurals name="settings_plan_use_count">
+        <item quantity="one">%1$d use</item>
+        <item quantity="other">%1$d uses</item>
+    </plurals>
+    <string name="settings_plan_limit">Monthly limit</string>
+    <string name="settings_plan_limit_with_tier">%1$s (%2$s)</string>
+    <string name="settings_plan_ending">Canceled. You can use it until the end of %1$s.</string>
+    <string name="settings_plan_change_limit">Change the monthly limit</string>
+    <string name="settings_plan_resume">Keep the subscription</string>
+    <string name="settings_plan_cancel">Cancel the subscription</string>
+    <string name="settings_plan_cancel_confirm">The subscription ends at the end of %1$s. You can use it until then, and %1$s will be billed.</string>
+    <string name="settings_plan_invoices">Past bills</string>
+    <string name="settings_plan_title_organization">AI subscription (paid by the organization)</string>
+    <string name="settings_plan_lead_organization">Members can keep using AI after their free uses. The monthly price depends on how many times each person used it: from %1$s, and never more than %2$s a person.</string>
+    <string name="settings_plan_choose_organization">Choose the monthly limit for each person. The price set by their number of uses never goes above it.</string>
+    <plurals name="settings_plan_organization_term_sum">
+        <item quantity="one">We add up the price of each person who used the organization\'s share after their %1$d free use. A month nobody uses is free.</item>
+        <item quantity="other">We add up the price of each person who used the organization\'s share after their %1$d free uses. A month nobody uses is free.</item>
+    </plurals>
+    <plurals name="settings_plan_organization_term_count">
+        <item quantity="one">Each person\'s %1$d free use is included in the count.</item>
+        <item quantity="other">Each person\'s %1$d free uses are included in the count.</item>
+    </plurals>
+    <string name="settings_plan_organization_term_limit">A person who reaches the limit stops until the next month. You can change the limit at any time.</string>
+    <string name="settings_plan_organization_term_daily">Each person can use up to %1$d AI comments and 1 Today\'s menu a day.</string>
+    <string name="settings_plan_organization_term_private">We do not show who used it how many times.</string>
+    <string name="settings_plan_users">People who used it this month</string>
+    <plurals name="settings_plan_user_count">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <string name="settings_plan_limit_organization">Monthly limit per person</string>
+    <string name="settings_plan_invoice_organization">%1$s · %2$s</string>
+
+    <string name="settings_two_factor_title">Two-factor authentication</string>
+    <string name="settings_two_factor_state_on">On</string>
+    <string name="settings_two_factor_state_off">Off</string>
+    <string name="settings_two_factor_description">When you sign in, asks for a 6-digit code from an authenticator app (Google Authenticator, 1Password and so on) in addition to your password.</string>
+    <string name="settings_two_factor_enabled">Two-factor authentication is on.</string>
+    <string name="settings_two_factor_set_up">Set up two-factor authentication</string>
+    <string name="settings_two_factor_add">Add this account to your authenticator app and enter the 6-digit code it shows.</string>
+    <string name="settings_two_factor_open_app">Open in an authenticator app on this device</string>
+    <string name="settings_two_factor_qr_hint">To use an authenticator app on another device, scan this QR code.</string>
+    <string name="settings_two_factor_qr">QR code for your authenticator app</string>
+    <string name="settings_two_factor_no_app">No authenticator app can open this. Enter the key below in your app</string>
+    <string name="settings_two_factor_secret">Key to enter in the app</string>
+    <string name="settings_two_factor_code">6-digit code</string>
+    <string name="settings_two_factor_verify">Turn on</string>
+    <string name="settings_two_factor_wrong_code">The code is wrong. Enter the code your app shows now.</string>
+    <string name="settings_two_factor_lost_note">If you lose the authenticator app, you cannot sign in. Before changing devices, turn this off or move the app first.</string>
+    <string name="settings_two_factor_disable">Turn off</string>
+    <string name="settings_two_factor_disable_title">Turn off two-factor authentication</string>
+    <string name="settings_two_factor_disable_confirm">You will be asked only for your password when you sign in.</string>
+
+    <string name="settings_delete_account_title">Delete account</string>
+    <string name="settings_delete_account_description">Deletes your account along with all of your records, diary entries, comments and what you sent through Feedback. This cannot be undone. Export anything you want to keep first.</string>
+    <string name="settings_delete_account_submit">Delete my account</string>
+    <string name="settings_delete_account_confirm">Your account and all of your records will be deleted. This cannot be undone.</string>
+    <string name="settings_delete_account_deleting">Deleting…</string>
+
+    <string name="settings_tokens_title">AI tokens</string>
+    <string name="settings_tokens_description">Issue a token that lets an AI such as Claude or ChatGPT read your records (games, rounds, ends, arrows, comments, diary and statistics). A token can only read your own records, write the \"AI comment\" on a score and \"Today\'s menu\" on the home screen, and import diary entries; it cannot change your records, see other people\'s data or change settings.</string>
+    <string name="settings_tokens_name">Name</string>
+    <string name="settings_tokens_name_hint">A name to tell where you gave the token.</string>
+    <string name="settings_tokens_term">Expires in</string>
+    <plurals name="settings_tokens_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="settings_tokens_submit">Issue a token</string>
+    <string name="settings_tokens_submitting">Issuing…</string>
+    <string name="settings_tokens_issued_title">Token issued</string>
+    <string name="settings_tokens_issued_note">This token is shown only now. Copy it and keep it where no one else can see it.</string>
+    <string name="settings_tokens_setup_note">Set up one of the following to match your AI. Once set up, just ask it, and it reads your records and writes AI comments.</string>
+    <string name="settings_tokens_token">Token</string>
+    <string name="settings_tokens_mcp_title">MCP (Claude Code, Cursor, Gemini CLI, VS Code, …)</string>
+    <string name="settings_tokens_mcp_note">Add the URL as an (HTTP) MCP server and send the Authorization header.</string>
+    <string name="settings_tokens_mcp_url">MCP URL</string>
+    <string name="settings_tokens_mcp_header">Header</string>
+    <string name="settings_tokens_claude_code_command">Command to add it to Claude Code</string>
+    <string name="settings_tokens_connector_title">Connectors (claude.ai, ChatGPT, … that connect with a URL only)</string>
+    <string name="settings_tokens_connector_note">Add this URL as a custom (MCP) connector with no authentication. The URL itself is the token, so keep it to yourself.</string>
+    <string name="settings_tokens_connector_url">MCP URL with the token</string>
+    <string name="settings_tokens_rest_title">API (Claude Code on the web and other AIs without MCP)</string>
+    <string name="settings_tokens_rest_note">In the environment\'s settings, add a network secret (type Bearer, header Authorization, with the host below and the token above) and the environment variable. When you ask, tell it to read ARCHIEVES_API_URL/guide first.</string>
+    <string name="settings_tokens_secret_host">Network secret host</string>
+    <string name="settings_tokens_env_var">Environment variable</string>
+    <string name="settings_tokens_list_title">Issued tokens</string>
+    <string name="settings_tokens_empty">No tokens issued.</string>
+    <string name="settings_tokens_created">Issued %1$s</string>
+    <string name="settings_tokens_expires">Expires %1$s</string>
+    <string name="settings_tokens_expired">Expired</string>
+    <string name="settings_tokens_revoke">Revoke</string>
+    <string name="settings_tokens_revoke_title">Revoke token</string>
+    <string name="settings_tokens_revoke_confirm">\"%1$s\" will be revoked. The AI you gave it to can no longer read your records.</string>
+    <string name="settings_tokens_too_many">You have issued as many tokens as allowed. Revoke tokens you no longer use.</string>
+
+    <string name="settings_import_title">Import</string>
+    <string name="settings_import_source">Export source</string>
+    <string name="settings_import_source_archieves">archieves (this app)</string>
+    <string name="settings_import_description_archieves">Upload a file exported from this app (.db) to import its games, diary entries, sight marks and practice goals as your own. Games are added as new ones. Diary entries, sight marks and goals you already have are skipped.</string>
+    <string name="settings_import_description_mytargets">Upload a MyTargets backup (.sqlite / .sqlite3 / .db) to import its records as your own games.</string>
+    <string name="settings_import_done">Import completed</string>
+    <string name="settings_import_summary">Games: %1$d / Rounds: %2$d / Ends: %3$d / Arrows: %4$d</string>
+    <string name="settings_import_notes_summary">Diary entries: %1$d / Sight marks: %2$d</string>
+    <string name="settings_import_choose_file">Choose file</string>
+    <string name="settings_import_importing">Importing…</string>
+    <string name="settings_import_submit">Import</string>
+    <string name="settings_import_rejected">This file could not be imported. Check the export source and the file</string>
+    <string name="settings_import_unreadable">The file could not be read. Choose it again</string>
+
+    <string name="settings_export_title">Export</string>
+    <string name="settings_export_description">Download your records (games, comments, diary, sight marks and practice goals) as an SQLite file (.db). Photos are not included. It describes its own tables and columns, so other apps and AI tools can read it. You can import it again on this screen.</string>
+    <string name="settings_export_submit">Download (.db)</string>
+    <string name="settings_export_exporting">Preparing…</string>
+    <string name="settings_export_saved">Saved</string>
+    <string name="settings_export_save_failed">Could not save to the place you chose</string>
+
+    <string name="finances_title">Income and costs</string>
+    <string name="finances_link">See our income and costs</string>
+    <string name="finances_description">What came in and what it cost to run this service, in US dollars. Each month is published after it ends.</string>
+    <string name="finances_empty">No month has been published yet</string>
+    <string name="finances_subscription">Subscriptions</string>
+    <string name="finances_tip">Tips</string>
+    <string name="finances_ai">AI (Anthropic)</string>
+    <string name="finances_aws">Servers (AWS)</string>
+    <string name="finances_fee">Payment fees</string>
+    <string name="finances_maintenance">Maintenance</string>
+    <string name="finances_left">Left over</string>
+    <string name="finances_short">Shortfall</string>
+    <string name="finances_tip_description">Only if you feel like it. Tips go to servers, AI and maintenance. The features you can use are the same either way.</string>
+    <string name="finances_tip_confirm">A tip of %1$s will be added to this month\'s bill.</string>
+    <string name="finances_tip_add">Add the tip</string>
+    <string name="finances_tip_this_month">Your tips this month: %1$s. Thank you.</string>
+</resources>

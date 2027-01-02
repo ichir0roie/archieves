@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sight_description">Keep your sight setting, or your crawl for barebow, for each bow type and distance. The game setup shows the mark for the distance you choose.</string>
+    <string name="sight_empty">Nothing written yet</string>
+    <string name="sight_add">Add a distance</string>
+    <string name="sight_add_title">Write a sight mark</string>
+    <string name="sight_edit_title">Edit the sight mark</string>
+    <string name="sight_latest">Last sight mark</string>
+    <string name="sight_write">Write a sight mark</string>
+    <string name="sight_rewrite">Rewrite</string>
+    <string name="sight_update">New mark</string>
+    <string name="sight_edit">Edit %2$s from %1$s</string>
+    <string name="sight_value">Sight mark</string>
+    <string name="sight_value_hint">A number or words, such as 4.2 or 3 stitches down</string>
+    <string name="sight_note">Note (optional)</string>
+    <string name="sight_recorded_on">Date</string>
+    <string name="sight_recorded_on_hint">Writing again on the same day overwrites it. Another day keeps the earlier marks.</string>
+    <string name="sight_delete_title">Delete the sight mark</string>
+    <string name="sight_delete_confirm">Delete “%2$s” from %1$s? This cannot be undone.</string>
+    <string name="sight_write_failed">Could not save. Please try again later</string>
+</resources>
