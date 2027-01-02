@@ -215,6 +215,9 @@ table.list th { color: var(--muted); font-weight: 600; background: var(--chip); 
 .modal-actions { display: flex; gap: 0.6rem; justify-content: flex-end; padding: 0.7rem 1rem; border-top: 1px solid var(--line); }
 /* 削除など、ほかの操作と離して左に寄せるボタン */
 .modal-actions .modal-actions-start { margin-right: auto; }
+/* 説明がどのボタンのものか分かるよう、段落の余白を消してボタンに寄せる */
+.SheetConflict { gap: 1.1rem; }
+.SheetConflict p { margin: 0; }
 
 /* ---- 画面の枠 ---- */
 main { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px; }

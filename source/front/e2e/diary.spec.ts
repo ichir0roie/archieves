@@ -80,3 +80,32 @@ test("a diary can be edited and then deleted", async ({ page }) => {
   await expect(confirm).toBeHidden();
   await expect(page.locator(".DiaryCell", { hasText: body })).toHaveCount(0);
 });
+
+test("a diary that could not be sent stays on the page and survives a reload", async ({ page }) => {
+  await page.goto("/diary");
+  const submit = page.getByRole("button", { name: "書く", exact: true });
+  await expect(submit).toBeDisabled({ timeout: ROUTE_TIMEOUT });
+  await page.route("**/api/v1/diaries", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 500, json: { detail: "Internal Server Error" } })
+      : route.continue(),
+  );
+
+  const body = `E2E の送れない日記 ${Date.now()}`;
+  await page.getByLabel("本文").fill(body);
+  await submit.click();
+  await expect(page.locator(".api-error")).toBeVisible();
+  await expect(page).toHaveURL(/\/diary$/);
+  await expect(page.getByLabel("本文")).toHaveValue(body);
+
+  await page.reload();
+  await expect(page.getByLabel("本文")).toHaveValue(body, { timeout: ROUTE_TIMEOUT });
+  await page.unroute("**/api/v1/diaries");
+  await submit.click();
+  await expect(page.locator(".DiaryCell", { hasText: body })).toBeVisible();
+
+  // 送れたら控えも消える
+  await page.reload();
+  await expect(page.locator(".DiaryCell", { hasText: body })).toBeVisible({ timeout: ROUTE_TIMEOUT });
+  await expect(page.getByLabel("本文")).toHaveValue("");
+});

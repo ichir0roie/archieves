@@ -37,6 +37,24 @@ def save_practice_goal(
     )
 
 
+def add_practice_goal(
+    s: Session,
+    user_id: int,
+    effective_from: date,
+    weekly_arrows: int | None,
+) -> None:
+    """effective_from の週の目標が無いときだけ足す。"""
+    s.execute(
+        insert(PracticeGoal)
+        .values(
+            user_id=user_id,
+            effective_from=effective_from,
+            weekly_arrows=weekly_arrows,
+        )
+        .on_conflict_do_nothing(constraint="uq_practice_goals_user_id_effective_from")
+    )
+
+
 def _my_points(user_id: int, start: date, end: date):
     """start〜end(両端を含む)の、消していないゲームの矢"""
     return (

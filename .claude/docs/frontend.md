@@ -22,6 +22,7 @@ Next.js(App Router)・React 19。スマホで使う前提の画面が多い。
 - 呼び出しは `src/lib/api/client.ts` の関数にまとめる(エンドポイント一つに関数一つ)。ページから `fetch` を直に書かない
 - 失敗は `ApiError` になる。画面には `toErrorDetails()` を `ApiErrorAlert` に渡して出す
 - `client.ts` の `handleApiError` が、API のエラーをエラーの集積(`POST /error-reports`)に送り、ホームへ戻す(`ApiErrorRedirect`)。入力の不備(422)・重なり(409)は画面に残す。ログインの切れ(401)と登録の前の 404 は AuthGate に任せ、どちらもしない。画面が受けて扱うステータス(他人のプロフィールの 403 など)は、`request` に `expectedStatuses` を渡して外す
+- 書いた文・記録を送る関数と、裏で流すもの(写真の送り)には `KEEP_INPUT` など `stayOnPageStatuses: 'all'` を渡し、どのエラーでも画面に残す(ホームへ戻すと、書いたものが画面ごと消える)。呼ぶ画面は、失敗を知らせて送り直せるようにする
 - 無いページ(`src/app/not-found.tsx`)も集積に送ってホームへ戻す
 - 画面が見えている間は、`ApiWarmUp.tsx` が 1 分ごとに `GET /warm-up` を叩き、API(Lambda)の実行環境と db の接続を温めておく。点数の入力は保存まで API を叩かないので、温めないと保存が冷えた API に当たって数秒かかる
 - 型は手で書かない。`src/lib/api/openapi.d.ts` は API の OpenAPI から `npm run types` で作り、`schemas.ts` は名前を付け直すだけにする(`export type GameRead = Schemas['GameRead']`)。API を変えたら作り直す(`.claude/docs/backend.md` の「OpenAPI とフロントの型」)
@@ -45,8 +46,10 @@ Next.js(App Router)・React 19。スマホで使う前提の画面が多い。
 ## 状態
 
 - GET の読み込みは `src/hooks/useLoad.ts`(`{ data, loading, error }`。deps が変わると読み直し、古い応答は捨てる)。ページに `useState` + `useEffect` + `cancelled` を書き写さない。SWR などは使っていない
+- 件数の増えていく一覧は `src/hooks/usePagedList.ts` と `LoadMoreButton.tsx` で少しずつ読む。API の既定(100 件)で黙って切れる読み方をしない。読み込んだ数を全部の数として出さない
 - 非冪等な POST を StrictMode で二度送らないよう、`useRunOnce`(`src/lib/useRunOnce.ts`)を使う
 - 点数の入力は `ScoreManager`(可変のクラス)が持ち、`useScoreGame` が React の状態に写す。記録は手元のキャッシュ(形は `src/lib/score/scoreSheetCache.ts`、読み書きは `src/lib/storage.ts`。ログインの sub ごとに分ける)にだけ書き、保存・終了のときに `PUT /games/sheet` で丸ごと送る。考え方は `source/front/docs/state-management-best-practices.md`
+  - 保存したゲームの入力は、読んだときの `revision` を持つ。開き直したとき、保存していない変更が無ければ API の記録に合わせる。変更があり、ほかの画面・端末でも変わって・消えていたら、保存が `SheetConflictError` になり、`SheetConflictModal.tsx` でどうするかを尋ねる
 - 画面をまたいで残す値は `localStorage`。読み書きは `src/lib/storage.ts` にまとめ、ページ・コンポーネントから直に触らない(言語は `src/lib/text/locale.ts`、メニューの位置は `src/lib/menuPosition.ts` が持つ)
 
 ## 見た目

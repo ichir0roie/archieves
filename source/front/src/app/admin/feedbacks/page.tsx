@@ -5,8 +5,10 @@ import { useState } from "react";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import BackButton from "@/components/BackButton";
 import Field from "@/components/Field";
+import LoadMoreButton from "@/components/LoadMoreButton";
 import PageHeader from "@/components/PageHeader";
 import { useLoad } from "@/hooks/useLoad";
+import { usePagedList } from "@/hooks/usePagedList";
 import {
   getPendingCounts,
   listAllFeedbacks,
@@ -22,7 +24,7 @@ import { useT } from "@/lib/text";
 /** 管理者が、全員から届いた意見を見て返信する。管理者でなければ API の 403 をそのまま出す。 */
 export default function Page() {
   const T = useT();
-  const { data: feedbacks, loading, error } = useLoad(listAllFeedbacks, []);
+  const { items: feedbacks, loading, error, hasMore, loadMore } = usePagedList(listAllFeedbacks);
   const pendingCounts = useLoad(getPendingCounts, []);
 
   return (
@@ -50,13 +52,21 @@ export default function Page() {
         ) : (
           feedbacks && (
             <>
-              <span className="section-label">{T.support.adminFeedback.count(feedbacks.length)}</span>
+              {/* 続きがある間は、読み込んだ数を全部の数と取り違えないよう出さない */}
+              {!hasMore && (
+                <span className="section-label">{T.support.adminFeedback.count(feedbacks.length)}</span>
+              )}
               {feedbacks.map((feedback) => (
                 <FeedbackItem
                   key={feedback.id}
                   initial={feedback}
                 />
               ))}
+              <LoadMoreButton
+                hasMore={hasMore}
+                loading={loading}
+                onClick={loadMore}
+              />
             </>
           )
         )}

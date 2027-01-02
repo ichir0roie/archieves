@@ -52,6 +52,12 @@ export interface Sheet {
   id: number | null;
   /** 新しいゲームの保存の応答を失って送り直しても、二つ作らないためのキー */
   client_key: string | null;
+  /**
+   * 読んだ・保存したときの API の記録の目印(GameSheetRead の revision)。保存で base_revision に送り、
+   * そのあとにほかの画面・端末で変わっていたら、API が上書きせずに断る。まだ保存していないゲームと、
+   * この欄を足す前のキャッシュは null(確かめずに上書きする)
+   */
+  revision: string | null;
   recorded_at: string;
   game_size: number | null;
   bow_type: string | null;

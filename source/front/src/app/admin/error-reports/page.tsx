@@ -3,9 +3,12 @@
 import { useState } from "react";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import BackButton from "@/components/BackButton";
+import LoadMoreButton from "@/components/LoadMoreButton";
 import PageHeader from "@/components/PageHeader";
 import { useLoad } from "@/hooks/useLoad";
+import { usePagedList } from "@/hooks/usePagedList";
 import {
+  getPendingCounts,
   listErrorReports,
   resolveErrorReport,
   type AdminErrorReportRead,
@@ -16,11 +19,16 @@ import { useT } from "@/lib/text";
 /** 管理者が、画面で起きたエラーを見て対応済みにする。 */
 export default function Page() {
   const T = useT();
-  const { data: loaded, loading, error } = useLoad(listErrorReports, []);
+  const { items: reports, loading, error, hasMore, loadMore, replace } = usePagedList(listErrorReports);
+  // 読み込んだ分だけを数えると少なく出るので、未対応の数は API から読む。対応済みにするたびに読み直す
+  const [resolvedCount, setResolvedCount] = useState(0);
+  const pendingCounts = useLoad(getPendingCounts, [resolvedCount]).data;
+
   // 対応済みにした行は、一覧を読み直さずに応答で差し替える
-  const [updated, setUpdated] = useState<Record<number, AdminErrorReportRead>>({});
-  const reports = loaded?.map((report) => updated[report.id] ?? report) ?? null;
-  const unresolved = reports?.filter((report) => report.resolved_at === null).length ?? 0;
+  function handleResolved(report: AdminErrorReportRead) {
+    replace(report);
+    setResolvedCount((count) => count + 1);
+  }
 
   return (
     <div className="page">
@@ -36,18 +44,23 @@ export default function Page() {
         ) : (
           reports && (
             <>
-              <span className="section-label">
-                {T.support.adminErrorReports.unresolvedCount(unresolved)}
-              </span>
+              {pendingCounts && (
+                <span className="section-label">
+                  {T.support.adminErrorReports.unresolvedCount(pendingCounts.unresolved_error_reports)}
+                </span>
+              )}
               {reports.map((report) => (
                 <ErrorReportItem
                   key={report.id}
                   report={report}
-                  onResolved={(resolved) =>
-                    setUpdated((prev) => ({ ...prev, [resolved.id]: resolved }))
-                  }
+                  onResolved={handleResolved}
                 />
               ))}
+              <LoadMoreButton
+                hasMore={hasMore}
+                loading={loading}
+                onClick={loadMore}
+              />
             </>
           )
         )}

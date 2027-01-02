@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Hashable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
 import pandas as pd
 from sqlalchemy.orm import Session
 
+from app.core.scoring import MISS_SCORE
 from app.db import End, Game, Point, Round
 
 # The legacy client app's local SQLite backup carries one table per entity,
@@ -24,6 +26,9 @@ class ImportSummary:
     rounds: int
     ends: int
     points: int
+    # このアプリのファイルだけが持つ
+    diaries: int = 0
+    sight_marks: int = 0
 
 
 def _parse_distance_m(raw: object) -> int:
@@ -35,9 +40,22 @@ def _parse_distance_m(raw: object) -> int:
 
 
 def _calc_point_from_scoring_ring(scoring_ring: int) -> int:
+    # MyTargets は外れを -1 とする。保存の API(PointSheetWrite)は 0 以上しか受けないので、
+    # そのまま入れると、外れのあるゲームを編集しても保存できなくなる
     if scoring_ring < 0:
-        return scoring_ring
+        return MISS_SCORE
     return 11 - scoring_ring
+
+
+def number_shifts[K: Hashable](numbers: Iterable[tuple[K, int]]) -> dict[K, int]:
+    """(親の id, 子の番号)から、親ごとに、番号を 1 始まりにするために足す数を返す。
+
+    保存の API は 1 以上の番号しか受けない。0 始まりのファイルの番号を、順番を変えずにずらす。
+    """
+    lowest: dict[K, int] = {}
+    for parent, number in numbers:
+        lowest[parent] = min(number, lowest.get(parent, number))
+    return {parent: max(1 - number, 0) for parent, number in lowest.items()}
 
 
 def _to_target_fraction(raw: object) -> float:
@@ -68,14 +86,16 @@ def _insert_rounds(
     round_objs = []
     old_ids = []
     try:
-        for row in rounds.to_dict("records"):
+        rows = rounds.to_dict("records")
+        shifts = number_shifts((str(row["trainingId"]), int(row["index"])) for row in rows)
+        for row in rows:
             game = game_by_training_id[str(row["trainingId"])]
             round_size = row["maxEndCount"]
             round_objs.append(
                 Round(
                     game_id=game.id,
                     user_id=game.user_id,
-                    number=int(row["index"]),
+                    number=int(row["index"]) + shifts[str(row["trainingId"])],
                     recorded_at=game.recorded_at,
                     end_size=int(row["shotsPerEnd"]),
                     round_size=None if pd.isna(round_size) else int(round_size),
@@ -97,13 +117,15 @@ def _insert_ends(
     end_objs = []
     old_ids = []
     try:
-        for row in ends.to_dict("records"):
+        rows = ends.to_dict("records")
+        shifts = number_shifts((str(row["roundId"]), int(row["index"])) for row in rows)
+        for row in rows:
             round_ = round_by_old_id[str(row["roundId"])]
             end_objs.append(
                 End(
                     round_id=round_.id,
                     user_id=round_.user_id,
-                    number=int(row["index"]),
+                    number=int(row["index"]) + shifts[str(row["roundId"])],
                     recorded_at=round_.recorded_at,
                 )
             )
@@ -120,13 +142,15 @@ def _insert_points(
 ) -> list[Point]:
     point_objs = []
     try:
-        for row in shots.to_dict("records"):
+        rows = shots.to_dict("records")
+        shifts = number_shifts((str(row["endId"]), int(row["index"])) for row in rows)
+        for row in rows:
             end = end_by_old_id[str(row["endId"])]
             point_objs.append(
                 Point(
                     end_id=end.id,
                     user_id=end.user_id,
-                    number=int(row["index"]),
+                    number=int(row["index"]) + shifts[str(row["endId"])],
                     score=_calc_point_from_scoring_ring(row["scoringRing"]),
                     x=_to_target_fraction(row["x"]),
                     y=_to_target_fraction(row["y"]),

@@ -67,12 +67,14 @@ export const profile: typeof ja = {
       archieves: "archieves (this app)",
     },
     descriptions: {
-      archieves: "Upload a file exported from this app (.db) to import its records as your own games.",
+      archieves: "Upload a file exported from this app (.db) to import its games, diary entries, sight marks and practice goals as your own. Games are added as new ones. Diary entries, sight marks and goals you already have are skipped.",
       android_mytargets: "Upload a MyTargets backup (.sqlite / .sqlite3 / .db) to import its records as your own games.",
     },
     done: "Import completed",
     summary: (games: number, rounds: number, ends: number, points: number) =>
       `${games} games / ${rounds} rounds / ${ends} ends / ${points} arrows`,
+    notesSummary: (diaries: number, sightMarks: number) =>
+      `${diaries} diary entries / ${sightMarks} sight marks`,
     chooseFile: "Choose file",
     importing: "Importing...",
     submit: t.import,
@@ -103,6 +105,13 @@ export const profile: typeof ja = {
     photoCaption: (round: number, end: number) => `${t.roundN(round)} ${t.endN(end)}`,
     photoNotProcessed: "Not processed yet",
     discardUnsaved: "You have unsaved scores. Discard them and edit this game?",
+    failedComment: {
+      title: (place: string) => `Could not save the comment for ${place}`,
+      deleting: "(Deleting the comment)",
+      retry: "Save again",
+      discard: "Discard",
+      discardConfirm: "A comment could not be saved. Discard it and go on to edit?",
+    },
     gameTotal: t.totalPoints,
     countX: "X",
     countTen: "10",

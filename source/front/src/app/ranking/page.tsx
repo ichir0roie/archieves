@@ -4,12 +4,14 @@ import { useSignedIn } from "@/components/AuthGate";
 import BackButton from "@/components/BackButton";
 import PageHeader from "@/components/PageHeader";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
+import Combobox from "@/components/Combobox";
 import Field from "@/components/Field";
 import Picker from "@/components/Picker";
 import Segment from "@/components/Segment";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useLoad } from "@/hooks/useLoad";
+import { useOrganizationSearch } from "@/hooks/useOrganizationSearch";
 import { currentMonthRange, currentYearRange } from "@/lib/monthRange";
 import { BOW_TYPES, DISTANCE_PRESETS_M, isBowType } from "@/lib/score/scoreConfig";
 import { RANKING_MATCH_PARAM, matchPath, parseMatchId } from "@/lib/score/match";
@@ -18,7 +20,6 @@ import { useT } from "@/lib/text";
 import {
   RankingMetric,
   RankingQuery,
-  listOrganizations,
   listUserRanking,
 } from "@/lib/api";
 
@@ -74,7 +75,10 @@ export default function Page() {
   const [metric, setMetric] = useState<RankingMetric>("total_score");
   const [bowType, setBowType] = useState(ALL);
   const [distance, setDistance] = useState(ALL);
-  const [organizationId, setOrganizationId] = useState(ALL);
+  // 絞るのは候補から選んだときだけ。打ち直したら外す
+  const [organizationName, setOrganizationName] = useState("");
+  const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const organizations = useOrganizationSearch(organizationName);
   // 試合の画面から ?match= で来たら、その試合で絞る。外すと全体のランキングに戻る
   const params = useQueryParams();
   const [matchId, setMatchId] = useState<string | null>(null);
@@ -86,9 +90,6 @@ export default function Page() {
     setPeriod("total");
   }, [params]);
   const signedIn = useSignedIn();
-  // 組織の一覧はログインが要るので、ログインしていなければ組織では絞らせない
-  const organizations =
-    useLoad(() => (signedIn ? listOrganizations() : Promise.resolve([])), [signedIn]).data ?? [];
   const { data, loading, error } = useLoad(() => {
     const query: RankingQuery = {
       metric,
@@ -96,7 +97,7 @@ export default function Page() {
       bowType: isBowType(bowType) ? bowType : undefined,
       distanceM: distance === ALL ? undefined : Number(distance),
       matchId: matchId ?? undefined,
-      organizationId: organizationId === ALL ? undefined : Number(organizationId),
+      organizationId: organizationId ?? undefined,
     };
     return listUserRanking(query);
   }, [period, metric, bowType, distance, organizationId, matchId]);
@@ -146,24 +147,33 @@ export default function Page() {
               />
             )}
           </Field>
-          {signedIn && (
-            <Field label={T.stats.ranking.organization}>
-              {(id) => (
-                <Picker
-                  id={id}
-                  title={T.stats.ranking.organization}
-                  options={organizations.map((org) => ({
-                    value: String(org.id),
-                    label: org.name,
-                  }))}
-                  value={organizationId}
-                  onChange={setOrganizationId}
-                  emptyLabel={T.all}
-                />
-              )}
-            </Field>
-          )}
         </div>
+        {/* 組織を探すのはログインが要るので、ログインしていなければ組織では絞らせない */}
+        {signedIn && (
+          <Field
+            label={T.stats.ranking.organization}
+            hint={T.stats.ranking.organizationHint}
+          >
+            {(id) => (
+              <Combobox
+                id={id}
+                value={organizationName}
+                onInput={(text) => {
+                  setOrganizationName(text);
+                  setOrganizationId(null);
+                }}
+                onSelect={(option) => {
+                  setOrganizationName(option.label);
+                  setOrganizationId(option.id);
+                }}
+                options={organizations.map((organization) => ({
+                  id: organization.id,
+                  label: organization.name,
+                }))}
+              />
+            )}
+          </Field>
+        )}
         {matchId !== null && (
           <div className="row">
             <span className="ranking-filter-chip">

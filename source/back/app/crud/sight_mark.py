@@ -31,6 +31,17 @@ def save_sight_mark(s: Session, user_id: int, mark_in: SightMarkWrite) -> SightM
     return s.scalars(stmt, execution_options={"populate_existing": True}).one()
 
 
+def add_sight_mark(s: Session, user_id: int, mark_in: SightMarkWrite) -> bool:
+    """弓・距離・日の行が無いときだけ足す。足したら True。"""
+    stmt = (
+        insert(SightMark)
+        .values(user_id=user_id, **mark_in.model_dump())
+        .on_conflict_do_nothing(constraint="uq_sight_marks_user_id_bow_type_distance_m_recorded_on")
+        .returning(SightMark.id)
+    )
+    return s.scalar(stmt) is not None
+
+
 def delete_sight_mark(s: Session, mark: SightMark) -> None:
     s.delete(mark)
     s.flush()

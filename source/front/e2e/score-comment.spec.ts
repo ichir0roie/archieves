@@ -181,3 +181,29 @@ test("a score view comment that could not be written goes back and says so", asy
   await expect(page.locator(".api-error")).toBeVisible({ timeout: ROUTE_TIMEOUT });
   await expect(page.locator(".RoundComment")).toHaveCount(0);
 });
+
+test("a score view comment refused by the API stays on the page to be saved again", async ({ page }) => {
+  await startGame(page);
+  await shoot(page, "9", 1);
+  await page.getByRole("button", { name: "終了" }).click();
+  await expect(page).toHaveURL(/\/score-view\?gameId=/, { timeout: ROUTE_TIMEOUT });
+  await expect(page.locator("table")).toBeVisible({ timeout: ROUTE_TIMEOUT });
+
+  await page.route("**/api/v1/rounds/*/comment", (route) =>
+    route.fulfill({ status: 500, json: { detail: "Internal Server Error" } }),
+  );
+  await writeComment(page, "ラウンド 1", "風が回っていた");
+
+  const failed = page.locator(".FailedComment");
+  await expect(failed).toContainText("ラウンド 1のコメントを保存できませんでした", { timeout: ROUTE_TIMEOUT });
+  await expect(failed).toContainText("風が回っていた");
+  await expect(page).toHaveURL(/\/score-view\?gameId=/);
+  await expect(page.locator(".RoundComment")).toHaveCount(0);
+
+  await page.unroute("**/api/v1/rounds/*/comment");
+  const written = page.waitForResponse((r) => /\/rounds\/\d+\/comment$/.test(r.url()));
+  await failed.getByRole("button", { name: "もう一度保存" }).click();
+  expect((await written).status()).toBe(200);
+  await expect(failed).toHaveCount(0);
+  await expect(page.locator(".RoundComment")).toContainText("風が回っていた");
+});

@@ -41,7 +41,7 @@ export const support: typeof ja = {
   },
   adminErrorReports: {
     title: "Review errors",
-    description: "Errors that happened on screen (missing pages and API errors). Unresolved first, newest first.",
+    description: "Errors that happened on screen (missing pages and API errors). Unresolved first, newest first. Resolved errors are deleted automatically after 90 days.",
     empty: "No errors reported",
     unresolvedCount: (n: number) => `${n} unresolved`,
     kind: {

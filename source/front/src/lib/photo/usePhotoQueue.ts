@@ -245,6 +245,7 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
           analyzedWith: null,
           preview: null,
           unreadable: false,
+          endMissing: false,
         },
         uploadable.blob,
       );
@@ -267,9 +268,33 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
     for (const photo of await listQueuedPhotos(s, m.photoQueueKey)) {
       const endId = saved ? m.endIdAt(photo.roundIndex, photo.endIndex) : null;
       if (endId === null || photo.unreadable) await deleteQueuedPhoto(photo.id);
-      else await updateQueuedPhoto(photo.id, (current) => ({ ...current, endId }));
+      else await updateQueuedPhoto(photo.id, (current) => ({ ...current, endId, endMissing: false }));
     }
     window.dispatchEvent(new Event(PHOTOS_RELEASED_EVENT));
+  }
+
+  /** まだ送り係に渡していない、この入力で撮った写真(前に終了したときの、送り途中の写真は含まない) */
+  async function unreleasedPhotos(): Promise<QueuedPhoto[]> {
+    const { manager: m, sub: s } = latest.current;
+    if (!m || !s) return [];
+    return (await listQueuedPhotos(s, m.photoQueueKey)).filter((photo) => photo.endId === null);
+  }
+
+  /** この入力で撮った写真を、別のゲームのキーに付け替える。付け替えた写真のエンドの位置を返す */
+  async function moveUnreleased(
+    gameKey: string,
+  ): Promise<Array<{ roundIndex: number; endIndex: number }>> {
+    const photos = await unreleasedPhotos();
+    for (const photo of photos) {
+      await updateQueuedPhoto(photo.id, (current) => ({ ...current, gameKey }));
+    }
+    return photos.map(({ roundIndex, endIndex }) => ({ roundIndex, endIndex }));
+  }
+
+  /** この入力で撮った写真を捨てる(入力を捨てる・読み直すとき) */
+  async function discardUnreleased() {
+    for (const photo of await unreleasedPhotos()) await deleteQueuedPhoto(photo.id);
+    await reloadQueued();
   }
 
   useEffect(() => {
@@ -414,6 +439,8 @@ export function usePhotoQueue(manager: ScoreManager | null, sub: string | null, 
     captureError,
     capture,
     releaseForUpload,
+    moveUnreleased,
+    discardUnreleased,
     openOriginal,
     realign,
   };

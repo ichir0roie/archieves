@@ -176,7 +176,7 @@ export const settings = {
   },
   export: {
     title: t.export,
-    description: `自分の${t.record}を SQLite のファイル (.db) でダウンロードします。表と列の説明もファイルの中に入っているので、他のアプリや AI でも読めます。この画面の${t.import}で取り込み直せます。`,
+    description: `自分の${t.record}(${t.game}・${t.comment}・${t.diary}・目盛り帳・練習の目標)を SQLite のファイル (.db) でダウンロードします。写真は入りません。表と列の説明もファイルの中に入っているので、他のアプリや AI でも読めます。この画面の${t.import}で取り込み直せます。`,
     submit: "ダウンロード (.db)",
     exporting: "作成中...",
   },

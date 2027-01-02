@@ -4,7 +4,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.core.support import ANNOUNCEMENT_LIMIT, MAX_ERROR_MESSAGE_LENGTH, MAX_FEEDBACK_LENGTH
+from app.core.support import (
+    ANNOUNCEMENT_LIMIT,
+    MAX_ERROR_MESSAGE_LENGTH,
+    MAX_FEEDBACK_LENGTH,
+    RESOLVED_ERROR_REPORT_DAYS,
+)
 from app.db import ErrorReport, Game
 
 
@@ -290,3 +295,41 @@ def test_admin_pending_counts_count_unanswered_feedbacks_and_unresolved_errors(
         "unresolved_error_reports": 3,
         "organization_requests": 4,
     }
+
+
+def test_admin_lists_are_read_page_by_page(
+    client: TestClient, s: Session, current_user, factories
+) -> None:
+    current_user.is_admin = True
+    s.flush()
+    feedbacks = factories.FeedbackFactory.create_batch(3)
+    reports = factories.ErrorReportFactory.create_batch(3)
+
+    for url, rows in [
+        ("/api/v1/admin/feedbacks", feedbacks),
+        ("/api/v1/admin/error-reports", reports),
+    ]:
+        newest_first = [row.id for row in reversed(rows)]
+        first = client.get(url, params={"limit": 2}).json()
+        rest = client.get(url, params={"limit": 2, "skip": 2}).json()
+        assert [row["id"] for row in first + rest] == newest_first
+        assert client.get(url, params={"limit": 0}).status_code == 422
+
+
+def test_resolving_an_error_report_deletes_the_ones_resolved_long_ago(
+    client: TestClient, s: Session, current_user, factories
+) -> None:
+    current_user.is_admin = True
+    s.flush()
+    now = datetime.now(UTC)
+    report = factories.ErrorReportFactory()
+    unresolved = factories.ErrorReportFactory(created_at=now - timedelta(days=400))
+    recent = factories.ErrorReportFactory(
+        resolved_at=now - timedelta(days=RESOLVED_ERROR_REPORT_DAYS - 1)
+    )
+    factories.ErrorReportFactory(resolved_at=now - timedelta(days=RESOLVED_ERROR_REPORT_DAYS + 1))
+
+    assert client.put(f"/api/v1/admin/error-reports/{report.id}/resolve").status_code == 200
+
+    left = {row["id"] for row in client.get("/api/v1/admin/error-reports").json()}
+    assert left == {report.id, unresolved.id, recent.id}

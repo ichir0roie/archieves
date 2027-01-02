@@ -37,7 +37,13 @@ def start_photo_upload(
     s: Session = Depends(deps.get_session),
     storage: PhotoStorage = Depends(get_photo_storage),
 ) -> PhotoUploadRead:
-    """エンドの写真を受け付け、元の写真と表示の画像を送る先を返す。撮り直しなら前の写真と置き換える"""
+    """エンドの写真を受け付け、元の写真と表示の画像を送る先を返す。撮り直しなら前の写真と置き換える。
+
+    ゴミ箱のゲーム・ラウンドのエンドは 404、戻せないエンド(行が無い)は 410。端末は、404 の写真を
+    戻されるまで残し、410 の写真を捨てる(source/front の lib/photo/photoUploader.ts)。
+    """
+    if game_crud.get_end_any(s, end_id) is None:
+        raise HTTPException(status_code=410, detail="End is gone")
     end = deps.get_own_or_404(me, game_crud.get_end, s, end_id, detail="End not found")
     photo, target, display_key, display_target, old_keys = photo_service.start_upload(
         s,
