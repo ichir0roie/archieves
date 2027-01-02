@@ -31,6 +31,7 @@ export const guide = {
         `${t.scoreLog}: ${t.game}ごとの点数表と、${t.arrow}の当たった位置を見られます。${t.end}の行を押すと、その${t.end}の${t.arrow}だけを的に出します`,
         `${t.game}・${t.round}・${t.end}には、${t.comment}のアイコンから${t.comment}を書けます`,
         `${t.statistics}: 点数の推移や平均のほか、${t.arrow}の集まり方・後半に落ちていないか・${t.place}や${t.wind}ごとの${t.average}を見て、次に直す所を探せます`,
+        `AIコメント: ${t.settings}の「AI の利用」で同意すると、${t.game}を終えたときに、良かった点や次に試すことを AI が${t.score}の画面に書きます`,
         `練習の目標: 週に射つ本数を決めると、今週と今月の本数、続けて達成した週の数が${t.home}に出ます`,
         `今日のメニュー: ${t.home}のボタンを押すと、直近の練習と${t.diary}をもとに、今日の目標・気をつけること・練習の流れを AI が書いて${t.home}に出します`,
         `${t.diary}: その日の調子や気づきを、${t.scoreLog}と並べて書き残せます`,

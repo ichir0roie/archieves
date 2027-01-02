@@ -93,8 +93,9 @@ cd source/front && npm run types
 - 利用者の行がまだ無いログインは、`get_me`・`get_reader` で 404(`Current user not registered`。`app/core/errors.py` の `CURRENT_USER_NOT_REGISTERED`)になる。他人の行が無いときの `User not found` と分け、フロントはこれを受けると登録の画面へ送る。先に `/users/me/ensure` で作る
 - トークン(`/access-tokens`): 発行・一覧・失効は画面からログインした本人だけ。平文は発行の応答にだけ載せ、db には sha256 と見分け用の頭だけを置く。期限は 1〜365 日(既定 90)、一人 10 本まで(越えたら 409)。失効は行ごと消す
 - AI コメント(`game_ai_comments`): Claude Code などが本人のトークンで、ゲームに一つ書く指摘・改善点(書き直すと上書き)。読むのは `GameSheetRead.ai_comment`、消すのは本人の画面から(`DELETE /games/{game_id}/ai-comment`)。スコアの公開ページには載せない。Claude Code は `GET /games/sheets`(`recorded_on` でその日、`until`・`limit` で直近 N 件の記録を丸ごと)を読んで書く。画面では読む・消すだけにする
-- AI コメントを API に書かせる: AI の利用ができる人(下の「AI の利用」)が画面から頼む(`POST /games/{game_id}/ai-comment/request`)と、`ai_jobs` に仕事を積む(`app/services/ai_comments.py`)。VPC の外の Lambda(`app/ai_worker.py`)が 1 分ごとに `/worker/ai-jobs/claim` で受け取り、Claude に書かせて `/worker/ai-jobs/{id}/result` で返す。画面は `GET /games/{game_id}/ai-comment/state` で進み具合を読む
-  - 頼めないとき: 矢の無いゲーム・本人の AI がトークンで書いた(`game_ai_comments.is_auto` が false)・一日の上限
+- AI コメントを API に書かせる: AI の利用ができる人(下の「AI の利用」)がゲームを終える(`PUT /games/sheet` の `finished`)か、画面から頼む(`POST /games/{game_id}/ai-comment/request`)と、`ai_jobs` に仕事を積む(`app/services/ai_comments.py`)。VPC の外の Lambda(`app/ai_worker.py`)が 1 分ごとに `/worker/ai-jobs/claim` で受け取り、Claude に書かせて `/worker/ai-jobs/{id}/result` で返す。画面は `GET /games/{game_id}/ai-comment/state` で進み具合を読む
+  - 自動で書くのは、ゲームごとに一度だけ(失敗したら、次に終えたときにもう一度)。点を直して保存し直しても、本人がコメントを消しても、自動では書き直さず、画面から頼んでもらう。本人の月額が上がる一回(`raises_to_usd`)も自動では書かない
+  - 書けないとき: 矢の無いゲーム・本人の AI がトークンで書いた(`game_ai_comments.is_auto` が false)・一日の上限
   - プロンプトは `app/agent/game_comment.md`、渡す材料は `app/services/ai_comment_material.py`。変えたら `debug/ai_comment/` の架空のゲームに書かせて読む(費用がかかる)
 - 今日のメニュー(`today_menus`): 直近のゲームと日記から AI が書く、その日(日本時間)の目標・気をつけること・練習の流れ。一人に一日一つ(書き直すと上書き)
   - 画面から: AI の利用ができる人が `POST /today-menu/request` で頼むと、AI コメントと同じ `ai_jobs`(`menu_date` の行)に積み、同じ worker が書く。`GET /today-menu` で本文と進み具合を読む。一日の上限は AI コメントと別に数える(`MAX_MENUS_PER_DAY`)
@@ -102,7 +103,7 @@ cd source/front && npm run types
   - プロンプトは `app/agent/today_menu.md`、材料は `app/services/today_menu_material.py`。変えたら `debug/ai_comment/`(`--kind today_menu`)で読む
 - AI の利用(`app/services/ai_access.py` の `read_allowance`): こちらの費用で Claude API を呼ぶもの全部(AI コメント・今日のメニューを API に書かせること)を、ここで開け閉めする。新しく足すときも、仕事を積むときと worker に渡すときの両方でこれを見る。本人の同意と、費用をまかなうもの(`AiFunding`)の両方が要る
   - 費用をまかなうもの: 無料で開けてある(`complimentary`)→ 無料枠(`free`)→ 所属の組織のサブスク(`organization`)→ 本人のサブスク(`subscription`)の順に、最初に使えるもの。仕事を積むときに決め(`ai_jobs.funding`)、worker に渡すときに決め直す
-  - 書くのは、だれの分も、画面のボタンで頼まれたときだけ。無料で開けた人だけ自動で書く、のような差を付けない(有料にすると使いにくくなる、は禁止)
+  - AI コメントはゲームを終えたときに自動で、今日のメニューは画面のボタンで頼まれたときに書く。無料で開けた人だけ自動で書く、のような差を付けない(有料にすると使いにくくなる、は禁止)
   - 無料で開ける相手: 本人(`users.ai_comment_enabled`)か、所属の組織(`organizations.ai_enabled`)。本人の分は画面・API からは変えられず、db の行を直に書き換える(`UPDATE users SET ai_comment_enabled = true WHERE sub = '<Cognito の sub>';`)。組織の分は管理者が「組織の管理」の画面で変え、下の組織には及ばない
   - 同意(`users.ai_consented_at`): 記録と日記を外部(Anthropic)に送るので、本人が設定の画面で同意する(`PUT /users/me/ai`)。送るもの・送り先を変えるときは、設定の画面の文言(`text/*/settings.ts` の `ai`)とプライバシーポリシー(`legal/`)も直す
   - 本人の AI がトークン(MCP・REST)で読み書きする分は API キーを使わないので、これで止めない
@@ -111,7 +112,7 @@ cd source/front && npm run types
 - AI の料金(`app/core/ai_billing.py` に数字と式、`app/services/ai_billing.py` に処理): 額はすべてドル
   - 無料枠は一人、月に 10 回。書けて残った分だけを数え、途中の仕事は仮に数える
   - サブスクは、その月の回数(無料枠の 10 回も含む)で月額の段が決まる: 15 回まで $1、30 回まで $2、60 回まで $3、100 回まで $4、それより上は $5(`PRICE_TIERS`)。使うほど 1 回あたりは安く、こちらに残る額は増えるように組んである。段や単価を変えたら `tests/test_ai_billing.py` の `test_using_more_costs_less_each_and_leaves_us_more` で確かめる
-  - 段は自動で上がるが、払う人が申し込むときに選んだ上限(`max_usd`)より上には行かず、その段の回数で止まる。上がる一回の前に、頼むボタンのそばで知らせる(`raises_to_usd`)
+  - 段は自動で上がるが、払う人が申し込むときに選んだ上限(`max_usd`)より上には行かず、その段の回数で止まる。上がる一回は自動では書かず、頼むボタンのそばで額を知らせる(`raises_to_usd`)
   - 組織が払うときは、その月に組織の分を使った人それぞれの月額を足す(上限は一人あたり)。申し込むのは組織を管理する人だけ(管理者は、見る・解約するだけ)。だれが何回使ったかは、組織を管理する人にも見せない
   - 月は日本時間。解約しても月の終わりまで使え、その月の分は請求する。月の途中の申し込みも日割りにしない
   - 月の締め(`ai_invoices`): worker が毎分 `POST /worker/ai-invoices/close` を呼び、終わった月の額を一度だけ残す。アカウントを消した人の、まだ締めていない月は請求しない

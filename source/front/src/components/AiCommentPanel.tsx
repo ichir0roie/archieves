@@ -8,14 +8,14 @@ import { useT } from "@/lib/text";
 
 type Props = {
   aiComment: AiCommentRead | null;
-  /** 画面から頼んだ AI コメントの進み具合。読めていなければ null */
+  /** AI コメントの進み具合。読めていなければ null */
   state: AiCommentStateRead | null;
   onRequest: () => void;
 };
 
 /**
- * スコアの画面の最後に出す、AI の指摘・改善点。ボタンで API に書かせるほか、本人の AI(Claude Code など)が
- * トークンで書く。消すのは画面の右上の設定から。
+ * スコアの画面の最後に出す、AI の指摘・改善点。ゲームを終えると API が自動で書かせる。ボタンは、書き直しと、
+ * 自動で書かれなかったゲームのため。本人の AI(Claude Code など)もトークンで書く。消すのは画面の右上の設定から。
  * コメントが無く、AI の利用に同意していない人には何も出さない(機能があることも見せない)
  */
 export default function AiCommentPanel({ aiComment, state, onRequest }: Props) {

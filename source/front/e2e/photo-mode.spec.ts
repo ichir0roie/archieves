@@ -98,8 +98,8 @@ function analysisSaved(page: Page) {
   return page.waitForResponse((r) => r.request().method() === "PUT" && PHOTO_ANALYSIS.test(r.url()));
 }
 
-/** 的を手で合わせる 4 つの丸が、十字線の端に乗っている */
-async function expectHandlesOnCrosshair(page: Page) {
+/** 的を手で合わせる 4 つの丸が十字線の端に乗っているのを確かめ、丸の位置(上・右・下・左)を返す */
+async function expectHandlesOnCrosshair(page: Page): Promise<number[][]> {
   const { ends, handles } = await page.locator(".PhotoAlignment svg").evaluate((svg) => ({
     // 縦(上・下)・横(左・右)の順に描いてある
     ends: [...(svg.querySelector(".alignment-crosshair")?.getAttribute("d") ?? "").matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map(
@@ -115,6 +115,7 @@ async function expectHandlesOnCrosshair(page: Page) {
   [top, right, bottom, left].forEach(([x, y], i) => {
     expect(Math.hypot(handles[i][0] - x, handles[i][1] - y)).toBeLessThan(0.2);
   });
+  return handles;
 }
 
 /** カメラの入力。撮ったあとに入力の部品が替わっても受け取れるよう、記入画面の枠に一つだけ置く */
@@ -189,14 +190,17 @@ test("the arrows are entered on the target right after the photo, fixed there an
   await page.locator(".TargetAlignButton").click();
   const handles = page.locator(".PhotoAlignment svg circle.alignment-handle");
   await expect(handles).toHaveCount(4);
-  await expectHandlesOnCrosshair(page);
+  const before = await expectHandlesOnCrosshair(page);
   const handle = await handles.first().boundingBox();
   if (!handle) throw new Error("alignment handle not laid out");
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 - 10, { steps: 4 });
   await page.mouse.up();
-  await expectHandlesOnCrosshair(page);
+  // 動かした点だけが動き、ほかの三点は残る
+  const after = await expectHandlesOnCrosshair(page);
+  expect(after[0][1]).toBeCloseTo(before[0][1] - 10, 0);
+  expect(after.slice(1)).toEqual(before.slice(1));
   // 端末の元の写真をブラウザで処理し直す(送るのは終了したあと)
   await page.locator(".PhotoAlignmentSave").click();
   await expect(page.locator(".PhotoAlignment")).toHaveCount(0, { timeout: PROCESS_TIMEOUT });

@@ -51,7 +51,7 @@ Only if you agree under "Using AI" on the Settings screen, we send the following
 - To: Anthropic, PBC (United States of America), which provides the AI Claude. It handles the information under [Anthropic's Privacy Policy](https://www.anthropic.com/legal/privacy) and its commercial terms
 - What we send: your game records (scores, arrow positions, dates, places, weather, bow type and so on), comments, diary entries, practice goals, and comments AI wrote before
 - What we do not send: your name, nickname, email address and affiliation. However, anything you wrote in comments and diary entries is sent as it is
-- When: when you ask AI with a button on the screen
+- When: when you finish a game (so that AI can write a comment automatically), and when you ask AI with a button on the screen
 
 You can withdraw your consent on the same screen at any time. After that, nothing more is sent. If you do not agree, you can still use everything except the features that use AI.
 
@@ -92,3 +92,5 @@ For questions about how your information is handled, contact us through Feedback
 Established October 11, 2026
 
 Revised December 31, 2026 (added features that use AI and approval of affiliations)
+
+Revised January 2, 2027 (added finishing a game to when information is sent to AI)

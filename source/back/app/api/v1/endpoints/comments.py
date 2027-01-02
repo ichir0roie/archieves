@@ -202,7 +202,7 @@ def get_game_ai_comment_state(
     me: User = Depends(deps.get_me),
     s: Session = Depends(deps.get_session),
 ) -> AiCommentStateRead:
-    """画面から頼んだ AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。"""
+    """AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。"""
     game = deps.get_own_or_404(me, game_crud.get_game_sheet, s, game_id, detail="Game not found")
     state = ai_comment_service.read_state(s, me, game, datetime.now(UTC))
     return AiCommentStateRead.model_validate(state)

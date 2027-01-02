@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -25,6 +25,7 @@ from app.schemas.game import (
     RoundUpdate,
 )
 from app.schemas.game_sheet import GameSheetRead, GameSheetWrite
+from app.services import ai_comments as ai_comment_service
 from app.services import game_sheet as game_sheet_service
 from app.services import photos as photo_service
 from app.services.photo_storage import PhotoStorage, get_photo_storage
@@ -142,6 +143,8 @@ def save_game_sheet(
     )
     discarded_keys: list[str] = []
     game = game_sheet_service.save_game_sheet(s, me, game, sheet_in, discarded_keys)
+    if sheet_in.finished:
+        ai_comment_service.enqueue_on_finish(s, me, game, datetime.now(UTC))
     result = game_sheet_service.read_game_sheet(game)
     s.commit()
     # 消したエンド・ラウンドの写真のファイルは、コミットのあとで消す

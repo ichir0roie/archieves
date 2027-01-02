@@ -73,6 +73,25 @@ def _write_menu(worker: TestClient, *, output_tokens: int = 1000) -> None:
     assert response.status_code == 204
 
 
+def _finish_game(client: TestClient, client_key: str) -> dict:
+    """矢が一本のゲームを終えて保存し、AI コメントの進み具合を返す。"""
+    day = "2026-02-10"
+    point = {"number": 1, "score": 9, "x": 0.5, "y": 0.55, "recorded_at": day}
+    end = {"number": 1, "recorded_at": day, "points": [point]}
+    round_ = {
+        "number": 1,
+        "recorded_at": day,
+        "end_size": 1,
+        "distance_m": 18,
+        "target_type": "40cm",
+        "ends": [end],
+    }
+    sheet = {"client_key": client_key, "recorded_at": day, "rounds": [round_], "finished": True}
+    response = client.put("/api/v1/games/sheet", json=sheet)
+    assert response.status_code == 200
+    return client.get(f"/api/v1/games/{response.json()['id']}/ai-comment/state").json()
+
+
 # ---- 額 ----
 
 
@@ -267,6 +286,30 @@ def test_i_am_told_before_the_price_goes_up(client: TestClient, current_user, fa
     _spend(factories, 1, user=current_user)
     assert client.get(MENU).json()["raises_to_usd"] is None
     assert _plan(client)["total_usd"] == 2
+
+
+def test_finishing_a_game_never_raises_my_price(
+    client: TestClient, s: Session, current_user, factories
+) -> None:
+    """額を見ないまま上げない。上がる一回は、画面から頼んでもらう。"""
+    _use_up_free(factories, current_user)
+    client.put(SUBSCRIPTION, json={"max_usd": 2})
+    _spend(factories, 4, user=current_user)
+    assert _finish_game(client, "before")["status"] == "pending"
+
+    # 待っている仕事も仮に数えるので、次の一回で段が上がる
+    state = _finish_game(client, "raises")
+    assert (state["status"], state["can_request"], state["raises_to_usd"]) == (None, True, 2)
+
+
+def test_finishing_a_game_after_using_everything_up_is_saved_without_a_comment(
+    client: TestClient, current_user, factories
+) -> None:
+    _use_up_free(factories, current_user)
+
+    state = _finish_game(client, "used-up")
+
+    assert (state["status"], state["limit_reached"]) == (None, True)
 
 
 def test_it_stops_at_my_limit(client: TestClient, current_user, factories) -> None:

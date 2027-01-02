@@ -1040,7 +1040,7 @@ export interface paths {
         };
         /**
          * Get Game Ai Comment State
-         * @description 画面から頼んだ AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。
+         * @description AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。
          */
         get: operations["get_game_ai_comment_state_api_v1_games__game_id__ai_comment_state_get"];
         put?: never;
@@ -1943,7 +1943,7 @@ export interface components {
         };
         /**
          * AiCommentStateRead
-         * @description 画面から頼んだ AI コメントの進み具合。
+         * @description AI コメントの進み具合。
          */
         AiCommentStateRead: {
             status: components["schemas"]["AiJobStatus"] | null;
@@ -2773,6 +2773,11 @@ export interface components {
              * @default []
              */
             rounds: components["schemas"]["RoundSheetWrite"][];
+            /**
+             * Finished
+             * @default false
+             */
+            finished: boolean;
         };
         /** GameUpdate */
         GameUpdate: {

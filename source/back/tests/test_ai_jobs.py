@@ -1,4 +1,7 @@
-"""画面から頼まれた AI コメントを書かせる: 仕事を積む・worker に渡す・返ったものを書く。"""
+"""終えたゲームと、画面から頼まれたゲームの AI コメントを書かせる。
+
+仕事を積む・worker に渡す・返ったものを書く、の順に確かめる。
+"""
 
 from collections.abc import Generator
 from datetime import UTC, date, datetime, timedelta
@@ -124,6 +127,109 @@ def _comment(client: TestClient, game_id: int) -> dict | None:
     return client.get(f"/api/v1/games/{game_id}/sheet").json()["ai_comment"]
 
 
+# ---- ゲームを終えたら自動で書く ----
+
+
+@pytest.mark.parametrize("complimentary", [True, False])
+def test_finishing_a_game_writes_a_comment(
+    worker: TestClient, s: Session, current_user, complimentary: bool
+) -> None:
+    """無料で開けた人だけ自動で書くと、ほかの人の方が使いにくくなる。"""
+    current_user.ai_comment_enabled = complimentary
+    s.flush()
+
+    game_id = _save(worker, finished=True)
+
+    assert _progress(worker, game_id) == ("pending", False)
+    _write(worker, "自動の本文")
+    comment = _comment(worker, game_id)
+    assert comment is not None
+    assert comment["body"] == "自動の本文"
+
+
+def test_saving_halfway_writes_nothing(client: TestClient, s: Session) -> None:
+    game_id = _save(client)
+
+    assert _jobs(s) == []
+    assert _progress(client, game_id) == (None, True)
+
+
+def test_finishing_without_my_consent_writes_nothing(
+    client: TestClient, s: Session, current_user
+) -> None:
+    current_user.ai_consented_at = None
+    s.flush()
+
+    _save(client, finished=True)
+
+    assert _jobs(s) == []
+
+
+def test_finishing_a_game_without_arrows_writes_nothing(client: TestClient, s: Session) -> None:
+    _save(client, finished=True, rounds=[])
+
+    assert _jobs(s) == []
+
+
+def test_fixing_a_game_waiting_for_its_comment_uses_the_fixed_record(
+    worker: TestClient, s: Session
+) -> None:
+    _save(worker, score=9, finished=True)
+    _save(worker, score=5, finished=True)
+
+    assert len(_jobs(s)) == 1
+    assert "合計 5点" in worker.post(CLAIM).json()["material"]
+
+
+@pytest.mark.parametrize("deleted", [True, False])
+def test_finishing_again_does_not_rewrite(worker: TestClient, s: Session, deleted: bool) -> None:
+    """直して保存し直すたびに、今月の回数を減らさない。消したコメントも書き直さない。"""
+    game_id = _save(worker, score=9, finished=True)
+    _write(worker)
+    if deleted:
+        worker.delete(f"/api/v1/games/{game_id}/ai-comment")
+
+    _save(worker, score=5, finished=True)
+
+    assert len(_jobs(s)) == 1
+    assert _progress(worker, game_id) == ("done", True)
+
+
+def test_finishing_again_after_a_failure_tries_again(worker: TestClient, s: Session) -> None:
+    _save(worker, finished=True)
+    _fail(worker, retryable=False)
+
+    _save(worker, finished=True)
+
+    assert [job.status for job in _jobs(s)] == [AiJobStatus.FAILED, AiJobStatus.PENDING]
+
+
+def test_finishing_after_a_failed_rewrite_keeps_the_comment(worker: TestClient, s: Session) -> None:
+    """書き直しに失敗しても、前のコメントは残っている。頼まれていないのに置き換えない。"""
+    game_id = _save(worker, finished=True)
+    _write(worker, "残す本文")
+    _request(worker, game_id)
+    _fail(worker, retryable=False)
+
+    _save(worker, finished=True)
+
+    assert len(_jobs(s)) == 2
+    comment = _comment(worker, game_id)
+    assert comment is not None
+    assert comment["body"] == "残す本文"
+
+
+def test_finishing_keeps_the_comment_of_my_own_ai(
+    client: TestClient, s: Session, current_user
+) -> None:
+    game_id = _save(client)
+    _write_with_my_own_ai(s, game_id, current_user.id)
+
+    _save(client, finished=True)
+
+    assert _jobs(s) == []
+
+
 # ---- 画面から頼む ----
 
 
@@ -148,20 +254,6 @@ def test_i_ask_for_a_comment_from_the_screen(worker: TestClient, s: Session) -> 
     comment = _comment(worker, game_id)
     assert comment is not None
     assert (comment["body"], comment["author"]) == ("よく集まっています", AUTO_COMMENT_AUTHOR)
-
-
-@pytest.mark.parametrize("complimentary", [True, False])
-def test_nothing_is_written_until_i_ask(
-    client: TestClient, s: Session, current_user, complimentary: bool
-) -> None:
-    """無料で開けた人だけ自動で書くと、有料の人の方が使いにくくなる。"""
-    current_user.ai_comment_enabled = complimentary
-    s.flush()
-
-    game_id = _save(client)
-
-    assert _jobs(s) == []
-    assert _progress(client, game_id) == (None, True)
 
 
 def test_i_cannot_ask_without_my_consent(client: TestClient, s: Session, current_user) -> None:

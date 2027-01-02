@@ -29,7 +29,7 @@ export const settings: typeof ja = {
   },
   ai: {
     title: "Using AI",
-    description: 'AI can write an "AI comment" on your games, and "Today\'s menu" on the home screen.',
+    description: 'AI writes an "AI comment" automatically when you finish a game, and "Today\'s menu" when you tap its button on the home screen.',
     sent: "To write them, we send your game records (scores, arrow positions, place, weather and so on), comments, diary entries and practice goals to Anthropic, PBC (United States), which provides the AI Claude. We do not send your name or email address, but anything you wrote in comments and diary entries is sent as it is.",
     consented: "You have agreed to this. If you withdraw, nothing more is sent and AI stops writing.",
     complimentary: "Free for you, with no monthly count.",
@@ -68,7 +68,7 @@ export const settings: typeof ja = {
       terms: {
         user: ({ lowest, freeUses, commentsPerDay, menusPerDay }: PlanTerms) => [
           `The ${freeUses} free uses are included in the count. A month without any use costs ${lowest}.`,
-          `We tell you next to the button before the price goes up. It goes back to ${lowest} the next month.`,
+          `The use that would raise the price never runs automatically. We show the new price next to the button instead. It goes back to ${lowest} the next month.`,
           "When you reach your limit, it stops until the next month. You can change the limit at any time.",
           `You can use up to ${commentsPerDay} AI comments and ${menusPerDay} Today's menus a day.`,
           "A month runs from the 1st to the last day in Japan time. The price is the same if you start partway through.",

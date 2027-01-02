@@ -4507,7 +4507,7 @@
           "comments"
         ],
         "summary": "Get Game Ai Comment State",
-        "description": "画面から頼んだ AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。",
+        "description": "AI コメントの進み具合。スコアの画面が、書いている間くり返し読む。",
         "operationId": "get_game_ai_comment_state_api_v1_games__game_id__ai_comment_state_get",
         "security": [
           {
@@ -8155,7 +8155,7 @@
           "limit_reached"
         ],
         "title": "AiCommentStateRead",
-        "description": "画面から頼んだ AI コメントの進み具合。"
+        "description": "AI コメントの進み具合。"
       },
       "AiCommentWrite": {
         "properties": {
@@ -10601,6 +10601,11 @@
             "maxItems": 1000,
             "title": "Rounds",
             "default": []
+          },
+          "finished": {
+            "type": "boolean",
+            "title": "Finished",
+            "default": false
           }
         },
         "type": "object",

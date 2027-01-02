@@ -32,6 +32,7 @@ export const guide: typeof ja = {
         `${t.scoreLog}: see each game's score sheet and where the arrows hit. Tap an end row to show only that end's arrows on the target`,
         "Write comments on a game, round or end from the comment icon",
         `${t.statistics}: follow your score trend, and find what to work on from your arrow groups, how scores change over a round, and averages by place or wind`,
+        `AI comment: once you agree under \"Using AI\" in ${t.settings}, AI writes what went well and what to try next on the score screen whenever you finish a game`,
         "Practice goal: set how many arrows to shoot in a week, and the home screen shows your count for the week and month and your streak",
         "Today's menu: tap the button on the home screen and AI writes today's goals, points to watch and practice steps from your recent practice and diary, shown right there",
         `${t.diary}: keep notes on how the day went alongside your scores`,
