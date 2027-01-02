@@ -20,7 +20,7 @@ test("settings page links to profile settings", async ({ page }) => {
 
 test("the menu button moves to the corner chosen on the settings page", async ({ page }) => {
   await page.goto("/settings");
-  const menu = page.getByRole("button", { name: "メニュー" });
+  const menu = page.getByRole("button", { name: "メニュー", exact: true });
 
   for (const [label, left, top] of [
     ["左上", true, true],
@@ -38,7 +38,7 @@ test("the menu button moves to the corner chosen on the settings page", async ({
 
 // メニュー(components/Nav.tsx)は、浮かべた丸いボタンを押したときだけ開く
 async function openMenuAndGo(page: Page, label: string) {
-  await page.getByRole("button", { name: "メニュー" }).click();
+  await page.getByRole("button", { name: "メニュー", exact: true }).click();
   await page.locator("nav").getByRole("link", { name: label, exact: true }).click();
 }
 
@@ -91,5 +91,5 @@ test("the menu is hidden on the full-screen score entry", async ({ page }) => {
   // 入力の画面は、ゲームを始めずに開くとホームへ戻されるので、設定の画面から入る
   await startGame(page);
   await expect(page.locator(".score-entry")).toBeVisible({ timeout: ROUTE_TIMEOUT });
-  await expect(page.getByRole("button", { name: "メニュー" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "メニュー", exact: true })).toHaveCount(0);
 });

@@ -39,6 +39,9 @@ test("a new organization is created and managed by who typed it", async ({
   await page.getByLabel("所属").fill("");
   await page.getByLabel("所属").fill(organizationPrefix);
   await expect(page.getByRole("option", { name: organizationName })).toBeVisible();
+  // 手元の db には前に回したときの組織が残り、候補の一覧が伸びて下のリンクに重なる。欄から抜けて閉じる
+  await page.getByLabel("所属").blur();
+  await expect(page.getByRole("option")).toHaveCount(0);
 
   await page.getByRole("link", { name: "メンバーの管理" }).click();
   await expect(page.getByRole("heading", { name: "メンバー(1 人)" })).toBeVisible();

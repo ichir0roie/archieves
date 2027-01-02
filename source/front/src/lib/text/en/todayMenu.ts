@@ -4,7 +4,7 @@ import { terms as t } from "./terms";
 /** Today's menu (app/today-menu/page.tsx) and its button on the home screen. */
 export const todayMenu: typeof ja = {
   title: "Today's menu",
-  lead: "Goals and points to watch today, from your recent practice and diary",
+  lead: "Tap and AI writes it from your recent records and diary",
   writing: "AI is writing today's menu. It takes 1-3 minutes and continues if you leave this screen",
   rewriting: "AI is rewriting it. It changes in 1-3 minutes",
   failed: "AI could not write today's menu",
@@ -14,6 +14,8 @@ export const todayMenu: typeof ja = {
   needsConsent: "To have AI write it, you need to agree to sending your records and diary to Anthropic.",
   openConsent: `Review in ${t.settings}`,
   empty: "There is no menu for today yet.",
+  emptyLead: "AI sums up today's goals, points to watch and practice steps from your recent records and diary.",
+  howToTitle: "Ask your own AI to write it",
   howTo: `Connect an AI such as Claude or ChatGPT with "AI tokens" in ${t.settings} and ask it to "write today's menu". It uses your recent scores and diary, and the menu appears here.`,
   openSettings: `Open ${t.settings}`,
 };
