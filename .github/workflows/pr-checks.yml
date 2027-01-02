@@ -108,8 +108,12 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('source/android/gradle/**', 'source/android/**/*.gradle.kts') }}
-          restore-keys: gradle-
+          # android-e2e と同じ key にすると、先に終わる android-e2e のもの(単体テストのライブラリが無い)だけが残り、
+          # 毎回ダウンロードし直して Maven Central に断られる(429)
+          key: gradle-build-${{ hashFiles('source/android/gradle/**', 'source/android/**/*.gradle.kts') }}
+          restore-keys: |
+            gradle-build-
+            gradle-
 
       - name: lint, test and build
         run: |
@@ -155,8 +159,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ hashFiles('source/android/gradle/**', 'source/android/**/*.gradle.kts') }}
-          restore-keys: gradle-
+          key: gradle-emulator-${{ hashFiles('source/android/gradle/**', 'source/android/**/*.gradle.kts') }}
+          restore-keys: |
+            gradle-emulator-
+            gradle-
 
       - name: enable kvm
         run: |
