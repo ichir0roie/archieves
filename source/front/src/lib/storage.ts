@@ -227,14 +227,14 @@ export function loadTodayMenuCache(sub: string): TodayMenuStateRead | null {
   }
 }
 
-/** 書いてあるか書いている間だけ残す。どちらでもなければ控えを消し、ホームで何も読まないようにする */
+/** 書いてあるか書いている間だけ残す。どちらでもなければ控えを消す */
 export function saveTodayMenuCache(sub: string, state: TodayMenuStateRead) {
   const writing = state.status === "pending" || state.status === "running";
   try {
     if (state.menu === null && !writing) localStorage.removeItem(todayMenuKey(sub));
     else localStorage.setItem(todayMenuKey(sub), JSON.stringify(state));
   } catch {
-    // 保存できなければ、ホームを開き直したときに押す前に戻るだけ
+    // 保存できなければ、ホームを開いたときに読み終わるまで出ないだけ
   }
 }
 

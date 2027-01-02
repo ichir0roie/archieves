@@ -6,7 +6,7 @@ from app.core.ai_billing import (
     MIN_MONTHLY_USD,
     PRICE_TIERS,
 )
-from app.core.ai_jobs import MAX_JOBS_PER_DAY, MAX_MENUS_PER_DAY
+from app.core.ai_jobs import MAX_JOBS_PER_DAY
 from app.schemas.base import ResponseModel
 
 
@@ -29,7 +29,6 @@ class AiPriceRead(ResponseModel):
     free_uses: int = FREE_USES_PER_MONTH
     tiers: list[AiPriceTierRead] = [AiPriceTierRead.model_validate(tier) for tier in PRICE_TIERS]
     max_comments_per_day: int = MAX_JOBS_PER_DAY
-    max_menus_per_day: int = MAX_MENUS_PER_DAY
 
 
 class AiPlanRead(ResponseModel):

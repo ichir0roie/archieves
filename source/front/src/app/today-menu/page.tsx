@@ -3,11 +3,12 @@
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import BackButton from "@/components/BackButton";
 import PageHeader from "@/components/PageHeader";
+import PastMenus from "@/components/PastMenus";
 import TodayMenuPanel from "@/components/TodayMenuPanel";
 import { useTodayMenu } from "@/hooks/useTodayMenu";
 import { useT } from "@/lib/text";
 
-/** 今日のメニュー。直近の練習と日記から AI が書いた、今日の目標と気をつけること */
+/** 今日のメニュー。直近の練習と日記から AI が書いた、今日の目標と気をつけること。下に前の日までの分を並べる */
 export default function Page() {
   const T = useT();
   const { state, writing, requesting, error, ask } = useTodayMenu();
@@ -25,6 +26,7 @@ export default function Page() {
           onAsk={ask}
         />
       )}
+      {state && <PastMenus today={state.menu_date} />}
       <BackButton />
     </div>
   );

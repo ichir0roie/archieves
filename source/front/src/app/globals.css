@@ -266,8 +266,19 @@ main { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior
 .menu-writing { display: flex; align-items: center; gap: 0.9rem; font-size: 0.9rem; }
 .menu-writing .spinner { flex: none; }
 .menu-empty { font-weight: 600; }
-.menu-rewrite { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
-.menu-rewrite button { min-height: 44px; }
+/* 前の日までのメニュー。日付と目標の一行だけを並べ、押すと本文を開く */
+.TodayMenuMore { align-self: flex-end; padding: 0.6rem 0.2rem; margin: -0.6rem 0; }
+.PastMenus h2 { margin: 0; font-size: 1.05rem; }
+.PastMenu { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.PastMenu > summary { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.7rem 0.9rem; cursor: pointer; list-style: none; }
+.PastMenu > summary::-webkit-details-marker { display: none; }
+.past-menu-date { font-size: 0.85rem; color: var(--muted); }
+.past-menu-date::after { content: "▶"; float: right; font-size: 0.7rem; }
+.PastMenu[open] .past-menu-date::after { content: "▼"; }
+.past-menu-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* 開くと、目標は本文の先頭に出る */
+.PastMenu[open] .past-menu-summary { display: none; }
+.PastMenu > .TodayMenuText { padding: 0 0.6rem 0.6rem; }
 /* 押せる範囲を広げた分、上下の間隔が開きすぎないよう詰める */
 .TodayMenuHowTo { margin-top: -0.6rem; }
 .TodayMenuHowTo:not([open]) { margin-bottom: -0.6rem; }

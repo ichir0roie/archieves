@@ -17,19 +17,16 @@ const POLL_INTERVAL_MS = 5_000;
 
 /**
  * 今日のメニュー。書かせるのはボタン(ask・start)だけで、開いただけでは頼まない。
- * 書いている間は読み直しを続ける。画面に戻ったときも読み直す(日付が変わっていることがある)
+ * 書いている間は読み直しを続ける。画面に戻ったときも読み直す(日付が変わっていることがある)。
+ * この端末で見た今日の分は控えておき、読み終わる前や圏外でも出す
  *
- * onDemand(ホーム)では、開いただけで API を叩かない。押す(start)まで state は null のまま。
- * この端末で今日の分を書かせた・見たあとは、控えから出して読み直す
+ * quiet(ホーム)では、開いたときに読めなくてもエラーにしない(state が null のまま loading が終わる)
  */
-export function useTodayMenu({ onDemand = false }: { onDemand?: boolean } = {}) {
+export function useTodayMenu({ quiet = false }: { quiet?: boolean } = {}) {
   const sub = useCachedAppUser()?.sub ?? null;
   const [state, setState] = useState<TodayMenuStateRead | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const loaded = useLoad(
-    () => (onDemand && state === null ? Promise.resolve(null) : getTodayMenu()),
-    [reloadKey],
-  );
+  const loaded = useLoad(() => (quiet ? pollTodayMenu() : getTodayMenu()), [reloadKey]);
   const [requestError, setRequestError] = useState<ErrorDetails | null>(null);
   const [requesting, setRequesting] = useState(false);
   const writing = state?.status === "pending" || state?.status === "running";
@@ -37,21 +34,15 @@ export function useTodayMenu({ onDemand = false }: { onDemand?: boolean } = {}) 
   const [round, setRound] = useState(0);
 
   useEffect(() => {
-    const next = loaded.data;
-    if (next === null) return;
-    // ホームでは、日付が変わったら押す前に戻す
-    setState((prev) =>
-      onDemand && prev !== null && prev.menu_date !== next.menu_date ? null : next,
-    );
-  }, [loaded.data, onDemand]);
+    if (loaded.data !== null) setState(loaded.data);
+  }, [loaded.data]);
 
   useEffect(() => {
-    if (!onDemand || sub === null) return;
+    if (sub === null) return;
     const cached = loadTodayMenuCache(sub);
     if (cached === null || cached.menu_date !== todayInJapan()) return;
     setState((prev) => prev ?? cached);
-    setReloadKey((key) => key + 1);
-  }, [onDemand, sub]);
+  }, [sub]);
 
   useEffect(() => {
     if (sub !== null && state !== null) saveTodayMenuCache(sub, state);
@@ -78,17 +69,20 @@ export function useTodayMenu({ onDemand = false }: { onDemand?: boolean } = {}) 
   async function run(action: () => Promise<TodayMenuStateRead>) {
     setRequesting(true);
     setRequestError(null);
+    let next: TodayMenuStateRead | null = null;
     try {
-      setState(await action());
+      next = await action();
+      setState(next);
     } catch (e) {
       setRequestError(toErrorDetails(e));
     }
     setRequesting(false);
+    return next;
   }
 
   const ask = () => run(requestTodayMenu);
 
-  /** まだ読んでいない所から、一押しで書かせる。もう書いてあれば、書き直させずに出す */
+  /** 一押しで書かせる。開いたままの間に状態が変わっていることがあるので、読み直してから頼む */
   const start = () =>
     run(async () => {
       const current = await getTodayMenu();
@@ -101,6 +95,7 @@ export function useTodayMenu({ onDemand = false }: { onDemand?: boolean } = {}) 
   return {
     state,
     writing,
+    loading: loaded.loading,
     requesting,
     error: requestError ?? loaded.error,
     ask,

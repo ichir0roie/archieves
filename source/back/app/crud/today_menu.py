@@ -15,6 +15,21 @@ def get_today_menu(s: Session, user_id: int, menu_date: date) -> TodayMenu | Non
     )
 
 
+def list_past_menus(s: Session, user_id: int, before: date, limit: int) -> list[TodayMenu]:
+    """before より前の日のメニュー。新しい順"""
+    return list(
+        s.scalars(
+            select(TodayMenu)
+            .where(
+                TodayMenu.user_id == user_id,
+                TodayMenu.menu_date < before,
+            )
+            .order_by(TodayMenu.menu_date.desc())
+            .limit(limit)
+        )
+    )
+
+
 def save_today_menu(
     s: Session,
     user_id: int,

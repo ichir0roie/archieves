@@ -1578,6 +1578,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/today-menus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Past Menus
+         * @description 前の日までのメニュー。新しい順。続きは、受け取った最後の日付を before に渡して読む。
+         *
+         *     before(その日は含まない)を省くと、昨日までの分を返す。
+         */
+        get: operations["list_past_menus_api_v1_today_menus_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/today-menu/request": {
         parameters: {
             query?: never;
@@ -1589,7 +1611,7 @@ export interface paths {
         put?: never;
         /**
          * Request Today Menu
-         * @description 本人が画面から、今日のメニューを書かせる・書き直させる。
+         * @description 本人が画面から、今日のメニューを書かせる。今日の分がもうあれば 409(一日一つ)。
          */
         post: operations["request_today_menu_api_v1_today_menu_request_post"];
         delete?: never;
@@ -2042,11 +2064,6 @@ export interface components {
              * @default 10
              */
             max_comments_per_day: number;
-            /**
-             * Max Menus Per Day
-             * @default 3
-             */
-            max_menus_per_day: number;
         };
         /** AiPriceTierRead */
         AiPriceTierRead: {
@@ -7328,6 +7345,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodayMenuRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_past_menus_api_v1_today_menus_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayMenuRead"][];
                 };
             };
             /** @description Validation Error */

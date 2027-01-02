@@ -11,9 +11,10 @@ from sqlalchemy.orm import Session
 from app.core.ai_billing import AiFunding
 from app.core.ai_jobs import (
     AUTO_COMMENT_AUTHOR,
-    MAX_MENUS_PER_DAY,
+    MAX_MENU_REQUESTS_PER_DAY,
     MENU_DIARIES_LIMIT,
     MENU_GAMES_LIMIT,
+    MENU_PAST_MENUS_LIMIT,
     UNFINISHED_STATUSES,
     AiJobKind,
     AiJobStatus,
@@ -44,11 +45,6 @@ class TodayMenuState:
     limit_reached: bool
 
 
-def _is_writable(menu: TodayMenu | None) -> bool:
-    """こちらで書いてよいか。本人の AI が書いたメニューは上書きしない。"""
-    return menu is None or menu.is_auto
-
-
 def _has_records(s: Session, user: User) -> bool:
     return bool(
         game_crud.list_games(s, user.id, limit=1) or diary_crud.list_diaries(s, user.id, limit=1)
@@ -56,13 +52,13 @@ def _has_records(s: Session, user: User) -> bool:
 
 
 def _has_quota(s: Session, user: User, now: datetime) -> bool:
-    written = ai_job_crud.count_ai_jobs_since(
+    requested = ai_job_crud.count_ai_jobs_since(
         s,
         user.id,
         AiJobKind.TODAY_MENU,
         jst_midnight(now),
     )
-    return written < MAX_MENUS_PER_DAY
+    return requested < MAX_MENU_REQUESTS_PER_DAY
 
 
 def read_state(s: Session, user: User, now: datetime) -> TodayMenuState:
@@ -71,28 +67,29 @@ def read_state(s: Session, user: User, now: datetime) -> TodayMenuState:
     latest = ai_job_crud.get_latest_menu_job(s, user.id, today)
     status = None if latest is None else AiJobStatus(latest.status)
     allowance = read_allowance(s, user, now)
-    is_writable = _is_writable(menu)
+    # 一日一つ。書けたら、その日はもう書かせない
+    is_missing = menu is None
     return TodayMenuState(
         menu_date=today,
         menu=menu,
         status=status,
         can_request=(
             status not in UNFINISHED_STATUSES
-            and is_writable
+            and is_missing
             and allowance.can_use
             and _has_records(s, user)
             and _has_quota(s, user, now)
         ),
-        needs_consent=is_writable and not allowance.consented,
+        needs_consent=is_missing and not allowance.consented,
         funding=allowance.funding,
         free_remaining=allowance.free_remaining,
         raises_to_usd=allowance.raises_to_usd,
-        limit_reached=is_writable and allowance.limit_reached,
+        limit_reached=is_missing and allowance.limit_reached,
     )
 
 
 def request_menu(s: Session, user: User, now: datetime) -> bool:
-    """本人が画面から頼む(書き直しを含む)。今は頼めなければ False。"""
+    """本人が画面から頼む。今は頼めなければ False。"""
     state = read_state(s, user, now)
     if not state.can_request or state.funding is None:
         return False
@@ -107,16 +104,16 @@ def request_menu(s: Session, user: User, now: datetime) -> bool:
     return True
 
 
-def _writable_date(s: Session, job: AiJob) -> date | None:
-    """積んだあとに、本人の AI が書いた日なら None。"""
+def _unwritten_date(s: Session, job: AiJob) -> date | None:
+    """仕事の日付。積んだあとに本人の AI が書いていれば None。"""
     assert job.menu_date is not None  # 仕事の種類(AiJob.kind)で、メニューの仕事だけが来る
     menu = today_menu_crud.get_today_menu(s, job.user_id, job.menu_date)
-    return job.menu_date if _is_writable(menu) else None
+    return job.menu_date if menu is None else None
 
 
 def build_job_material(s: Session, job: AiJob) -> str | None:
     """worker に渡す材料。もう書かなくてよければ None。"""
-    menu_date = _writable_date(s, job)
+    menu_date = _unwritten_date(s, job)
     if menu_date is None:
         return None
     return build_material(
@@ -129,12 +126,18 @@ def build_job_material(s: Session, job: AiJob) -> str | None:
         ),
         diaries=diary_crud.list_diaries(s, job.user_id, limit=MENU_DIARIES_LIMIT),
         goal=read_goal(s, job.user_id, menu_date),
+        past_menus=today_menu_crud.list_past_menus(
+            s,
+            job.user_id,
+            before=menu_date,
+            limit=MENU_PAST_MENUS_LIMIT,
+        ),
     )
 
 
 def save_written(s: Session, job: AiJob, body: str) -> bool:
     """書いたものを残す。もう要らなくなっていれば捨てて False。"""
-    menu_date = _writable_date(s, job)
+    menu_date = _unwritten_date(s, job)
     if menu_date is None:
         return False
     today_menu_crud.save_today_menu(

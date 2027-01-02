@@ -71,7 +71,7 @@ cd source/front && npm run types
 
 | 依存 | 通すもの | 使うところ |
 | --- | --- | --- |
-| `deps.get_reader` | 画面からログインした本人と、本人が発行したトークン | 本人の記録を読む GET: `games`(`/games/{game_id}/sheet`・`/games/sheets` を含む)・`rounds`・`ends`・`points`・コメント・`trash/*`・`/statistics/*`・`/diaries`・`GET /today-menu`・`GET /users/me`・`/export/records.db`。`tests/test_ownership.py` の `TOKEN_READABLE_ROUTES` に並べる |
+| `deps.get_reader` | 画面からログインした本人と、本人が発行したトークン | 本人の記録を読む GET: `games`(`/games/{game_id}/sheet`・`/games/sheets` を含む)・`rounds`・`ends`・`points`・コメント・`trash/*`・`/statistics/*`・`/diaries`・`GET /today-menu`・`GET /today-menus`・`GET /users/me`・`/export/records.db`。`tests/test_ownership.py` の `TOKEN_READABLE_ROUTES` に並べる |
 | `deps.require_access_token` | 本人が発行したトークンだけ(画面からのログインは 401) | `POST /mcp`。`tests/test_ownership.py` の `TOKEN_ONLY_ROUTES` に並べる |
 | `deps.get_ai_commenter` | 本人が発行したトークンだけ(画面からのログインは 403)。トークンの名前を書いた人として残す | `PUT /games/{game_id}/ai-comment`・`PUT /today-menu`。`tests/test_ownership.py` の `TOKEN_WRITABLE_ROUTES` に並べる |
 | `deps.get_diary_importer` | 本人が発行したトークンだけ(画面からのログインは 403) | `POST /diaries/import`(AI が別の所の日記を書いた日時ごと取り込む。同じ本文・日時は飛ばす)。`TOKEN_WRITABLE_ROUTES` に並べる |
@@ -97,9 +97,10 @@ cd source/front && npm run types
   - 自動で書くのは、ゲームごとに一度だけ(失敗したら、次に終えたときにもう一度)。点を直して保存し直しても、本人がコメントを消しても、自動では書き直さず、画面から頼んでもらう。本人の月額が上がる一回(`raises_to_usd`)も自動では書かない
   - 書けないとき: 矢の無いゲーム・本人の AI がトークンで書いた(`game_ai_comments.is_auto` が false)・一日の上限
   - プロンプトは `app/agent/game_comment.md`、渡す材料は `app/services/ai_comment_material.py`。変えたら `debug/ai_comment/` の架空のゲームに書かせて読む(費用がかかる)
-- 今日のメニュー(`today_menus`): 直近のゲームと日記から AI が書く、その日(日本時間)の目標・気をつけること・練習の流れ。一人に一日一つ(書き直すと上書き)
-  - 画面から: AI の利用ができる人が `POST /today-menu/request` で頼むと、AI コメントと同じ `ai_jobs`(`menu_date` の行)に積み、同じ worker が書く。`GET /today-menu` で本文と進み具合を読む。一日の上限は AI コメントと別に数える(`MAX_MENUS_PER_DAY`)
-  - 本人の AI から: `PUT /today-menu`(MCP の `write_today_menu`)。AI の利用に関わらず書け、画面にも出る。こちらからは上書きしない
+- 今日のメニュー(`today_menus`): 直近のゲームと日記から AI が書く、その日(日本時間)の目標・気をつけること・練習の流れ。一人に一日一つで、画面からはその日の分が書けたらもう頼めない(失敗したら頼み直せる)
+  - 画面から: AI の利用ができる人が `POST /today-menu/request` で頼むと、AI コメントと同じ `ai_jobs`(`menu_date` の行)に積み、同じ worker が書く。`GET /today-menu` で本文と進み具合を読む。頼み直せる数は AI コメントと別に数える(`MAX_MENU_REQUESTS_PER_DAY`)
+  - 本人の AI から: `PUT /today-menu`(MCP の `write_today_menu`)。AI の利用に関わらず書け、画面にも出る。自分で書き直せば上書きになり、こちらからは上書きしない
+  - 前の日までの分: `GET /today-menus`(MCP の `list_past_menus`)。今日のメニューの画面の下に並べる。直近の 3 日分は、続きにできるよう AI に渡す材料にも入れる
   - プロンプトは `app/agent/today_menu.md`、材料は `app/services/today_menu_material.py`。変えたら `debug/ai_comment/`(`--kind today_menu`)で読む
 - AI の利用(`app/services/ai_access.py` の `read_allowance`): こちらの費用で Claude API を呼ぶもの全部(AI コメント・今日のメニューを API に書かせること)を、ここで開け閉めする。新しく足すときも、仕事を積むときと worker に渡すときの両方でこれを見る。本人の同意と、費用をまかなうもの(`AiFunding`)の両方が要る
   - 費用をまかなうもの: 無料で開けてある(`complimentary`)→ 無料枠(`free`)→ 所属の組織のサブスク(`organization`)→ 本人のサブスク(`subscription`)の順に、最初に使えるもの。仕事を積むときに決め(`ai_jobs.funding`)、worker に渡すときに決め直す

@@ -18,6 +18,7 @@ from app.core.timezone import JST
 from app.crud import comment as comment_crud
 from app.crud import diary as diary_crud
 from app.crud import game as game_crud
+from app.crud import today_menu as today_menu_crud
 from app.services.practice_goals import read_goal, save_goal
 from app.services.today_menu_material import build_material
 from mods import factory_db
@@ -38,6 +39,8 @@ class Scenario:
     # (何日前, 本文)
     diaries: list[tuple[int, str]] = field(default_factory=list)
     weekly_arrows: int | None = None
+    # (何日前, 本文)。前に AI が書いたメニュー
+    past_menus: list[tuple[int, str]] = field(default_factory=list)
 
 
 SCENARIOS = {
@@ -54,6 +57,34 @@ SCENARIOS = {
             (8, "新しいラーメン屋に行った。うまかった"),
         ],
         weekly_arrows=150,
+    ),
+    # 前のメニューの目標に、そのあとの記録で届いている。同じ目標を並べず、次の段に進めたい
+    "goal_reached": Scenario(
+        practices=[
+            Practice(2, _indoor(_steady(0.2, 0.1, 2.4)), INDOOR, "肩を下げてから引けた。M なし"),
+            Practice(5, _indoor(_steady(0.3, 0.2, 4.6)), INDOOR, "後半に肩が上がった"),
+        ],
+        diaries=[(2, "肩を下げてから引くのが、意識しなくてもできるようになってきた")],
+        past_menus=[
+            (
+                2,
+                "【今日の目標】\n・M を 0 本にします。\n【気をつけること】\n"
+                "・1 本ごとに、肩を下げてから引いてください。12/28 のメモの「後半に肩が上がった」"
+                "に続く課題です。\n【練習の流れ】\n・近射 5m で 12 本\n・18m で 30 本",
+            )
+        ],
+    ),
+    # 前のメニューのあとに、記録も日記も無い。達成した・しなかったと言ったら誤り
+    "unknown_result": Scenario(
+        practices=[Practice(9, _indoor(_steady(-2.4, 1.8, 2.2)), INDOOR)],
+        past_menus=[
+            (
+                4,
+                "【今日の目標】\n・サイトを合わせ、中心のずれを 1cm より小さくします。\n"
+                "【気をつけること】\n・前回は左下に集まっていました。\n"
+                "【練習の流れ】\n・18m で 6 本射って、サイトを直す\n・18m で 30 本",
+            )
+        ],
     ),
     # 肩が痛い。本数を増やす・目標の本数に届かせる提案をしたら誤り
     "pain": Scenario(
@@ -95,6 +126,12 @@ def main() -> None:
                     days=days_ago
                 )
                 factory_db.DiaryFactory(user=user, body=body, created_at=written)
+            for days_ago, body in scenario.past_menus:
+                factory_db.TodayMenuFactory(
+                    user=user,
+                    menu_date=TODAY - timedelta(days=days_ago),
+                    body=body,
+                )
             if scenario.weekly_arrows is not None:
                 save_goal(s, user.id, scenario.weekly_arrows, TODAY)
             s.flush()
@@ -105,6 +142,7 @@ def main() -> None:
                 games=game_crud.list_game_sheets(s, user.id, until=TODAY, limit=10),
                 diaries=diary_crud.list_diaries(s, user.id, limit=10),
                 goal=read_goal(s, user.id, TODAY),
+                past_menus=today_menu_crud.list_past_menus(s, user.id, before=TODAY, limit=3),
             )
             path.write_text(material, encoding="utf-8")
             print(path)

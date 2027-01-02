@@ -7203,13 +7203,88 @@
         ]
       }
     },
+    "/api/v1/today-menus": {
+      "get": {
+        "tags": [
+          "today-menu"
+        ],
+        "summary": "List Past Menus",
+        "description": "前の日までのメニュー。新しい順。続きは、受け取った最後の日付を before に渡して読む。\n\nbefore(その日は含まない)を省くと、昨日までの分を返す。",
+        "operationId": "list_past_menus_api_v1_today_menus_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 30,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TodayMenuRead"
+                  },
+                  "title": "Response List Past Menus Api V1 Today Menus Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/today-menu/request": {
       "post": {
         "tags": [
           "today-menu"
         ],
         "summary": "Request Today Menu",
-        "description": "本人が画面から、今日のメニューを書かせる・書き直させる。",
+        "description": "本人が画面から、今日のメニューを書かせる。今日の分がもうあれば 409(一日一つ)。",
         "operationId": "request_today_menu_api_v1_today_menu_request_post",
         "responses": {
           "200": {
@@ -8299,19 +8374,13 @@
             "type": "integer",
             "title": "Max Comments Per Day",
             "default": 10
-          },
-          "max_menus_per_day": {
-            "type": "integer",
-            "title": "Max Menus Per Day",
-            "default": 3
           }
         },
         "type": "object",
         "required": [
           "free_uses",
           "tiers",
-          "max_comments_per_day",
-          "max_menus_per_day"
+          "max_comments_per_day"
         ],
         "title": "AiPriceRead",
         "description": "料金。額はドル。"

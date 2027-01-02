@@ -1,4 +1,4 @@
-"""直近のゲームと日記を、今日のメニューのプロンプトに渡す文にする。
+"""直近のゲーム・日記・前の日までのメニューを、今日のメニューのプロンプトに渡す文にする。
 
 矢の 1 本ずつは渡さず、ラウンドごとの集計とメモにまとめる(ai_comment_material.py と同じ数え方)。
 """
@@ -6,7 +6,7 @@
 from datetime import date
 
 from app.core.timezone import JST
-from app.db import Diary, Game, Round
+from app.db import Diary, Game, Round, TodayMenu
 from app.schemas.practice_goal import PracticeGoalRead
 from app.services.ai_comment_material import (
     describe_conditions,
@@ -19,6 +19,8 @@ from app.services.ai_comment_material import (
 _WEEKDAYS = "月火水木金土日"
 # 日記は 1 件 10000 字まで書けるので、長いものは頭だけを渡す
 MAX_DIARY_CHARS = 1500
+# 本人の AI は 4000 字まで書ける
+MAX_PAST_MENU_CHARS = 1000
 # 前に書いた AI コメントを添える、新しい方からのゲームの数。続きの課題にできるようにする
 AI_COMMENT_GAMES = 3
 
@@ -61,11 +63,17 @@ def _game_block(game: Game, today: date, *, with_ai_comment: bool) -> str:
     return "\n".join(lines)
 
 
+def _shorten(body: str, max_chars: int) -> str:
+    return body if len(body) <= max_chars else f"{body[:max_chars]}(以下略)"
+
+
 def _diary_block(diary: Diary, today: date) -> str:
-    body = diary.body
-    if len(body) > MAX_DIARY_CHARS:
-        body = f"{body[:MAX_DIARY_CHARS]}(以下略)"
-    return f"### {_day(diary.created_at.astimezone(JST).date(), today)}\n{body}"
+    day = _day(diary.created_at.astimezone(JST).date(), today)
+    return f"### {day}\n{_shorten(diary.body, MAX_DIARY_CHARS)}"
+
+
+def _past_menu_block(menu: TodayMenu, today: date) -> str:
+    return f"### {_day(menu.menu_date, today)}\n{_shorten(menu.body, MAX_PAST_MENU_CHARS)}"
 
 
 def _goal_block(goal: PracticeGoalRead) -> str:
@@ -84,8 +92,9 @@ def build_material(
     games: list[Game],
     diaries: list[Diary],
     goal: PracticeGoalRead,
+    past_menus: list[TodayMenu],
 ) -> str:
-    """games(記録を丸ごと読み込んだもの)と diaries は、どちらも新しい順。"""
+    """games(記録を丸ごと読み込んだもの)・diaries・past_menus は、どれも新しい順。"""
     return "\n\n".join(
         [
             f"## 今日\n{today}({_WEEKDAYS[today.weekday()]})",
@@ -99,5 +108,8 @@ def build_material(
             "## 直近の日記(新しい順)",
             *(_diary_block(diary, today) for diary in diaries),
             *([] if diaries else ["記録なし"]),
+            "## 前の日までに AI が書いたメニュー(新しい順)",
+            *(_past_menu_block(menu, today) for menu in past_menus),
+            *([] if past_menus else ["なし"]),
         ]
     )

@@ -34,8 +34,8 @@ test("the home page lists the destinations as buttons", async ({ page }) => {
 });
 
 // 一度登録が済めば(ensureRegistered が利用者をキャッシュに置く)、ホームもゲームの設定も、
-// 新しいゲームの入力の画面も、最初の矢を入れるまで API を叩かない
-test("the home and new game screens make no API calls once the user is cached", async ({ page }) => {
+// 新しいゲームの入力の画面も、最初の矢を入れるまで API を叩かない。ホームが読むのは今日のメニューだけ
+test("the home screen reads only today's menu and a new game makes no API calls", async ({ page }) => {
   await ensureRegistered(page);
   const calls: Array<string> = [];
   page.on("request", (request) => {
@@ -48,5 +48,5 @@ test("the home and new game screens make no API calls once the user is cached", 
   await startGame(page);
   await expect(page.locator(".score-entry")).toBeVisible({ timeout: ROUTE_TIMEOUT });
 
-  expect(calls).toEqual([]);
+  expect(calls).toEqual(["GET /api/v1/today-menu"]);
 });

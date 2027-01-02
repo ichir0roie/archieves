@@ -12,7 +12,7 @@ class TodayMenu(TimestampMixin, Base):
     """AI が直近の記録と日記から書く、その日の練習の目標・注意点。一人に一日一つ。
 
     本人が画面から頼むか(app/services/today_menus.py)、本人の AI がトークンで書く。
-    書き直すと上書きする。
+    画面からは、その日の分がもうあれば頼めない。本人の AI は、自分で書き直せる(上書き)。
     """
 
     __tablename__ = "today_menus"
@@ -31,5 +31,5 @@ class TodayMenu(TimestampMixin, Base):
     body: Mapped[str] = mapped_column(String(MAX_AI_COMMENT_LENGTH))
     # 書いたトークンの名前(access_tokens.name)。画面から頼んだものなら AUTO_COMMENT_AUTHOR
     author: Mapped[str] = mapped_column(String(MAX_NAME_LENGTH))
-    # 画面から頼んだもの。本人の AI が書いたものを、こちらで上書きしないために分ける
+    # 画面から頼んだもの(本人の AI が書いたものなら False)
     is_auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
