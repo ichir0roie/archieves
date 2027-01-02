@@ -14,8 +14,8 @@ AUTO_COMMENT_AUTHOR = "Claude"
 
 # 一人が一日(日本時間)に積める仕事の数。画面の不具合や連打で、費用が膨らまないようにする
 MAX_JOBS_PER_DAY = 10
-# 今日のメニューは別に数え、書き直しで AI コメントの分を使い切らないようにする
-MAX_MENUS_PER_DAY = 3
+# 今日のメニューは書けたら一日一つで終わり。これは、失敗して頼み直せる数(AI コメントとは別に数える)
+MAX_MENU_REQUESTS_PER_DAY = 3
 MAX_ATTEMPTS = 3
 # worker が受け取ってから返すまでの持ち時間。過ぎたら、落ちたものとみなして渡し直す。
 # worker の Lambda の時間切れ(infra/lib/api-stack.ts)より長くする
@@ -28,6 +28,8 @@ HISTORY_LIMIT = 30
 # 今日のメニューの材料にする、直近のゲーム・日記の数
 MENU_GAMES_LIMIT = 10
 MENU_DIARIES_LIMIT = 10
+# 続きにできるよう渡す、前の日までのメニューの数
+MENU_PAST_MENUS_LIMIT = 3
 
 
 class AiJobKind(StrEnum):

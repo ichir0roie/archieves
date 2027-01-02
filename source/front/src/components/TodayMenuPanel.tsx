@@ -6,6 +6,7 @@ import TodayMenuBody from "@/components/TodayMenuBody";
 import type { TodayMenuStateRead } from "@/lib/api";
 import { formatDateTime } from "@/lib/formatDateTime";
 import { useT } from "@/lib/text";
+import { formatMenuDate } from "@/lib/todayMenu";
 
 type Props = {
   state: TodayMenuStateRead;
@@ -32,15 +33,9 @@ export default function TodayMenuPanel({
   const menu = state.menu;
   const canRequest = state.can_request;
   const needsConsent = state.needs_consent;
-  // 本人の AI が書いたあとは、前の失敗を知らせても直すことが無い
-  const failed = state.status === "failed" && (menu === null || canRequest);
-  // API の日付(YYYY-MM-DD)は UTC の 0 時と読まれるので、UTC のまま書式にする
-  const date = new Intl.DateTimeFormat(T.intlLocale, {
-    month: "long",
-    day: "numeric",
-    weekday: "short",
-    timeZone: "UTC",
-  }).format(new Date(state.menu_date));
+  // 頼んだあとに本人の AI が書いていれば、進み具合も失敗も知らせない
+  const failed = state.status === "failed" && menu === null;
+  const date = formatMenuDate(state.menu_date, T.intlLocale);
 
   return (
     <section className="TodayMenu stack tight">
@@ -53,7 +48,7 @@ export default function TodayMenuPanel({
         )}
       </div>
       {menu && <TodayMenuBody body={menu.body} />}
-      {writing && (
+      {writing && !menu && (
         <div
           className="menu-writing panel"
           role="status"
@@ -62,7 +57,7 @@ export default function TodayMenuPanel({
             className="spinner"
             aria-hidden="true"
           />
-          <p>{menu ? T.todayMenu.rewriting : T.todayMenu.writing}</p>
+          <p>{T.todayMenu.writing}</p>
         </div>
       )}
       {failed && <p className="status error">{T.todayMenu.failed}</p>}
@@ -115,18 +110,6 @@ export default function TodayMenuPanel({
               </div>
             </details>
           )}
-        </div>
-      )}
-      {menu && canRequest && (
-        <div className="menu-rewrite">
-          <button
-            type="button"
-            disabled={requesting}
-            onClick={onAsk}
-          >
-            {T.todayMenu.rewrite}
-          </button>
-          <AiFundingNote state={state} />
         </div>
       )}
     </section>

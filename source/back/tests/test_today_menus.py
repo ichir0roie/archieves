@@ -12,8 +12,9 @@ from app.api import deps
 from app.core.ai_jobs import (
     AUTO_COMMENT_AUTHOR,
     MAX_JOBS_PER_DAY,
-    MAX_MENUS_PER_DAY,
+    MAX_MENU_REQUESTS_PER_DAY,
     MENU_GAMES_LIMIT,
+    MENU_PAST_MENUS_LIMIT,
     AiJobStatus,
 )
 from app.core.comments import MAX_AI_COMMENT_LENGTH
@@ -23,10 +24,11 @@ from app.core.timezone import JST
 from app.db import AiJob, GameAiComment, TodayMenu
 from app.main import app
 from app.services import ai_jobs as ai_job_service
-from app.services.today_menu_material import MAX_DIARY_CHARS
+from app.services.today_menu_material import MAX_DIARY_CHARS, MAX_PAST_MENU_CHARS
 
 URL = "/api/v1/today-menu"
 REQUEST = f"{URL}/request"
+PAST = "/api/v1/today-menus"
 CLAIM = "/api/v1/worker/ai-jobs/claim"
 
 
@@ -113,18 +115,36 @@ def test_i_ask_for_a_menu_and_it_is_written(worker: TestClient) -> None:
 
     _answer(worker, job["id"], "【今日の目標】")
     state = _state(worker)
-    assert (state["status"], state["can_request"]) == ("done", True)
+    assert (state["status"], state["can_request"]) == ("done", False)
     assert state["menu"]["body"] == "【今日の目標】"
     assert state["menu"]["author"] == AUTO_COMMENT_AUTHOR
     assert state["menu"]["menu_date"] == _today().isoformat()
 
 
 @pytest.mark.usefixtures("enabled")
-def test_asking_again_overwrites_the_menu(worker: TestClient, s: Session) -> None:
+def test_only_one_menu_is_written_a_day(worker: TestClient, s: Session, current_user) -> None:
     _write(worker, "一回目")
-    _write(worker, "二回目")
 
-    assert [menu.body for menu in s.scalars(select(TodayMenu))] == ["二回目"]
+    assert worker.post(REQUEST).status_code == 409
+    assert [menu.body for menu in s.scalars(select(TodayMenu))] == ["一回目"]
+
+    # もう頼めないので、同意や残りの案内も出さない
+    current_user.ai_consented_at = None
+    s.flush()
+    assert _state(worker)["needs_consent"] is False
+
+
+@pytest.mark.usefixtures("enabled")
+def test_a_menu_can_be_asked_again_the_next_day(
+    client: TestClient, current_user, factories
+) -> None:
+    factories.TodayMenuFactory(
+        user=current_user,
+        menu_date=_today() - timedelta(days=1),
+        is_auto=True,
+    )
+
+    assert client.post(REQUEST).status_code == 200
 
 
 def test_a_menu_cannot_be_asked_without_my_consent(
@@ -174,7 +194,9 @@ def test_there_is_nothing_to_ask_without_any_record(
 
 
 @pytest.mark.usefixtures("enabled")
-def test_the_number_of_menus_a_day_is_limited(worker: TestClient, factories, current_user) -> None:
+def test_the_number_of_retries_a_day_is_limited(
+    worker: TestClient, factories, current_user
+) -> None:
     # AI コメントの分は、メニューの分に数えない
     factories.AiJobFactory.create_batch(
         MAX_JOBS_PER_DAY,
@@ -182,10 +204,14 @@ def test_the_number_of_menus_a_day_is_limited(worker: TestClient, factories, cur
         status=AiJobStatus.DONE,
         created_at=datetime.now(UTC),
     )
-    for index in range(MAX_MENUS_PER_DAY):
-        _write(worker, f"{index}")
+    for _ in range(MAX_MENU_REQUESTS_PER_DAY):
+        assert worker.post(REQUEST).status_code == 200
+        worker.post(
+            f"/api/v1/worker/ai-jobs/{worker.post(CLAIM).json()['id']}/failure",
+            json={"error": "invalid", "retryable": False},
+        )
 
-    assert _progress(worker) == ("done", False)
+    assert _progress(worker) == ("failed", False)
     assert worker.post(REQUEST).status_code == 409
 
 
@@ -195,6 +221,34 @@ def test_a_menu_of_another_day_is_not_shown(client: TestClient, current_user, fa
     factories.TodayMenuFactory(menu_date=_today(), body="他人のメニュー")
 
     assert _state(client)["menu"] is None
+
+
+# ---- 前の日までのメニュー ----
+
+
+def test_past_menus_are_mine_and_newest_first(client: TestClient, current_user, factories) -> None:
+    for days in range(4):
+        factories.TodayMenuFactory(
+            user=current_user,
+            menu_date=_today() - timedelta(days=days),
+            body=f"{days}日前",
+        )
+    factories.TodayMenuFactory(menu_date=_today() - timedelta(days=1), body="他人のメニュー")
+
+    def bodies(**params) -> list[str]:
+        response = client.get(PAST, params=params)
+        assert response.status_code == 200
+        return [menu["body"] for menu in response.json()]
+
+    # 今日の分は GET /today-menu で読む
+    assert bodies() == ["1日前", "2日前", "3日前"]
+    assert bodies(limit=2) == ["1日前", "2日前"]
+    assert bodies(before=(_today() - timedelta(days=2)).isoformat()) == ["3日前"]
+
+
+@pytest.mark.parametrize("params", [{"limit": 0}, {"limit": -1}, {"before": "昨日"}])
+def test_past_menus_reject_broken_params(client: TestClient, params: dict) -> None:
+    assert client.get(PAST, params=params).status_code == 422
 
 
 # ---- worker ----
@@ -316,11 +370,43 @@ def test_the_material_has_my_recent_games_goal_and_diaries(
 
 
 @pytest.mark.usefixtures("enabled")
+def test_the_material_has_the_menus_of_the_days_before(
+    worker: TestClient, current_user, factories
+) -> None:
+    for days in range(1, MENU_PAST_MENUS_LIMIT + 2):
+        factories.TodayMenuFactory(
+            user=current_user,
+            menu_date=_today() - timedelta(days=days),
+            body=f"{days}回前の目標",
+        )
+    factories.TodayMenuFactory(menu_date=_today() - timedelta(days=1), body="他人のメニュー")
+
+    past = _material(worker).split("## 前の日までに AI が書いたメニュー(新しい順)")[1]
+
+    assert "・昨日)\n1回前の目標" in past
+    assert f"{MENU_PAST_MENUS_LIMIT}回前の目標" in past
+    assert f"{MENU_PAST_MENUS_LIMIT + 1}回前の目標" not in past
+    assert "他人のメニュー" not in past
+
+
+@pytest.mark.usefixtures("enabled")
+def test_a_long_past_menu_is_shortened(worker: TestClient, current_user, factories) -> None:
+    factories.TodayMenuFactory(
+        user=current_user,
+        menu_date=_today() - timedelta(days=1),
+        body="長" * (MAX_PAST_MENU_CHARS + 1),
+    )
+
+    assert "長" * MAX_PAST_MENU_CHARS + "(以下略)" in _material(worker)
+
+
+@pytest.mark.usefixtures("enabled")
 def test_the_material_without_games(worker: TestClient) -> None:
     material = _material(worker)
 
     assert "## 直近のゲーム(新しい順)\n\n記録なし" in material
     assert "週の目標: 決めていない" in material
+    assert "AI が書いたメニュー(新しい順)\n\nなし" in material
 
 
 def test_the_material_without_diaries_takes_only_the_newest_games(

@@ -178,7 +178,6 @@ export default function AiPlan({ billing, payer, onSave, onCancel }: Props) {
                 lowest,
                 freeUses: price.free_uses,
                 commentsPerDay: price.max_comments_per_day,
-                menusPerDay: price.max_menus_per_day,
               }).map((term) => (
                 <li key={term}>{term}</li>
               ))}

@@ -5,7 +5,6 @@ export type PlanTerms = {
   lowest: string;
   freeUses: number;
   commentsPerDay: number;
-  menusPerDay: number;
 };
 
 /** 設定画面(app/settings/page.tsx)。 */
@@ -38,7 +37,7 @@ export const settings = {
   ai: {
     title: "AI の利用",
     description: `${t.game}を終えると「AIコメント」を自動で、ホームのボタンを押すと「今日のメニュー」を、AI が書きます。`,
-    sent: `書いてもらうために、${t.game}の${t.record}(点数・矢の位置・場所・天気など)、${t.comment}、${t.diary}、練習の目標を、AI の Claude を提供する Anthropic, PBC(米国)に送ります。名前とメールアドレスは送りません。ただし、${t.comment}や${t.diary}に書いたことは、そのまま送られます。`,
+    sent: `書いてもらうために、${t.game}の${t.record}(点数・矢の位置・場所・天気など)、${t.comment}、${t.diary}、練習の目標、前に AI が書いた${t.comment}とメニューを、AI の Claude を提供する Anthropic, PBC(米国)に送ります。名前とメールアドレスは送りません。ただし、${t.comment}や${t.diary}に書いたことは、そのまま送られます。`,
     consented: "送ることに同意しています。取り消すと、これからは送らず、AI も書きません。",
     complimentary: "無料で、回数を気にせず使えます。",
     free: (limit: number, remaining: number) =>
@@ -74,19 +73,19 @@ export const settings = {
       tier: (maxUses: number | null) => (maxUses === null ? "回数の上限なし" : `月 ${maxUses} 回まで`),
       monthly: (price: string) => `月額 ${price}`,
       terms: {
-        user: ({ lowest, freeUses, commentsPerDay, menusPerDay }: PlanTerms) => [
+        user: ({ lowest, freeUses, commentsPerDay }: PlanTerms) => [
           `回数には、無料の ${freeUses} 回も入ります。使わない月も ${lowest} かかります。`,
           `月額が上がる 1 回は自動では書かず、頼むボタンのそばで額を知らせます。次の月は ${lowest} に戻ります。`,
           "上限の回数に届いたら、次の月まで止まります。上限はいつでも変えられます。",
-          `1 日に使えるのは、AIコメント ${commentsPerDay} 回・今日のメニュー ${menusPerDay} 回までです。`,
+          `1 日に使えるのは、AIコメント ${commentsPerDay} 回・今日のメニュー 1 つまでです。`,
           "月は日本時間の 1 日から末日までです。途中で申し込んでも、月額は変わりません。",
           "いつでも解約でき、その月の終わりまで使えます。",
         ],
-        organization: ({ freeUses, commentsPerDay, menusPerDay }: PlanTerms) => [
+        organization: ({ freeUses, commentsPerDay }: PlanTerms) => [
           `無料の ${freeUses} 回を使い切って、組織の分を使った人だけ、それぞれの月額を足して請求します。だれも使わない月はかかりません。`,
           `回数には、その人の無料の ${freeUses} 回も入ります。`,
           "上限の回数に届いた人は、次の月まで止まります。上限はいつでも変えられます。",
-          `1 日に使えるのは、一人 AIコメント ${commentsPerDay} 回・今日のメニュー ${menusPerDay} 回までです。`,
+          `1 日に使えるのは、一人 AIコメント ${commentsPerDay} 回・今日のメニュー 1 つまでです。`,
           "だれが何回使ったかは表示しません。",
           "月は日本時間の 1 日から末日までです。途中で申し込んでも、月額は変わりません。",
           "いつでも解約でき、その月の終わりまで使えます。",

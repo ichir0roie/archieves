@@ -293,6 +293,7 @@ TOKEN_READABLE_ROUTES = {
     "/api/v1/statistics/points/summary",
     "/api/v1/practice-goal",
     "/api/v1/today-menu",
+    "/api/v1/today-menus",
     "/api/v1/sight-marks",
     "/api/v1/diaries",
     "/api/v1/diaries/years",

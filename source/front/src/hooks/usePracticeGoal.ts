@@ -7,7 +7,7 @@ import { toDateOnly } from "@/lib/toDateOnly";
 
 /**
  * ホームに出す練習の目標。控えがあるとき(目標を決めた人)だけ、控えをすぐ出して裏で API から読み直す。
- * ホームは開いただけでは API を叩かないようにしてあるので、目標の無い人には何も読まない
+ * ホームを開いただけで叩く API は少なくしてあるので、目標の無い人には何も読まない
  */
 export function usePracticeGoal(): PracticeGoalRead | null {
   const sub = useCachedAppUser()?.sub ?? null;

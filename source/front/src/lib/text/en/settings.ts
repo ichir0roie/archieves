@@ -30,7 +30,7 @@ export const settings: typeof ja = {
   ai: {
     title: "Using AI",
     description: 'AI writes an "AI comment" automatically when you finish a game, and "Today\'s menu" when you tap its button on the home screen.',
-    sent: "To write them, we send your game records (scores, arrow positions, place, weather and so on), comments, diary entries and practice goals to Anthropic, PBC (United States), which provides the AI Claude. We do not send your name or email address, but anything you wrote in comments and diary entries is sent as it is.",
+    sent: "To write them, we send your game records (scores, arrow positions, place, weather and so on), comments, diary entries, practice goals, and the comments and menus AI wrote before to Anthropic, PBC (United States), which provides the AI Claude. We do not send your name or email address, but anything you wrote in comments and diary entries is sent as it is.",
     consented: "You have agreed to this. If you withdraw, nothing more is sent and AI stops writing.",
     complimentary: "Free for you, with no monthly count.",
     free: (limit: number, remaining: number) =>
@@ -66,19 +66,19 @@ export const settings: typeof ja = {
       tier: (maxUses: number | null) => (maxUses === null ? "No monthly count" : `Up to ${maxUses} uses a month`),
       monthly: (price: string) => `${price} a month`,
       terms: {
-        user: ({ lowest, freeUses, commentsPerDay, menusPerDay }: PlanTerms) => [
+        user: ({ lowest, freeUses, commentsPerDay }: PlanTerms) => [
           `The ${freeUses} free uses are included in the count. A month without any use costs ${lowest}.`,
           `The use that would raise the price never runs automatically. We show the new price next to the button instead. It goes back to ${lowest} the next month.`,
           "When you reach your limit, it stops until the next month. You can change the limit at any time.",
-          `You can use up to ${commentsPerDay} AI comments and ${menusPerDay} Today's menus a day.`,
+          `You can use up to ${commentsPerDay} AI comments and 1 Today's menu a day.`,
           "A month runs from the 1st to the last day in Japan time. The price is the same if you start partway through.",
           "You can cancel at any time and keep using it until the end of that month.",
         ],
-        organization: ({ freeUses, commentsPerDay, menusPerDay }: PlanTerms) => [
+        organization: ({ freeUses, commentsPerDay }: PlanTerms) => [
           `We add up the price of each person who used the organization's share after their ${freeUses} free uses. A month nobody uses is free.`,
           `Each person's ${freeUses} free uses are included in the count.`,
           "A person who reaches the limit stops until the next month. You can change the limit at any time.",
-          `Each person can use up to ${commentsPerDay} AI comments and ${menusPerDay} Today's menus a day.`,
+          `Each person can use up to ${commentsPerDay} AI comments and 1 Today's menu a day.`,
           "We do not show who used it how many times.",
           "A month runs from the 1st to the last day in Japan time. The price is the same if you start partway through.",
           "You can cancel at any time and keep using it until the end of that month.",

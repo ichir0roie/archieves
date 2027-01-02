@@ -329,6 +329,26 @@ TOOLS = [
         to_request=lambda args: ApiRequest("GET", "/today-menu"),
     ),
     Tool(
+        name="list_past_menus",
+        title="前の日までのメニュー",
+        description=(
+            "昨日までに AI が書いた「今日のメニュー」を、新しい順に limit 件(省くと 30 件)返す。"
+            "今日のメニューを、前のメニューの続きにするときに読む。"
+            "before を渡すと、その日より前の分を返す。"
+        ),
+        input_schema=_object(
+            {
+                "before": DATE_SCHEMA,
+                "limit": {"type": "integer", "minimum": 1},
+            }
+        ),
+        to_request=lambda args: ApiRequest(
+            "GET",
+            "/today-menus",
+            _optional(args, "before", "limit"),
+        ),
+    ),
+    Tool(
         name="write_today_menu",
         title="今日のメニューを書く",
         description=(

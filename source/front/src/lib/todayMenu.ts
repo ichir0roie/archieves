@@ -50,6 +50,26 @@ export function parseTodayMenu(body: string): TodayMenuSection[] {
   return sections;
 }
 
+/** 一覧に出す一行。目標の一つ目か、無ければ本文の初めの文 */
+export function menuSummary(body: string): string {
+  const sections = parseTodayMenu(body);
+  const section = sections.find((candidate) => candidate.kind === "goal") ?? sections[0];
+  const block = section.blocks[0];
+  if (block === undefined) return section.heading ?? "";
+  return block.type === "list" ? block.items[0] : block.text;
+}
+
+/** メニューの日付(YYYY-MM-DD)を、曜日を付けて出す */
+export function formatMenuDate(menuDate: string, locale: string): string {
+  // 日付だけの文字は UTC の 0 時と読まれるので、UTC のまま書式にする
+  return new Intl.DateTimeFormat(locale, {
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(menuDate));
+}
+
 /** 練習の流れの一項目を、距離と本数(最初の文)と、その補足に分ける */
 export function splitFlowStep(item: string): { lead: string; detail: string } {
   const end = item.indexOf("。");

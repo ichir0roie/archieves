@@ -30,8 +30,8 @@ class TodayMenuStateRead(ResponseModel):
     menu: TodayMenuRead | None
     # 今日の分の、いちばん新しい仕事。画面から頼んだことが無ければ null
     status: AiJobStatus | None
-    # 画面から頼める(書き直しを含む)。AI の利用に同意していない人・記録も日記も無い人・
-    # 使える分や一日の上限に達した人・本人の AI が書いた日では false
+    # 画面から頼める。今日の分がもうある(一日一つ)・AI の利用に同意していない・記録も日記も無い・
+    # 使える分や頼み直せる数を使い切ったときは false
     can_request: bool
     # 書かせるには、本人の同意が要る(PUT /users/me/ai で同意する)
     needs_consent: bool

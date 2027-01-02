@@ -11,7 +11,6 @@ const PRICE = {
     { max_uses: null, monthly_usd: 5 },
   ],
   max_comments_per_day: 10,
-  max_menus_per_day: 3,
 };
 
 test("条件を確かめて月額の上限を選び、サブスクを申し込み、解約し、解約をやめられる", async ({ page }) => {

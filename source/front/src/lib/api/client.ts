@@ -61,6 +61,7 @@ import type {
   PracticeGoalWrite,
   SightMarkRead,
   SightMarkWrite,
+  TodayMenuRead,
   TodayMenuStateRead,
   GameKindOptions,
   GameSheetRead,
@@ -1056,8 +1057,8 @@ export async function pollTodayMenu(): Promise<TodayMenuStateRead | null> {
 }
 
 /**
- * 今日のメニューを書かせる(あれば書き直させる)。書くのは裏で、進み具合は pollTodayMenu で読む。
- * 別のタブで先に頼んでいたなど、今は頼めないとき(409)は、今の状態を返す
+ * 今日のメニューを書かせる(一日一つ)。書くのは裏で、進み具合は pollTodayMenu で読む。
+ * もう書いてある・別のタブで先に頼んでいたなど、今は頼めないとき(409)は、今の状態を返す
  */
 export async function requestTodayMenu(): Promise<TodayMenuStateRead> {
   try {
@@ -1066,6 +1067,12 @@ export async function requestTodayMenu(): Promise<TodayMenuStateRead> {
     if (error instanceof ApiError && error.status === 409) return getTodayMenu();
     throw error;
   }
+}
+
+/** 前の日までのメニュー。before(その日は含まない)より前を、新しい順に */
+export function listPastMenus(params: { before: string; limit: number }): Promise<TodayMenuRead[]> {
+  const query = new URLSearchParams({ before: params.before, limit: String(params.limit) });
+  return request(`/today-menus?${query}`);
 }
 
 export function listFeedbacks(): Promise<FeedbackRead[]> {

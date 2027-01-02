@@ -101,6 +101,7 @@ def test_game_sheets_of_a_day_are_mine_only(
         ("get_score_analysis", {"start": "2026-01-01", "distance_m": 70}),
         ("list_diaries", {"limit": 10}),
         ("get_today_menu", {}),
+        ("list_past_menus", {"before": "2026-12-31", "limit": 3}),
     ],
 )
 def test_every_read_tool_works_with_a_token(
