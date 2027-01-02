@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ScoreManager, type ScoreProgress } from "@/lib/score/scoreManager";
+import {
+  ScoreManager,
+  SheetConflictError,
+  type ScoreProgress,
+  type SheetConflictKind,
+} from "@/lib/score/scoreManager";
 import { type SheetPoint } from "@/lib/score/scoreSheetCache";
 import { toErrorDetails, type ErrorDetails } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth/currentUser";
@@ -19,6 +24,12 @@ export interface ScoreComments {
   round: string | null;
   end: string | null;
 }
+
+/**
+ * ほかの画面・端末で変わった・消えたゲームを、どうするか。overwrite は手元の記録で上書き、saveAsNew は
+ * 別のゲームとして保存、reload は手元を捨てて読み直す、discard は手元を捨てて閉じる
+ */
+export type ConflictChoice = "overwrite" | "saveAsNew" | "reload" | "discard";
 
 /**
  * 端末の写真の推測を、まだ推測を入れていないエンドに入れる。処理の途中の写真は、処理し終えるまで待つ。
@@ -57,6 +68,8 @@ export function useScoreGame(beforeLeave: () => void) {
   });
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [error, setError] = useState<ErrorDetails | null>(null);
+  // 保存しようとしたら、ほかの画面・端末で変わって・消えていた。どうするかを尋ねる
+  const [conflict, setConflict] = useState<SheetConflictKind | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   // 終了の送信から画面を離れるまで覆いを出す。送れたあとも、スコアの画面に替わるまでは残す
   const [isFinishing, setIsFinishing] = useState(false);
@@ -78,22 +91,21 @@ export function useScoreGame(beforeLeave: () => void) {
 
   useEffect(() => {
     let cancelled = false;
-    getCurrentUser().then(
-      ({ userId }) => {
-        if (cancelled) return;
-        const scoreManager = ScoreManager.resume(userId);
-        if (!scoreManager) {
-          router.replace("/");
-          return;
-        }
-        setSub(userId);
-        setManager(scoreManager);
-        syncFrom(scoreManager);
-      },
-      () => {
-        if (!cancelled) router.replace("/");
-      },
-    );
+    async function open() {
+      const { userId } = await getCurrentUser();
+      const scoreManager = await ScoreManager.resume(userId);
+      if (cancelled) return;
+      if (!scoreManager) {
+        router.replace("/");
+        return;
+      }
+      setSub(userId);
+      setManager(scoreManager);
+      syncFrom(scoreManager);
+    }
+    open().catch(() => {
+      if (!cancelled) router.replace("/");
+    });
     return () => {
       cancelled = true;
     };
@@ -122,7 +134,12 @@ export function useScoreGame(beforeLeave: () => void) {
       setError(null);
       return true;
     } catch (e) {
-      setError(toErrorDetails(e));
+      if (e instanceof SheetConflictError) {
+        setError(null);
+        setConflict(e.kind);
+      } else {
+        setError(toErrorDetails(e));
+      }
       return false;
     } finally {
       syncFrom(manager);
@@ -227,11 +244,15 @@ export function useScoreGame(beforeLeave: () => void) {
     await sendToApi((scoreManager) => scoreManager.save());
   }
 
-  // 保存が失敗したら画面に残る(キャッシュも残るので、もう一度押せる)
-  async function finish() {
+  /**
+   * 保存が失敗したら画面に残る(キャッシュも残るので、もう一度押せる)。prepare は保存の前に済ませること
+   * (ほかの所で変わったゲームを、どう保存するか)
+   */
+  async function finish(prepare: (scoreManager: ScoreManager) => Promise<void> = async () => {}) {
     if (!manager || inFlight.current) return;
     setIsFinishing(true);
     const sent = await sendToApi(async (scoreManager) => {
+      await prepare(scoreManager);
       // 端末の写真が読めなくても(IndexedDB の失敗)、記録の保存は止めない
       if (scoreManager.photoPhase !== null && sub !== null)
         await applyPendingEstimates(scoreManager, sub).catch(() => undefined);
@@ -255,6 +276,38 @@ export function useScoreGame(beforeLeave: () => void) {
     if (!sent) setIsFinishing(false);
   }
 
+  async function resolveConflict(choice: ConflictChoice) {
+    const kind = conflict;
+    if (!manager || kind === null) return;
+    setConflict(null);
+    if (choice === "overwrite") {
+      await finish((scoreManager) => scoreManager.rebaseOntoLatest());
+      return;
+    }
+    if (choice === "saveAsNew") {
+      await finish(async (scoreManager) => {
+        const clientKey = crypto.randomUUID();
+        scoreManager.detach(
+          clientKey,
+          await photos.moveUnreleased(clientKey),
+          kind === "gone",
+        );
+      });
+      return;
+    }
+    await sendToApi(async (scoreManager) => {
+      if (choice === "reload") {
+        await scoreManager.reloadLatest();
+        await photos.discardUnreleased();
+        return;
+      }
+      await photos.discardUnreleased();
+      scoreManager.discard();
+      beforeLeave();
+      router.replace("/");
+    });
+  }
+
   return {
     manager,
     mirrorPoints,
@@ -270,7 +323,10 @@ export function useScoreGame(beforeLeave: () => void) {
     forwardEnd,
     applySetup,
     save,
-    finish,
+    finish: () => finish(),
+    conflict,
+    resolveConflict,
+    closeConflict: () => setConflict(null),
     movePoint,
     alignPhoto,
     fillEstimates: canFillEstimates ? fillEstimates : null,

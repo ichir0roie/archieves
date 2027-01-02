@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.api.pagination import Limit, Skip
 from app.crud import organization_member as member_crud
 from app.crud import support as support_crud
 from app.crud import user as user_crud
@@ -61,11 +62,13 @@ def _to_admin_read(feedback: Feedback, user: User) -> AdminFeedbackRead:
     dependencies=[Depends(deps.get_admin)],
 )
 def list_all_feedbacks(
+    skip: Skip = 0,
+    limit: Limit = 100,
     s: Session = Depends(deps.get_session),
 ) -> list[AdminFeedbackRead]:
     return [
         _to_admin_read(feedback, user)
-        for feedback, user in support_crud.list_all_feedbacks(s)
+        for feedback, user in support_crud.list_all_feedbacks(s, skip=skip, limit=limit)
     ]
 
 
@@ -133,11 +136,13 @@ def _to_admin_error_read(report: ErrorReport, user: User | None) -> AdminErrorRe
     dependencies=[Depends(deps.get_admin)],
 )
 def list_error_reports(
+    skip: Skip = 0,
+    limit: Limit = 100,
     s: Session = Depends(deps.get_session),
 ) -> list[AdminErrorReportRead]:
     return [
         _to_admin_error_read(report, user)
-        for report, user in support_crud.list_error_reports(s)
+        for report, user in support_crud.list_error_reports(s, skip=skip, limit=limit)
     ]
 
 
@@ -157,6 +162,7 @@ def resolve_error_report(
         detail="Error report not found",
     )
     support_crud.resolve_error_report(s, report)
+    support_crud.delete_old_resolved_error_reports(s)
     s.commit()
     return _to_admin_error_read(report, user)
 

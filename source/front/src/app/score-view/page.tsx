@@ -20,6 +20,7 @@ import {
   deleteGameComment,
   deleteRoundComment,
   getGameSheet,
+  getLatestGameSheet,
   listGameComments,
   requestAiComment,
   saveEndComment,
@@ -75,6 +76,54 @@ function sheetCommentTexts(sheet: GameSheetRead): CommentTexts {
   return { game: sheet.comment, rounds, ends };
 }
 
+/** コメントを付ける場所 */
+type CommentPlace =
+  | { kind: "game"; gameId: number }
+  | { kind: "round"; roundId: number }
+  | { kind: "end"; endId: number };
+
+/** API に書けなかったコメント */
+type FailedComment = {
+  place: CommentPlace;
+  /** 場所の名前(「ラウンド 1 エンド 2」など) */
+  title: string;
+  /** 書こうとした文。null は消そうとした */
+  body: string | null;
+};
+
+function placeKey(place: CommentPlace): string {
+  if (place.kind === "game") return "game";
+  return place.kind === "round" ? `round:${place.roundId}` : `end:${place.endId}`;
+}
+
+function commentAt(comments: CommentTexts, place: CommentPlace): string | null {
+  if (place.kind === "game") return comments.game;
+  if (place.kind === "round") return comments.rounds[place.roundId] ?? null;
+  return comments.ends[place.endId] ?? null;
+}
+
+function withCommentAt(
+  comments: CommentTexts,
+  place: CommentPlace,
+  body: string | null,
+): CommentTexts {
+  if (place.kind === "game") return { ...comments, game: body };
+  if (place.kind === "round") {
+    return { ...comments, rounds: withBody(comments.rounds, place.roundId, body) };
+  }
+  return { ...comments, ends: withBody(comments.ends, place.endId, body) };
+}
+
+function writeComment(place: CommentPlace, body: string | null): Promise<unknown> {
+  if (place.kind === "game") {
+    return body === null ? deleteGameComment(place.gameId) : saveGameComment(place.gameId, body);
+  }
+  if (place.kind === "round") {
+    return body === null ? deleteRoundComment(place.roundId) : saveRoundComment(place.roundId, body);
+  }
+  return body === null ? deleteEndComment(place.endId) : saveEndComment(place.endId, body);
+}
+
 function withBody(bodies: Record<number, string>, id: number, body: string | null) {
   const next = { ...bodies };
   if (body === null) delete next[id];
@@ -113,9 +162,13 @@ function ScoreViewContent() {
   const T = useT();
   // コメントの書き込みは置き場所(ゲーム・ラウンド・エンド)ごとに順に流す。続けて書き換えたときに、
   // 古い書き込みが後から着いて新しい文を上書きしないように
-  const commentWrites = useRef(new Map<string, Promise<void>>());
+  // 書けたら true になる
+  const commentWrites = useRef(new Map<string, Promise<boolean>>());
   // 画面での操作(コメント・編集・削除)の失敗。読み込みの失敗は loaded.error
   const [actionError, setActionError] = useState<ErrorDetails | null>(null);
+  // 書けなかったコメント。書き直せるまで画面に残す。キーは placeKey
+  const [failedComments, setFailedComments] = useState<Record<string, FailedComment>>({});
+  const hasFailedComments = Object.keys(failedComments).length > 0;
   // 右上の設定から選んだ削除の確かめ
   const [confirming, setConfirming] = useState<"game" | "aiComment" | null>(null);
   // ゲームを消して一覧へ移るまでの間。画面に戻っても読み直さない(消したゲームを読みに行く)
@@ -133,7 +186,9 @@ function ScoreViewContent() {
     // 裏で書いているコメントが API に届いてから読む。でないと押したばかりのコメントが古い文に戻る
     await Promise.all(commentWrites.current.values());
     // ラウンド・エンド・矢・コメントを一度の要求で読む(ラウンドやエンドごとに呼ぶと、矢の多いゲームで要求が並ぶ)
-    const sheet = await getGameSheet(Number(requestedId));
+    // 書けなかったコメントが残っている間は、読み直せなくてもホームへ戻さない(文が画面ごと消える)
+    const read = hasFailedComments ? getLatestGameSheet : getGameSheet;
+    const sheet = await read(Number(requestedId));
     return {
       gameId: sheet.id,
       matchId: sheet.match_id,
@@ -196,66 +251,75 @@ function ScoreViewContent() {
 
   /**
    * コメントを、押した時点で画面に出し、API へは裏で書く(書き終わるまで待たせない)。空の文は消す。
-   * 書けなかったときはエラーを出し、画面のコメントを API から読み直して、書けた所に戻す。
+   * 書けなかったときは、画面のコメントを書けている所に戻し、書けなかった文を「もう一度保存」と一緒に残す。
    */
-  function saveCommentInBackground(
-    key: string,
-    previous: string | null,
-    body: string,
-    write: (body: string | null) => Promise<unknown>,
-    show: (body: string | null) => void,
-  ) {
-    const next = body.length === 0 ? null : body;
-    if (next === previous) return;
+  function saveCommentInBackground(place: CommentPlace, title: string, next: string | null) {
+    const key = placeKey(place);
     setActionError(null);
-    show(next);
-    const queued = (commentWrites.current.get(key) ?? Promise.resolve())
-      .then(() => write(next))
+    forgetFailedComment(key);
+    setComments((current) => withCommentAt(current, place, next));
+    const queued: Promise<boolean> = (commentWrites.current.get(key) ?? Promise.resolve(true))
+      .then(() => writeComment(place, next))
       .then(
-        () => undefined,
+        () => true,
         async (e) => {
+          // 同じ場所に続けて書いていれば、その文で置き換わるので、こちらの失敗は知らせない
+          if (commentWrites.current.get(key) !== queued) return false;
           setActionError(toErrorDetails(e));
-          if (gameId === null) return;
+          setFailedComments((current) => ({
+            ...current,
+            [key]: { place, title, body: next },
+          }));
+          if (gameId === null) return false;
           try {
-            setComments(toCommentTexts(await listGameComments(gameId)));
+            const saved = commentAt(toCommentTexts(await listGameComments(gameId)), place);
+            if (commentWrites.current.get(key) !== queued) return false;
+            setComments((current) => withCommentAt(current, place, saved));
           } catch {
-            // 読み直せなくても、エラーは出ている
+            // 読み直せなくても、書けなかった文は出ている
           }
+          return false;
         },
       );
     commentWrites.current.set(key, queued);
   }
 
+  function forgetFailedComment(key: string) {
+    setFailedComments((current) => {
+      if (!(key in current)) return current;
+      const rest = { ...current };
+      delete rest[key];
+      return rest;
+    });
+  }
+
+  function onSaveComment(place: CommentPlace, title: string, body: string) {
+    const next = body.length === 0 ? null : body;
+    if (next === commentAt(comments, place)) return;
+    saveCommentInBackground(place, title, next);
+  }
+
   async function onSaveGameComment(body: string) {
     if (gameId === null) return;
-    saveCommentInBackground(
-      "game",
-      comments.game,
-      body,
-      (next) => (next === null ? deleteGameComment(gameId) : saveGameComment(gameId, next)),
-      (next) => setComments((current) => ({ ...current, game: next })),
-    );
+    onSaveComment({ kind: "game", gameId }, T.profile.scoreView.gameTitle, body);
   }
 
   async function onSaveRoundComment(roundId: number, body: string) {
-    saveCommentInBackground(
-      `round:${roundId}`,
-      comments.rounds[roundId] ?? null,
-      body,
-      (next) => (next === null ? deleteRoundComment(roundId) : saveRoundComment(roundId, next)),
-      (next) =>
-        setComments((current) => ({ ...current, rounds: withBody(current.rounds, roundId, next) })),
-    );
+    onSaveComment({ kind: "round", roundId }, placeTitle(roundId, null), body);
   }
 
   async function onSaveEndComment(endId: number, body: string) {
-    saveCommentInBackground(
-      `end:${endId}`,
-      comments.ends[endId] ?? null,
-      body,
-      (next) => (next === null ? deleteEndComment(endId) : saveEndComment(endId, next)),
-      (next) => setComments((current) => ({ ...current, ends: withBody(current.ends, endId, next) })),
-    );
+    onSaveComment({ kind: "end", endId }, placeTitle(null, endId), body);
+  }
+
+  /** 書けなかったコメントに付ける、ラウンド・エンドの名前 */
+  function placeTitle(roundId: number | null, endId: number | null): string {
+    for (const { round, ends } of rounds ?? []) {
+      if (round.id === roundId) return T.profile.scoreView.roundTitle(round.number);
+      const found = ends.find((viewEnd) => viewEnd.end.id === endId);
+      if (found) return T.profile.scoreView.endMapTitle(round.number, found.end.number);
+    }
+    return T.profile.scoreView.comment;
   }
 
   // 入力の画面は手元のキャッシュから開く。ここで API から丸ごと読んでキャッシュを作り直し、
@@ -272,7 +336,14 @@ function ScoreViewContent() {
         return;
       }
       // 裏で書いているコメントが API に届いてから読む。でないと編集の保存で、そのコメントを消してしまう
-      await Promise.all(commentWrites.current.values());
+      const written = await Promise.all(commentWrites.current.values());
+      // 画面を移ると、書けなかったコメントの文は消える
+      if (
+        written.includes(false) &&
+        !window.confirm(T.profile.scoreView.failedComment.discardConfirm)
+      ) {
+        return;
+      }
       await ScoreManager.startEditing(userId, gameId, photoReview);
       router.push(SCORE_CARD_PATH);
     } catch (e) {
@@ -306,6 +377,9 @@ function ScoreViewContent() {
       setDeleting(false);
       throw e;
     }
+    // 消したゲームを「入力中のゲームを続ける」に残さない
+    const { userId } = await getCurrentUser();
+    ScoreManager.forgetGame(userId, gameId);
     router.push("/score-log");
   }
 
@@ -359,6 +433,35 @@ function ScoreViewContent() {
         </Link>
       )}
       {error && <ApiErrorAlert error={error} />}
+      {Object.entries(failedComments).map(([key, failed]) => (
+        <div
+          key={key}
+          className="FailedComment panel stack tight"
+          role="alert"
+        >
+          <b>{T.profile.scoreView.failedComment.title(failed.title)}</b>
+          <p className="pre-wrap">{failed.body ?? T.profile.scoreView.failedComment.deleting}</p>
+          <div className="row">
+            <button
+              type="button"
+              onClick={() => {
+                setActionError(null);
+                commentWrites.current.delete(key);
+                forgetFailedComment(key);
+              }}
+            >
+              {T.profile.scoreView.failedComment.discard}
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => saveCommentInBackground(failed.place, failed.title, failed.body)}
+            >
+              {T.profile.scoreView.failedComment.retry}
+            </button>
+          </div>
+        </div>
+      ))}
       {loaded.error && rounds === null && (
         <button
           type="button"

@@ -102,6 +102,12 @@ export default function ExportFileImport() {
             <p className="summary">
               {T.profile.import.summary(result.games, result.rounds, result.ends, result.points)}
             </p>
+            {/* MyTargets のバックアップには入っていない */}
+            {source === "archieves" && (
+              <p className="summary">
+                {T.profile.import.notesSummary(result.diaries, result.sight_marks)}
+              </p>
+            )}
           </div>
         )}
 

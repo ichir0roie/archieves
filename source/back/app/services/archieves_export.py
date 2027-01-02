@@ -15,18 +15,26 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
 
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.conditions import Venue, Weather, WindDirection, WindSpeed
+from app.core.diary import MAX_DIARY_LENGTH
 from app.core.places import PLACE_MAX_LENGTH
-from app.core.scoring import MAX_ARROW_DIAMETER_MM, MIN_ARROW_DIAMETER_MM
+from app.core.practice_goals import week_start
+from app.core.scoring import MAX_ARROW_DIAMETER_MM, MIN_ARROW_DIAMETER_MM, MISS_SCORE
 from app.core.target_types import current_target_type_id
 from app.core.timezone import JST
+from app.crud import diary as diary_crud
+from app.crud import practice_goal as practice_goal_crud
+from app.crud import sight_mark as sight_mark_crud
 from app.crud.game import point_cm
-from app.db import End, Game, Point, Round
+from app.db import Diary, End, Game, Point, PracticeGoal, Round, SightMark
 from app.db.models.comment_model import EndComment, GameComment, RoundComment
-from app.services.legacy_import import ImportSummary
+from app.schemas.practice_goal import PracticeGoalWrite
+from app.schemas.sight_mark import SightMarkWrite
+from app.services.legacy_import import ImportSummary, number_shifts
 
 FORMAT_NAME = "archieves-export"
 # 1: 最初の形。2: points.shot_at・games.arrow_diameter_px を足した(1 のファイルは NULL として読む)。
@@ -37,7 +45,8 @@ FORMAT_NAME = "archieves-export"
 # 6: points.x・y を NULL にできるようにした(数字だけの入力。5 までのファイルはそのまま読める)
 # 7: games.place を足した(6 までのファイルは NULL として読む)
 # 8: games.venue・weather・wind_speed・wind_direction を足した(7 までのファイルは NULL として読む)
-FORMAT_VERSION = 8
+# 9: diaries・sight_marks・practice_goals の表を足した(8 までのファイルには無いものとして読む)
+FORMAT_VERSION = 9
 
 
 @dataclass(frozen=True)
@@ -353,6 +362,90 @@ TABLES: tuple[Table, ...] = (
         ),
         ("end_id", "ends(id)"),
     ),
+    Table(
+        "diaries",
+        "日記。ゲームとは結び付かない。",
+        (
+            Column(
+                "id",
+                "INTEGER PRIMARY KEY",
+                "",
+                "このファイルの中だけで通じる id",
+            ),
+            Column(
+                "written_at",
+                "TEXT NOT NULL",
+                "日時(ISO 8601、時差付き)",
+                "書いた日時",
+            ),
+            Column(
+                "body",
+                "TEXT NOT NULL",
+                "",
+                "本文",
+            ),
+        ),
+    ),
+    Table(
+        "sight_marks",
+        "照準の目盛り帳。弓の種類と距離ごとの、その日の狙いの合わせ方。ゲームとは結び付かない。",
+        (
+            Column(
+                "id",
+                "INTEGER PRIMARY KEY",
+                "",
+                "このファイルの中だけで通じる id",
+            ),
+            Column(
+                "bow_type",
+                "TEXT NOT NULL",
+                "",
+                "弓の種類。games.bow_type と同じ決まり",
+            ),
+            Column(
+                "distance_m",
+                "INTEGER NOT NULL",
+                "m",
+                "的までの距離",
+            ),
+            Column(
+                "value",
+                "TEXT NOT NULL",
+                "",
+                "サイトの目盛り(ベアボウなら弦を取る位置)。本人の自由入力",
+            ),
+            Column(
+                "note",
+                "TEXT",
+                "",
+                "メモ。書いていなければ NULL",
+            ),
+            Column(
+                "recorded_on",
+                "TEXT NOT NULL",
+                "日付(YYYY-MM-DD、日本時間)",
+                "この目盛りにした日",
+            ),
+        ),
+    ),
+    Table(
+        "practice_goals",
+        "週の射数の目標の移り変わり。次の行の週の前まで効く。",
+        (
+            Column(
+                "effective_from",
+                "TEXT PRIMARY KEY",
+                "日付(YYYY-MM-DD、日本時間)",
+                "この目標が効き始める週の月曜",
+            ),
+            Column(
+                "weekly_arrows",
+                "INTEGER",
+                "本",
+                "一週間に射つ矢の数の目標。NULL なら、この週から目標をやめた",
+            ),
+        ),
+    ),
 )
 
 ABOUT = {
@@ -369,6 +462,7 @@ ABOUT = {
         "ends 1—n points(points.end_id)。"
         "game_comments・round_comments・end_comments は、"
         "それぞれ games・rounds・ends に 0..1 で付く。"
+        "diaries・sight_marks・practice_goals は、ほかの表と繋がらない。"
     ),
     "how_to_total": (
         "ラウンドの合計点は、そのラウンドの ends に属す points の点の和。"
@@ -494,6 +588,22 @@ def export_sqlite(s: Session, user_id: int) -> bytes:
         "end_comments": select(EndComment.end_id, EndComment.body).where(
             EndComment.end_id.in_(visible_ends)
         ),
+        "diaries": select(Diary.id, Diary.created_at, Diary.body)
+        .where(Diary.user_id == user_id, Diary.deleted_at.is_(None))
+        .order_by(Diary.created_at, Diary.id),
+        "sight_marks": select(
+            SightMark.id,
+            SightMark.bow_type,
+            SightMark.distance_m,
+            SightMark.value,
+            SightMark.note,
+            SightMark.recorded_on,
+        )
+        .where(SightMark.user_id == user_id)
+        .order_by(SightMark.id),
+        "practice_goals": select(PracticeGoal.effective_from, PracticeGoal.weekly_arrows)
+        .where(PracticeGoal.user_id == user_id)
+        .order_by(PracticeGoal.effective_from),
     }
 
     # sqlite3 はファイルにしか書けないので、一時ファイルに書いて読み戻す
@@ -563,6 +673,49 @@ def _condition(name: str, value: str | None) -> str | None:
         raise ValueError(f"Malformed archieves export file: unknown {name} {value}") from exc
 
 
+def _import_diaries(s: Session, rows: list[sqlite3.Row], user_id: int) -> int:
+    """同じ本文・日時の日記が既にあれば飛ばす(書き出した本人に取り込み直しても二重にしない)。"""
+    items: list[tuple[str, datetime]] = []
+    for r in rows:
+        body = r["body"]
+        # SQLite は列の型を守らせないので、文字列でない値も入りうる
+        if not isinstance(body, str) or not body.strip() or len(body) > MAX_DIARY_LENGTH:
+            raise ValueError("Malformed archieves export file: diary is empty or too long")
+        written_at = datetime.fromisoformat(r["written_at"])
+        if written_at.tzinfo is None:
+            written_at = written_at.replace(tzinfo=JST)
+        items.append((body, written_at))
+    imported, _ = diary_crud.import_diaries(s, user_id, items)
+    return len(imported)
+
+
+def _import_sight_marks(s: Session, rows: list[sqlite3.Row], user_id: int) -> int:
+    """同じ弓・距離・日の行が既にあれば、今の値を残す(書き出したあとに直しているかもしれない)。"""
+    marks = [
+        SightMarkWrite(
+            bow_type=r["bow_type"],
+            distance_m=r["distance_m"],
+            value=r["value"],
+            note=r["note"],
+            recorded_on=date.fromisoformat(r["recorded_on"]),
+        )
+        for r in rows
+    ]
+    return sum(sight_mark_crud.add_sight_mark(s, user_id, mark) for mark in marks)
+
+
+def _import_practice_goals(s: Session, rows: list[sqlite3.Row], user_id: int) -> None:
+    """同じ週の目標が既にあれば、今の値を残す。"""
+    for r in rows:
+        goal = PracticeGoalWrite(weekly_arrows=r["weekly_arrows"])
+        practice_goal_crud.add_practice_goal(
+            s,
+            user_id,
+            week_start(date.fromisoformat(r["effective_from"])),
+            goal.weekly_arrows,
+        )
+
+
 def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportSummary:
     """`export_sqlite` のファイルを、本人の新しい記録として足す。
 
@@ -605,12 +758,16 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
             s.flush()
 
             # 大会の情報を持っていた頃のファイルには matches の表もあるが、機能を消したので読まない
+            # 番号が 0 始まり・外れが負の点のファイル(MyTargets の取り込みが直していなかったころに
+            # 書き出したもの)も、保存の API が受ける形に直して入れる
             rounds: dict[int, Round] = {}
-            for r in _read(conn, "rounds"):
+            round_rows = _read(conn, "rounds")
+            shifts = number_shifts((r["game_id"], r["number"]) for r in round_rows)
+            for r in round_rows:
                 rounds[r["id"]] = Round(
                     game_id=games[r["game_id"]].id,
                     user_id=user_id,
-                    number=r["number"],
+                    number=r["number"] + shifts[r["game_id"]],
                     recorded_at=date.fromisoformat(r["recorded_at"]),
                     end_size=r["end_size"],
                     round_size=r["round_size"],
@@ -622,12 +779,14 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
 
             ends: dict[int, End] = {}
             round_of_end: dict[int, Round] = {}
-            for r in _read(conn, "ends"):
+            end_rows = _read(conn, "ends")
+            shifts = number_shifts((r["round_id"], r["number"]) for r in end_rows)
+            for r in end_rows:
                 round_of_end[r["id"]] = rounds[r["round_id"]]
                 ends[r["id"]] = End(
                     round_id=rounds[r["round_id"]].id,
                     user_id=user_id,
-                    number=r["number"],
+                    number=r["number"] + shifts[r["round_id"]],
                     recorded_at=date.fromisoformat(r["recorded_at"]),
                 )
             s.add_all(ends.values())
@@ -635,7 +794,9 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
 
             has_shot_at = "shot_at" in _columns(conn, "points")
             points = []
-            for r in _read(conn, "points"):
+            point_rows = _read(conn, "points")
+            shifts = number_shifts((r["end_id"], r["number"]) for r in point_rows)
+            for r in point_rows:
                 shot_at = r["shot_at"] if has_shot_at else None
                 # x_cm・y_cm はファイルの値を信じず、的の種類から計算し直す
                 x_cm, y_cm = point_cm(round_of_end[r["end_id"]], r["x"], r["y"])
@@ -643,8 +804,8 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
                     Point(
                         end_id=ends[r["end_id"]].id,
                         user_id=user_id,
-                        number=r["number"],
-                        score=r["score"],
+                        number=r["number"] + shifts[r["end_id"]],
+                        score=max(r["score"], MISS_SCORE),
                         x=r["x"],
                         y=r["y"],
                         x_cm=x_cm,
@@ -668,7 +829,27 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
                 for r in _read(conn, "end_comments")
             )
             s.flush()
-        except (KeyError, IndexError, TypeError, sqlite3.DatabaseError) as exc:
+
+            diaries = (
+                _import_diaries(s, _read(conn, "diaries"), user_id) if "diaries" in tables else 0
+            )
+            sight_marks = (
+                _import_sight_marks(s, _read(conn, "sight_marks"), user_id)
+                if "sight_marks" in tables
+                else 0
+            )
+            if "practice_goals" in tables:
+                _import_practice_goals(s, _read(conn, "practice_goals"), user_id)
+        # pydantic の ValidationError は ValueError の子だが、そのまま投げると 500 になる
+        # (core/errors.py)。中身はファイルの値なので、ほかの壊れた行と同じ 400 にする
+        except (
+            AttributeError,
+            KeyError,
+            IndexError,
+            TypeError,
+            ValidationError,
+            sqlite3.DatabaseError,
+        ) as exc:
             raise ValueError(f"Malformed archieves export file: {exc}") from exc
 
     return ImportSummary(
@@ -676,4 +857,6 @@ def import_sqlite(s: Session, conn: sqlite3.Connection, user_id: int) -> ImportS
         rounds=len(rounds),
         ends=len(ends),
         points=len(points),
+        diaries=diaries,
+        sight_marks=sight_marks,
     )

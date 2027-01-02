@@ -58,6 +58,11 @@ export interface QueuedPhoto extends AnalysisSettings {
   preview: Blob | null;
   /** 写真を読めなかった(撮り直してもらう)。送らない */
   unreadable: boolean;
+  /**
+   * 送ろうとしたら、撮ったエンドがゴミ箱の中だった。ゲームを戻せば送れるので端末に残す。
+   * 送り直すのは、アプリを開いたときと、ゴミ箱から戻したときだけ(PhotoUploadStatus.tsx)
+   */
+  endMissing: boolean;
 }
 
 /** 置いた写真の重い方 */
@@ -97,13 +102,14 @@ function open(): Promise<IDBDatabase | null> {
   return opening;
 }
 
-/** 前のバージョンで置いた写真には、targetDiameterCm・analyzedWith が無い */
-type StoredQueuedPhoto = Omit<QueuedPhoto, "targetDiameterCm" | "analyzedWith"> &
-  Partial<Pick<QueuedPhoto, "targetDiameterCm" | "analyzedWith">>;
+/** 前のバージョンで置いた写真には、targetDiameterCm・analyzedWith・endMissing が無い */
+type StoredQueuedPhoto = Omit<QueuedPhoto, "targetDiameterCm" | "analyzedWith" | "endMissing"> &
+  Partial<Pick<QueuedPhoto, "targetDiameterCm" | "analyzedWith" | "endMissing">>;
 
 function normalize(photo: StoredQueuedPhoto): QueuedPhoto {
   return {
     ...photo,
+    endMissing: photo.endMissing ?? false,
     targetDiameterCm: photo.targetDiameterCm ?? null,
     // 前のバージョンは、撮ったときの色で処理し、的の大きさは渡していなかった
     analyzedWith:

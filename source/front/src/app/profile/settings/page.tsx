@@ -12,11 +12,9 @@ import VisibilityFields from "@/components/VisibilityFields";
 import {
   MeRead,
   MyOrganizationRead,
-  OrganizationSummary,
   Visibility,
   chooseMyOrganization,
   getMyOrganization,
-  searchOrganizations,
   toErrorDetails,
   updateMyUser,
   type ErrorDetails,
@@ -26,6 +24,7 @@ import {
   refreshCurrentAppUser,
   updateCachedAppUser,
 } from "@/lib/auth/currentUser";
+import { useOrganizationSearch } from "@/hooks/useOrganizationSearch";
 import { useT } from "@/lib/text";
 
 // API の app/schemas/organization.py の MAX_ORGANIZATION_NAME_LENGTH
@@ -44,7 +43,7 @@ export default function Page() {
   const [nickname, setNickname] = useState("");
   const [organizationInputValue, setOrganizationInputValue] = useState("");
   const [myOrganization, setMyOrganization] = useState<MyOrganizationRead | null>(null);
-  const [organizationOptions, setOrganizationOptions] = useState<OrganizationSummary[]>([]);
+  const organizationOptions = useOrganizationSearch(organizationInputValue);
   const [profileVisibility, setProfileVisibility] = useState<Visibility>("private");
   const [rankingVisibility, setRankingVisibility] = useState<Visibility>("private");
   const [scoreVisibility, setScoreVisibility] = useState<Visibility>("private");
@@ -91,27 +90,6 @@ export default function Page() {
       cancelled = true;
     };
   }, []);
-
-  useEffect(() => {
-    const text = organizationInputValue.trim();
-    if (text === "") {
-      setOrganizationOptions([]);
-      return;
-    }
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      try {
-        const results = await searchOrganizations(text);
-        if (!cancelled) setOrganizationOptions(results);
-      } catch {
-        if (!cancelled) setOrganizationOptions([]);
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [organizationInputValue]);
 
   /** 所属の欄を変えたときだけ送る。変えていないのに送ると、出している申請を触ってしまう */
   async function saveOrganization() {

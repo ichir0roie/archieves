@@ -63,6 +63,9 @@ class GameSheetWrite(GameWriteFields):
     match_id: str | None = None
     comment: str | None = Field(default=None, max_length=MAX_COMMENT_LENGTH)
     rounds: list[RoundSheetWrite] = Field(default=[], max_length=_MAX_ITEMS)
+    # 手元の記録を読んだときの GameSheetRead.revision。今の記録と違えば、上書きせずに 409 を返す。
+    # 無ければ確かめない(新しいゲームと、この欄を足す前のフロント)
+    base_revision: str | None = Field(default=None, max_length=64)
     # 入力を終えた(途中の保存ではない)。AI コメントを自動で書かせるきっかけにする
     finished: bool = False
 
@@ -127,4 +130,7 @@ class GameSheetRead(ResponseModel):
     # AI(Claude Code など)の指摘・改善点。本人にだけ返し、
     # スコアの公開ページ(SharedGameRead)には載せない
     ai_comment: AiCommentRead | None
+    # 記録の中身から決まる値。保存のときに base_revision で送り返してもらい、読んだあとに
+    # ほかの所で変わっていないかを確かめる
+    revision: str
     rounds: list[RoundSheetRead]

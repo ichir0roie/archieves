@@ -534,7 +534,8 @@ export interface paths {
          * @description 入力の画面が手元に溜めたゲームの記録を、一度に保存する。
          *
          *     id の無いゲームは作り(同じ client_key のゲームがあればそれを上書きする)、
-         *     あるゲームは送られた中身で丸ごと上書きする。
+         *     あるゲームは送られた中身で丸ごと上書きする。base_revision を読んだあとにほかの所で
+         *     変わっていれば、上書きせずに 409 を返す。
          */
         put: operations["save_game_sheet_api_v1_games_sheet_put"];
         post?: never;
@@ -782,7 +783,10 @@ export interface paths {
         put?: never;
         /**
          * Start Photo Upload
-         * @description エンドの写真を受け付け、元の写真と表示の画像を送る先を返す。撮り直しなら前の写真と置き換える
+         * @description エンドの写真を受け付け、元の写真と表示の画像を送る先を返す。撮り直しなら前の写真と置き換える。
+         *
+         *     ゴミ箱のゲーム・ラウンドのエンドは 404、戻せないエンド(行が無い)は 410。端末は、404 の写真を
+         *     戻されるまで残し、410 の写真を捨てる(source/front の lib/photo/photoUploader.ts)。
          */
         post: operations["start_photo_upload_api_v1_ends__end_id__photo_post"];
         delete?: never;
@@ -2742,6 +2746,8 @@ export interface components {
             /** Comment */
             comment: string | null;
             ai_comment: components["schemas"]["AiCommentRead"] | null;
+            /** Revision */
+            revision: string;
             /** Rounds */
             rounds: components["schemas"]["RoundSheetRead"][];
         };
@@ -2790,6 +2796,8 @@ export interface components {
              * @default []
              */
             rounds: components["schemas"]["RoundSheetWrite"][];
+            /** Base Revision */
+            base_revision?: string | null;
             /**
              * Finished
              * @default false
@@ -2832,6 +2840,10 @@ export interface components {
             ends: number;
             /** Points */
             points: number;
+            /** Diaries */
+            diaries: number;
+            /** Sight Marks */
+            sight_marks: number;
         };
         /**
          * ImportSource
@@ -6895,7 +6907,10 @@ export interface operations {
     };
     list_all_feedbacks_api_v1_admin_feedbacks_get: {
         parameters: {
-            query?: never;
+            query?: {
+                skip?: number;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6909,6 +6924,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminFeedbackRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -7001,7 +7025,10 @@ export interface operations {
     };
     list_error_reports_api_v1_admin_error_reports_get: {
         parameters: {
-            query?: never;
+            query?: {
+                skip?: number;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7015,6 +7042,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminErrorReportRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

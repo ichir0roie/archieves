@@ -166,9 +166,15 @@ export function sendErrorReport(report: ErrorReportCreate): void {
 interface ErrorHandling {
   /** 呼ぶ画面が受けて扱うステータス(エラーではない)。集積に送らず、ホームへも戻さない */
   expectedStatuses?: ReadonlyArray<number>;
-  /** STAY_ON_PAGE_STATUSES のほかに、集積には送るが画面に残すステータス */
-  stayOnPageStatuses?: ReadonlyArray<number>;
+  /** STAY_ON_PAGE_STATUSES のほかに、集積には送るが画面に残すステータス。'all' ならどれでも残す */
+  stayOnPageStatuses?: ReadonlyArray<number> | 'all';
 }
+
+/**
+ * 書いた文・記録を送る要求。どのステータスで失敗しても画面に残す(ホームへ戻すと、書いたものが画面ごと消える)。
+ * 呼ぶ画面は、失敗を知らせて送り直せるようにする
+ */
+const KEEP_INPUT: ErrorHandling = { stayOnPageStatuses: 'all' };
 
 /**
  * API のエラーを集積に送り、画面で扱わないものはホームへ戻させる。ログインの切れ(401)と登録の前の 404 は
@@ -186,6 +192,7 @@ function handleApiError(error: ApiError, handling: ErrorHandling) {
     message: error.message,
   });
   const stays =
+    handling.stayOnPageStatuses === 'all' ||
     STAY_ON_PAGE_STATUSES.includes(error.status) ||
     (handling.stayOnPageStatuses?.includes(error.status) ?? false);
   if (!stays) {
@@ -244,6 +251,16 @@ async function request<T>(path: string, init?: RequestInit, handling?: ErrorHand
   return (await response.json()) as T;
 }
 
+/** 一覧の読む範囲。続きを読む一覧(hooks/usePagedList.ts)が渡す */
+export interface PageQuery {
+  skip: number;
+  limit: number;
+}
+
+function pageQueryString({ skip, limit }: PageQuery): string {
+  return new URLSearchParams({ skip: String(skip), limit: String(limit) }).toString();
+}
+
 export function healthCheck(): Promise<{ status: string }> {
   return request('/health');
 }
@@ -294,23 +311,12 @@ export function getUserProfile(userId: number): Promise<UserProfile> {
   return request(`/public/users/${userId}/profile`, undefined, { expectedStatuses: [403] });
 }
 
-export function listOrganizations(params?: {
-  skip?: number;
-  limit?: number;
-}): Promise<OrganizationRead[]> {
-  const query = new URLSearchParams();
-  if (params?.skip !== undefined) query.set('skip', String(params.skip));
-  if (params?.limit !== undefined) query.set('limit', String(params.limit));
-  const qs = query.toString();
-  return request(`/organizations${qs ? `?${qs}` : ''}`);
-}
-
-/** Organizations whose name starts with `q`, for autocomplete-as-you-type. */
+/** 名前が q で始まる組織。打っている間の候補に出すだけなので、読めなくても画面に残す */
 export function searchOrganizations(q: string, limit?: number): Promise<OrganizationSummary[]> {
   const query = new URLSearchParams();
   query.set('q', q);
   if (limit !== undefined) query.set('limit', String(limit));
-  return request(`/organizations/search?${query.toString()}`);
+  return request(`/organizations/search?${query.toString()}`, undefined, KEEP_INPUT);
 }
 
 export function createOrganization(organization: OrganizationCreate): Promise<OrganizationRead> {
@@ -474,17 +480,37 @@ export function getGame(gameId: number): Promise<GameRead> {
   return request(`/games/${gameId}`);
 }
 
-/** 入力の画面が手元に溜めたゲームの記録を一度に保存する。id が無ければ作り、あれば丸ごと上書きする。 */
+/**
+ * 入力の画面が手元に溜めたゲームの記録を一度に保存する。id が無ければ作り、あれば丸ごと上書きする。
+ * 読んだあとにほかの画面・端末で変わっていたら 409、消えていたら 404。どちらも入力の画面が受けて、
+ * どうするかを尋ねる(lib/score/scoreManager.ts の SheetConflictError)
+ */
 export function saveGameSheet(sheet: GameSheetWrite): Promise<GameSheetRead> {
-  return request('/games/sheet', {
-    method: 'PUT',
-    body: JSON.stringify(sheet),
-  });
+  return request(
+    '/games/sheet',
+    {
+      method: 'PUT',
+      body: JSON.stringify(sheet),
+    },
+    { ...KEEP_INPUT, expectedStatuses: [404, 409] },
+  );
 }
 
 /** ゲームの記録(ラウンド・エンド・矢・コメント)を丸ごと読む。 */
 export function getGameSheet(gameId: number): Promise<GameSheetRead> {
   return request(`/games/${gameId}/sheet`);
+}
+
+/**
+ * 入力の画面が、手元の記録より新しいものが API に無いかを確かめるために読む。読めなくても手元の記録で
+ * 続けられるので画面に残す。消えたゲーム(404)は呼ぶ側が扱う
+ */
+export function getLatestGameSheet(gameId: number, signal?: AbortSignal): Promise<GameSheetRead> {
+  return request(
+    `/games/${gameId}/sheet`,
+    { signal },
+    { ...KEEP_INPUT, expectedStatuses: [404] },
+  );
 }
 
 /**
@@ -496,14 +522,15 @@ export function photoFileUrl(url: string): string {
 }
 
 /**
- * 写真の送りと処理は、入力の画面の裏で流す。API が落ちていても入力の画面から離さず(集積には送る)、
+ * 写真の送りと処理は、どの画面でも裏で流す。失敗しても今の画面から離さず(集積には送る)、
  * 画面に戻ったときに送り直す
  */
-const PHOTO_QUEUE_HANDLING: ErrorHandling = { stayOnPageStatuses: [500, 502, 503, 504] };
+const PHOTO_QUEUE_HANDLING: ErrorHandling = { stayOnPageStatuses: 'all' };
 
 /**
  * エンドの写真を受け付けてもらい、元の写真と表示の画像を送る先を受け取る。撮り直しなら前の写真と置き換わる。
- * 送る先(S3 の署名付き URL)は、渡した大きさと同じ大きさの本文だけを通す
+ * 送る先(S3 の署名付き URL)は、渡した大きさと同じ大きさの本文だけを通す。
+ * エンドがゴミ箱の中なら 404、消えて戻らないなら 410。どちらも送り係が扱う(lib/photo/photoUploader.ts)
  */
 export function startPhotoUpload(
   endId: number,
@@ -521,7 +548,7 @@ export function startPhotoUpload(
         display_content_length: displayContentLength,
       }),
     },
-    PHOTO_QUEUE_HANDLING,
+    { ...PHOTO_QUEUE_HANDLING, expectedStatuses: [404, 410] },
   );
 }
 
@@ -585,19 +612,26 @@ export function listGamePhotos(gameId: number): Promise<EndPhotoRead[]> {
 
 /** 試合を作る。参加する人は、返った id で同じ設定のゲームを始める */
 export function createMatch(match: MatchCreate): Promise<MatchRead> {
-  return request('/matches', {
-    method: 'POST',
-    body: JSON.stringify(match),
-  });
+  return request(
+    '/matches',
+    {
+      method: 'POST',
+      body: JSON.stringify(match),
+    },
+    KEEP_INPUT,
+  );
 }
 
-/** 自分が作った試合と、自分のゲームがある試合。開いた日時の新しい順 */
 /** 試合のタイトル・内容を直す。作った人だけ(ほかの人は 403) */
 export function updateMatch(matchId: string, match: MatchUpdate): Promise<MatchRead> {
-  return request(`/matches/${matchId}`, {
-    method: 'PATCH',
-    body: JSON.stringify(match),
-  });
+  return request(
+    `/matches/${matchId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(match),
+    },
+    KEEP_INPUT,
+  );
 }
 
 /** 試合を消す。作った人だけ。参加した人のゲームは残り、試合から外れる */
@@ -605,8 +639,9 @@ export function deleteMatch(matchId: string): Promise<void> {
   return request(`/matches/${matchId}`, { method: 'DELETE' });
 }
 
-export function listMyMatches(): Promise<MatchRead[]> {
-  return request('/matches');
+/** 自分が作った試合と、自分のゲームがある試合。開いた日時の新しい順 */
+export function listMyMatches(page: PageQuery): Promise<MatchRead[]> {
+  return request(`/matches?${pageQueryString(page)}`);
 }
 
 /**
@@ -623,8 +658,8 @@ export function deleteGame(gameId: number): Promise<void> {
 }
 
 /** 論理削除したゲーム。消した日が新しい順。 */
-export function listDeletedGames(): Promise<GameRead[]> {
-  return request('/trash/games');
+export function listDeletedGames(page: PageQuery): Promise<GameRead[]> {
+  return request(`/trash/games?${pageQueryString(page)}`);
 }
 
 /** 論理削除したゲームを、配下のラウンド・エンド・点ごと戻す。 */
@@ -753,19 +788,23 @@ export function deletePoint(pointId: number): Promise<void> {
  * whole score sheet can be annotated from a single request.
  */
 export function listGameComments(gameId: number): Promise<GameComments> {
-  return request(`/games/${gameId}/comments`);
+  return request(`/games/${gameId}/comments`, undefined, KEEP_INPUT);
 }
 
 /** Writes the game's comment, replacing the one already there if any. */
 export function saveGameComment(gameId: number, body: string): Promise<GameCommentRead> {
-  return request(`/games/${gameId}/comment`, {
-    method: 'PUT',
-    body: JSON.stringify({ body }),
-  });
+  return request(
+    `/games/${gameId}/comment`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ body }),
+    },
+    KEEP_INPUT,
+  );
 }
 
 export function deleteGameComment(gameId: number): Promise<void> {
-  return request(`/games/${gameId}/comment`, { method: 'DELETE' });
+  return request(`/games/${gameId}/comment`, { method: 'DELETE' }, KEEP_INPUT);
 }
 
 /**
@@ -794,26 +833,34 @@ export function deleteGameAiComment(gameId: number): Promise<void> {
 
 /** Writes the round's comment, replacing the one already there if any. */
 export function saveRoundComment(roundId: number, body: string): Promise<RoundCommentRead> {
-  return request(`/rounds/${roundId}/comment`, {
-    method: 'PUT',
-    body: JSON.stringify({ body }),
-  });
+  return request(
+    `/rounds/${roundId}/comment`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ body }),
+    },
+    KEEP_INPUT,
+  );
 }
 
 export function deleteRoundComment(roundId: number): Promise<void> {
-  return request(`/rounds/${roundId}/comment`, { method: 'DELETE' });
+  return request(`/rounds/${roundId}/comment`, { method: 'DELETE' }, KEEP_INPUT);
 }
 
 /** Writes the end's comment, replacing the one already there if any. */
 export function saveEndComment(endId: number, body: string): Promise<EndCommentRead> {
-  return request(`/ends/${endId}/comment`, {
-    method: 'PUT',
-    body: JSON.stringify({ body }),
-  });
+  return request(
+    `/ends/${endId}/comment`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ body }),
+    },
+    KEEP_INPUT,
+  );
 }
 
 export function deleteEndComment(endId: number): Promise<void> {
-  return request(`/ends/${endId}/comment`, { method: 'DELETE' });
+  return request(`/ends/${endId}/comment`, { method: 'DELETE' }, KEEP_INPUT);
 }
 
 /** /statistics(本人の記録の集計)に共通の、期間と種別の絞り込み。 */
@@ -974,22 +1021,30 @@ export function listDiaryYears(): Promise<number[]> {
 }
 
 export function createDiary(diary: DiaryCreate): Promise<DiaryRead> {
-  return request('/diaries', {
-    method: 'POST',
-    body: JSON.stringify(diary),
-  });
+  return request(
+    '/diaries',
+    {
+      method: 'POST',
+      body: JSON.stringify(diary),
+    },
+    KEEP_INPUT,
+  );
 }
 
 /** 日記の本文を書き換える。書いた日時は変わらない。 */
 export function updateDiary(diaryId: number, diary: DiaryUpdate): Promise<DiaryRead> {
-  return request(`/diaries/${diaryId}`, {
-    method: 'PATCH',
-    body: JSON.stringify(diary),
-  });
+  return request(
+    `/diaries/${diaryId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(diary),
+    },
+    KEEP_INPUT,
+  );
 }
 
 export function deleteDiary(diaryId: number): Promise<void> {
-  return request(`/diaries/${diaryId}`, { method: 'DELETE' });
+  return request(`/diaries/${diaryId}`, { method: 'DELETE' }, KEEP_INPUT);
 }
 
 /** 自分が意見箱に送った内容と、その返信。新しい順。 */
@@ -1080,23 +1135,34 @@ export function listFeedbacks(): Promise<FeedbackRead[]> {
 }
 
 export function createFeedback(feedback: FeedbackCreate): Promise<FeedbackRead> {
-  return request('/feedbacks', {
-    method: 'POST',
-    body: JSON.stringify(feedback),
-  });
+  return request(
+    '/feedbacks',
+    {
+      method: 'POST',
+      body: JSON.stringify(feedback),
+    },
+    KEEP_INPUT,
+  );
 }
 
-/** 全員の意見と、送った利用者。新しい順。管理者だけが読める(ほかは 403)。 */
-export function listAllFeedbacks(): Promise<AdminFeedbackRead[]> {
-  return request('/admin/feedbacks');
+/**
+ * 全員の意見と、送った利用者。新しい順。管理者だけが読める(ほかは 403)。
+ * 続きを読めなくても、書きかけの返信を失わないよう画面に残す
+ */
+export function listAllFeedbacks(page: PageQuery): Promise<AdminFeedbackRead[]> {
+  return request(`/admin/feedbacks?${pageQueryString(page)}`, undefined, KEEP_INPUT);
 }
 
 /** 意見に返信を書く(書き直しもこれ)。管理者だけが使える。 */
 export function replyToFeedback(feedbackId: number, reply: FeedbackReply): Promise<AdminFeedbackRead> {
-  return request(`/admin/feedbacks/${feedbackId}/reply`, {
-    method: 'PUT',
-    body: JSON.stringify(reply),
-  });
+  return request(
+    `/admin/feedbacks/${feedbackId}/reply`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(reply),
+    },
+    KEEP_INPUT,
+  );
 }
 
 /** 直近のお知らせ(API が件数を絞る)。新しい順。 */
@@ -1104,8 +1170,8 @@ export function listAnnouncements(): Promise<AnnouncementRead[]> {
   return request('/announcements');
 }
 
-export function listErrorReports(): Promise<AdminErrorReportRead[]> {
-  return request('/admin/error-reports');
+export function listErrorReports(page: PageQuery): Promise<AdminErrorReportRead[]> {
+  return request(`/admin/error-reports?${pageQueryString(page)}`);
 }
 
 export function resolveErrorReport(errorReportId: number): Promise<AdminErrorReportRead> {

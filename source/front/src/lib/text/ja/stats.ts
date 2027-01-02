@@ -115,6 +115,7 @@ export const stats = {
   ranking: {
     title: t.ranking,
     organization: t.affiliation,
+    organizationHint: `名前の先頭を打って、候補から選ぶとその${t.affiliation}で絞ります。空ならすべて`,
     region: "地域ID",
     empty: "該当するデータがありません",
     visibilityNote: `${t.ranking}を公開している人(全体公開か、同じ${t.affiliation}へのグループ公開)だけが載ります。`,

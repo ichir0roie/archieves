@@ -1,7 +1,9 @@
-from sqlalchemy import func, select
+from datetime import timedelta
+
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.core.support import ANNOUNCEMENT_LIMIT
+from app.core.support import ANNOUNCEMENT_LIMIT, RESOLVED_ERROR_REPORT_DAYS
 from app.db import Announcement, ErrorReport, Feedback, User
 from app.schemas.support import ErrorReportCreate
 
@@ -23,13 +25,19 @@ def list_feedbacks(s: Session, user_id: int) -> list[Feedback]:
     return list(s.scalars(stmt))
 
 
-def list_all_feedbacks(s: Session) -> list[tuple[Feedback, User]]:
+def list_all_feedbacks(
+    s: Session,
+    skip: int = 0,
+    limit: int = 100,
+) -> list[tuple[Feedback, User]]:
     """全員の意見を、送った利用者と組にして新しい順に返す。"""
     stmt = (
         select(Feedback, User)
         .join(User, Feedback.user_id == User.id)
         .where(Feedback.deleted_at.is_(None))
         .order_by(Feedback.created_at.desc(), Feedback.id.desc())
+        .offset(skip)
+        .limit(limit)
     )
     return [(feedback, user) for feedback, user in s.execute(stmt)]
 
@@ -72,7 +80,11 @@ def create_error_report(
     return report
 
 
-def list_error_reports(s: Session) -> list[tuple[ErrorReport, User | None]]:
+def list_error_reports(
+    s: Session,
+    skip: int = 0,
+    limit: int = 100,
+) -> list[tuple[ErrorReport, User | None]]:
     """全員のエラーを、未対応を先に、新しい順に返す。"""
     stmt = (
         select(ErrorReport, User)
@@ -83,6 +95,8 @@ def list_error_reports(s: Session) -> list[tuple[ErrorReport, User | None]]:
             ErrorReport.created_at.desc(),
             ErrorReport.id.desc(),
         )
+        .offset(skip)
+        .limit(limit)
     )
     return [(report, user) for report, user in s.execute(stmt)]
 
@@ -106,6 +120,17 @@ def resolve_error_report(s: Session, report: ErrorReport) -> ErrorReport:
         s.flush()
         s.refresh(report)
     return report
+
+
+def delete_old_resolved_error_reports(s: Session) -> None:
+    """対応済みにしてから RESOLVED_ERROR_REPORT_DAYS 日を過ぎたエラーを消す。
+
+    エラーは自動で届いて増え続けるため。"""
+    s.execute(
+        delete(ErrorReport).where(
+            ErrorReport.resolved_at < func.now() - timedelta(days=RESOLVED_ERROR_REPORT_DAYS)
+        )
+    )
 
 
 def count_unanswered_feedbacks(s: Session) -> int:

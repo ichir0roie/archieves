@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import BackButton from "@/components/BackButton";
+import LoadMoreButton from "@/components/LoadMoreButton";
 import PageHeader from "@/components/PageHeader";
 import {
   listDeletedGames,
@@ -11,24 +12,25 @@ import {
   type ErrorDetails,
   type GameRead,
 } from "@/lib/api";
-import { useLoad } from "@/hooks/useLoad";
+import { usePagedList } from "@/hooks/usePagedList";
+import { GAME_RESTORED_EVENT } from "@/lib/photo/photoUploader";
 import { useT } from "@/lib/text";
 
 /** 削除したゲームの一覧。戻したゲームは一覧から外し、スコアの一覧に出る。 */
 export default function Page() {
   const T = useT();
-  const { data, loading, error } = useLoad(() => listDeletedGames(), []);
-  const [restoredIds, setRestoredIds] = useState<Array<number>>([]);
+  const { items, loading, error, hasMore, loadMore, remove } = usePagedList(listDeletedGames);
   const [restoringId, setRestoringId] = useState<number | null>(null);
   const [restoreError, setRestoreError] = useState<ErrorDetails | null>(null);
-  const games = (data ?? []).filter((game) => !restoredIds.includes(game.id));
+  const games = items ?? [];
 
   async function onRestore(game: GameRead) {
     setRestoreError(null);
     setRestoringId(game.id);
     try {
       await restoreGame(game.id);
-      setRestoredIds((current) => [...current, game.id]);
+      remove(game.id);
+      window.dispatchEvent(new Event(GAME_RESTORED_EVENT));
     } catch (e) {
       setRestoreError(toErrorDetails(e));
     } finally {
@@ -50,8 +52,8 @@ export default function Page() {
       <PageHeader title={T.profile.trash.title} />
       {error && <ApiErrorAlert error={error} />}
       {restoreError && <ApiErrorAlert error={restoreError} />}
-      {loading && <p className="status empty">{T.loading}</p>}
-      {!loading && !error && games.length === 0 && (
+      {loading && items === null && <p className="status empty">{T.loading}</p>}
+      {!loading && !error && !hasMore && games.length === 0 && (
         <p className="status empty">{T.profile.trash.empty}</p>
       )}
       {games.length > 0 && (
@@ -85,6 +87,11 @@ export default function Page() {
           ))}
         </div>
       )}
+      <LoadMoreButton
+        hasMore={hasMore}
+        loading={loading}
+        onClick={loadMore}
+      />
       <BackButton />
     </div>
   );

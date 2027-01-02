@@ -6,3 +6,5 @@ class ImportResult(ResponseModel):
     rounds: int
     ends: int
     points: int
+    diaries: int
+    sight_marks: int

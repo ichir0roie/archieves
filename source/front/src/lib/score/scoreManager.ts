@@ -1,4 +1,11 @@
-import { deleteGame, getGameSheet, saveGameSheet, type GameSheetRead } from "@/lib/api";
+import {
+  ApiError,
+  deleteGame,
+  getGameSheet,
+  getLatestGameSheet,
+  saveGameSheet,
+  type GameSheetRead,
+} from "@/lib/api";
 import { type CommentTarget } from "@/lib/comment";
 import { toDateOnly } from "@/lib/toDateOnly";
 import {
@@ -53,6 +60,51 @@ export interface ScoreProgress {
 /** 「1矢戻る」で外した矢。「1矢進む」で同じ点数・位置・時刻を入れ直す */
 type UndonePoint = Omit<SheetPoint, "id" | "number">;
 
+/**
+ * 手元の記録を、そのままでは保存できない。changed は、読んだあとにほかの画面・端末でゲームが変わった。
+ * gone は、ゲームが消されている(ゴミ箱の中も)。入力の画面が、どうするかを尋ねる(SheetConflictModal.tsx)
+ */
+export type SheetConflictKind = "changed" | "gone";
+
+export class SheetConflictError extends Error {
+  constructor(public readonly kind: SheetConflictKind) {
+    super(`game sheet conflict: ${kind}`);
+    this.name = "SheetConflictError";
+  }
+}
+
+// API の app/services/game_sheet.py・games.py の 404 の文。手元の id のものが API に無い
+const GAME_NOT_FOUND = "Game not found";
+const PART_NOT_FOUND = ["Round not found", "End not found", "Point not found"];
+
+/** 保存・読み直しの失敗が、ほかの所で変わった・消えたためなら SheetConflictError にする。違えば元のまま */
+function toConflict(error: unknown): unknown {
+  if (!(error instanceof ApiError)) return error;
+  if (error.status === 409) return new SheetConflictError("changed");
+  if (error.status === 404 && error.message === GAME_NOT_FOUND) return new SheetConflictError("gone");
+  if (error.status === 404 && PART_NOT_FOUND.includes(error.message)) {
+    return new SheetConflictError("changed");
+  }
+  return error;
+}
+
+/** 入力の画面を開くときに、API の記録を待つ長さ。電波が弱ければ諦めて手元の記録で開く */
+const RESUME_TIMEOUT_MS = 5000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+/** startEditing で読んだばかりのキャッシュ。続けて開く入力の画面では読み直さない。キーは editingKey */
+let justOpened: string | null = null;
+
+function editingKey(sub: string, gameId: number | null): string {
+  return `${sub}:${gameId}`;
+}
+
 function today(): string {
   return toDateOnly(new Date());
 }
@@ -86,6 +138,7 @@ function fromSheetRead(read: GameSheetRead): Sheet {
   return {
     id: read.id,
     client_key: read.client_key,
+    revision: read.revision,
     recorded_at: read.recorded_at,
     game_size: read.game_size,
     bow_type: read.bow_type,
@@ -197,6 +250,7 @@ export class ScoreManager {
       sheet: {
         id: null,
         client_key: crypto.randomUUID(),
+        revision: null,
         recorded_at: backfillDate ?? match?.recordedAt ?? today(),
         game_size: setup.gameSize,
         bow_type: setup.bowType,
@@ -249,28 +303,56 @@ export class ScoreManager {
       numberPad: false,
       photoPhase: photoReview ? "review" : photoRecording ? "record" : null,
     });
-    if (photoReview) {
-      manager.persist();
-      return manager;
-    }
-    if (manager.ends.length === 0) {
-      manager.pushEnd();
-    } else if (
-      (photoRecording ? manager.currentEnd?.has_photo : manager.isEndFull) &&
-      manager.canForwardEnd
-    ) {
-      // 満ちたエンド(撮影では写真を撮ったエンド)で終わっているので、次のエンドを開けておく。
-      // ゲームの最後のエンドは開けない
-      manager.openNextEnd();
-    }
+    if (!photoReview) manager.openTail();
     manager.persist();
+    justOpened = editingKey(sub, gameId);
     return manager;
   }
 
-  /** キャッシュにある、sub の人の入力の途中のゲーム。無ければ null */
-  static resume(sub: string): ScoreManager | null {
+  /**
+   * いちばん後ろのエンドを見ているとき、続きを撃てるようにする。満ちたエンド(撮影では写真を撮ったエンド)で
+   * 終わっていれば、次のエンドを開けておく。ゲームの最後のエンドなら開けない
+   */
+  private openTail() {
+    if (this.ends.length === 0) {
+      this.pushEnd();
+      return;
+    }
+    const isDone = this._photoPhase === "record" ? this.currentEndHasPhoto : this.isEndFull;
+    if (isDone && this.canForwardEnd) this.openNextEnd();
+  }
+
+  /**
+   * キャッシュにある、sub の人の入力の途中のゲーム。無ければ null。
+   * 保存していない変更の無いゲームは、あとからスコアの画面やほかの端末で変わっていることがあるので、
+   * API の記録に合わせてから返す(古いまま続けると、終了でそれを消してしまう)。読めなければ手元のまま
+   * 返す(保存のときに API が確かめる)。ゲームが消されていれば、キャッシュも捨てて null
+   */
+  static async resume(sub: string): Promise<ScoreManager | null> {
     const cache = loadScoreSheetCache(sub);
-    return cache ? new ScoreManager(cache) : null;
+    if (!cache) return null;
+    const manager = new ScoreManager(cache);
+    const gameId = cache.sheet.id;
+    const isFresh = justOpened === editingKey(sub, gameId);
+    justOpened = null;
+    if (cache.dirty || gameId === null || isFresh) return manager;
+    try {
+      const read = await withTimeout(getLatestGameSheet(gameId), RESUME_TIMEOUT_MS);
+      if (read.revision !== cache.sheet.revision) manager.adopt(read);
+    } catch (e) {
+      const conflict = toConflict(e);
+      if (conflict instanceof SheetConflictError && conflict.kind === "gone") {
+        clearScoreSheetCache(sub);
+        return null;
+      }
+    }
+    return manager;
+  }
+
+  /** ゲームを消したときに、そのゲームのキャッシュも捨てる。保存していない変更があれば残す */
+  static forgetGame(sub: string, gameId: number) {
+    const cache = loadScoreSheetCache(sub);
+    if (cache && !cache.dirty && cache.sheet.id === gameId) clearScoreSheetCache(sub);
   }
 
   /** キャッシュに sub の人の入力の途中のゲームがあり、保存していない変更がある */
@@ -867,6 +949,93 @@ export class ScoreManager {
 
   // ---- 保存・終了 ----
 
+  /** 手元の記録を捨て、API から読んだ記録に替える。見ていたエンドが無くなれば、いちばん後ろを開く */
+  private adopt(read: GameSheetRead) {
+    this.sheet = fromSheetRead(read);
+    this.undonePoints.clear();
+    if (this.sheet.rounds.length === 0) this.openNextRound();
+    if (!this.currentEnd) {
+      this.roundIndex = this.sheet.rounds.length - 1;
+      this.endIndex = Math.max(this.ends.length - 1, 0);
+      this.openTail();
+    }
+    this.dirty = false;
+    this.persist();
+  }
+
+  // ---- ほかの画面・端末で変わったとき(SheetConflictError) ----
+
+  private async readLatest(): Promise<GameSheetRead> {
+    if (this.sheet.id === null) throw new Error("保存していないゲームは読み直せません。");
+    try {
+      return await getLatestGameSheet(this.sheet.id);
+    } catch (e) {
+      throw toConflict(e);
+    }
+  }
+
+  /** 手元の変更を捨てて、API の今の記録を読み直す */
+  async reloadLatest() {
+    this.adopt(await this.readLatest());
+  }
+
+  /**
+   * 手元の記録で上書きできるようにする。API の今の記録をもとにしたことにし、API から消えている
+   * ラウンド・エンド・矢は id を外して作り直させる
+   */
+  async rebaseOntoLatest() {
+    const latest = await this.readLatest();
+    const rounds = new Map(latest.rounds.map((round) => [round.id, round]));
+    for (const round of this.sheet.rounds) {
+      const latestRound = round.id === null ? undefined : rounds.get(round.id);
+      if (!latestRound) round.id = null;
+      const ends = new Map((latestRound?.ends ?? []).map((end) => [end.id, end]));
+      for (const end of round.ends) {
+        const latestEnd = end.id === null ? undefined : ends.get(end.id);
+        if (!latestEnd) end.id = null;
+        const pointIds = new Set((latestEnd?.points ?? []).map((point) => point.id));
+        for (const point of end.points) {
+          if (point.id !== null && !pointIds.has(point.id)) point.id = null;
+        }
+      }
+    }
+    this.sheet.revision = latest.revision;
+    this.changed();
+  }
+
+  /**
+   * 手元の記録を、元のゲームから切り離して新しいゲームにする。clientKey は新しいゲームのキーで、
+   * 端末の写真も同じキーに付け替えておく(usePhotoQueue の moveUnreleased)。photoEnds はその写真のあるエンド。
+   * 元のゲームが残っているなら、同じ試合に二つ並ばないよう試合から外す(keepMatch が false)
+   */
+  detach(
+    clientKey: string,
+    photoEnds: Array<{ roundIndex: number; endIndex: number }>,
+    keepMatch: boolean,
+  ) {
+    this.sheet.id = null;
+    this.sheet.client_key = clientKey;
+    this.sheet.revision = null;
+    if (!keepMatch) this.sheet.match_id = null;
+    this.sheet.rounds.forEach((round, roundIndex) => {
+      round.id = null;
+      round.ends.forEach((end, endIndex) => {
+        end.id = null;
+        // 置き場の写真は元のゲームのもので、移せない
+        end.has_photo = photoEnds.some(
+          (photo) => photo.roundIndex === roundIndex && photo.endIndex === endIndex,
+        );
+        for (const point of end.points) point.id = null;
+      });
+    });
+    this.changed();
+  }
+
+  /** この入力を捨てる */
+  discard() {
+    clearScoreSheetCache(this.sub);
+  }
+
   /**
    * API に送る形。末尾の、矢もコメントも無いエンド・ラウンドは送らない(開けただけのエンドを
    * スコア表に空の行として残さない)。手元には残すので、続けて撃てる。
@@ -900,6 +1069,7 @@ export class ScoreManager {
    */
   private applySaved(saved: GameSheetRead) {
     this.sheet.id = saved.id;
+    this.sheet.revision = saved.revision;
     // 入力の途中に試合が消されると、API は試合から外して保存する。終えたあとに消えた試合の結果へ
     // 行かないよう、外れたことを手元にも写す
     this.sheet.match_id = saved.match_id;
@@ -925,11 +1095,47 @@ export class ScoreManager {
     await this.send(false);
   }
 
-  /** finished は入力の終了。API は、終えたゲームにだけ AI コメントを自動で書かせる */
+  /**
+   * finished は入力の終了。API は、終えたゲームにだけ AI コメントを自動で書かせる。
+   * ほかの所で変わった・消えたために保存できなければ SheetConflictError を投げる
+   */
   private async send(finished: boolean) {
-    this.applySaved(await saveGameSheet({ ...this.toSheetWrite(), finished }));
+    const { revision, ...sheet } = this.toSheetWrite();
+    let saved: GameSheetRead;
+    try {
+      saved = await saveGameSheet({ ...sheet, base_revision: revision, finished });
+    } catch (e) {
+      throw toConflict(e);
+    }
+    this.applySaved(saved);
     this.dirty = false;
     this.persist();
+  }
+
+  /** 終了の保存。手元で何も変えていなければ、ほかの所での変更を読み直してから終える(尋ねるまでもない) */
+  private async sendFinished() {
+    try {
+      await this.send(true);
+    } catch (e) {
+      if (!(e instanceof SheetConflictError) || e.kind !== "changed" || this.dirty) throw e;
+      await this.reloadLatest();
+      await this.send(true);
+    }
+  }
+
+  /** 矢をすべて外した、保存済みのゲームを消す。ほかの所で書き足されていれば、消さずに SheetConflictError */
+  private async deleteEmptied(gameId: number) {
+    try {
+      const latest = await this.readLatest();
+      if (this.sheet.revision !== null && latest.revision !== this.sheet.revision) {
+        throw new SheetConflictError("changed");
+      }
+    } catch (e) {
+      // もう消えている
+      if (e instanceof SheetConflictError && e.kind === "gone") return;
+      throw e;
+    }
+    await deleteGame(gameId);
   }
 
   /**
@@ -939,9 +1145,9 @@ export class ScoreManager {
   async finish(): Promise<number | null> {
     let gameId: number | null = null;
     if (this.isEmpty) {
-      if (this.sheet.id !== null) await deleteGame(this.sheet.id);
+      if (this.sheet.id !== null) await this.deleteEmptied(this.sheet.id);
     } else {
-      await this.send(true);
+      await this.sendFinished();
       gameId = this.sheet.id;
     }
     clearScoreSheetCache(this.sub);

@@ -544,6 +544,31 @@ def test_another_users_end_and_photo_are_forbidden(
     assert client.get(f"/api/v1/games/{others_end.round.game_id}/photos").status_code == 403
 
 
+def test_a_photo_for_an_end_in_the_trash_waits_and_one_for_a_deleted_end_is_gone(
+    client: TestClient, end
+) -> None:
+    def start_status() -> int:
+        return client.post(
+            f"/api/v1/ends/{end_id}/photo",
+            json={
+                "content_type": "image/jpeg",
+                "content_length": 1000,
+                "display_content_length": 10,
+            },
+        ).status_code
+
+    end_id = end.id
+    game_url = f"/api/v1/games/{end.round.game_id}"
+    assert client.delete(game_url).status_code == 204
+    assert start_status() == 404
+    # ゴミ箱から戻せば送れる
+    assert client.post(f"{game_url}/restore").status_code == 200
+    assert start_status() == 201
+    # エンドは戻せない
+    assert client.delete(f"/api/v1/ends/{end_id}").status_code == 204
+    assert start_status() == 410
+
+
 def test_unknown_ends_photos_and_games_are_not_found(client: TestClient) -> None:
     assert (
         client.post(
@@ -554,7 +579,7 @@ def test_unknown_ends_photos_and_games_are_not_found(client: TestClient) -> None
                 "display_content_length": 10,
             },
         ).status_code
-        == 404
+        == 410
     )
     assert client.post("/api/v1/photos/0/display", json={"content_length": 10}).status_code == 404
     assert save(client, 0, analysis("x")).status_code == 404

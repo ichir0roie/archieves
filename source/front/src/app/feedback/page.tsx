@@ -64,6 +64,8 @@ export default function Page() {
               value={body}
               maxLength={MAX_FEEDBACK_LENGTH}
               rows={5}
+              // 送っている間に書き足すと、送り終えたときにその分が消える
+              readOnly={sending}
               onChange={(e) => setBody(e.target.value)}
             />
           )}

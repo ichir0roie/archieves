@@ -1922,7 +1922,7 @@
           "games"
         ],
         "summary": "Save Game Sheet",
-        "description": "入力の画面が手元に溜めたゲームの記録を、一度に保存する。\n\nid の無いゲームは作り(同じ client_key のゲームがあればそれを上書きする)、\nあるゲームは送られた中身で丸ごと上書きする。",
+        "description": "入力の画面が手元に溜めたゲームの記録を、一度に保存する。\n\nid の無いゲームは作り(同じ client_key のゲームがあればそれを上書きする)、\nあるゲームは送られた中身で丸ごと上書きする。base_revision を読んだあとにほかの所で\n変わっていれば、上書きせずに 409 を返す。",
         "operationId": "save_game_sheet_api_v1_games_sheet_put",
         "requestBody": {
           "content": {
@@ -3279,7 +3279,7 @@
           "photos"
         ],
         "summary": "Start Photo Upload",
-        "description": "エンドの写真を受け付け、元の写真と表示の画像を送る先を返す。撮り直しなら前の写真と置き換える",
+        "description": "エンドの写真を受け付け、元の写真と表示の画像を送る先を返す。撮り直しなら前の写真と置き換える。\n\nゴミ箱のゲーム・ラウンドのエンドは 404、戻せないエンド(行が無い)は 410。端末は、404 の写真を\n戻されるまで残し、410 の写真を捨てる(source/front の lib/photo/photoUploader.ts)。",
         "operationId": "start_photo_upload_api_v1_ends__end_id__photo_post",
         "security": [
           {
@@ -6462,22 +6462,6 @@
         ],
         "summary": "List All Feedbacks",
         "operationId": "list_all_feedbacks_api_v1_admin_feedbacks_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AdminFeedbackRead"
-                  },
-                  "type": "array",
-                  "title": "Response List All Feedbacks Api V1 Admin Feedbacks Get"
-                }
-              }
-            }
-          }
-        },
         "security": [
           {
             "APIKeyHeader": []
@@ -6485,7 +6469,58 @@
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminFeedbackRead"
+                  },
+                  "title": "Response List All Feedbacks Api V1 Admin Feedbacks Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/feedbacks/{feedback_id}/reply": {
@@ -6630,22 +6665,6 @@
         ],
         "summary": "List Error Reports",
         "operationId": "list_error_reports_api_v1_admin_error_reports_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/AdminErrorReportRead"
-                  },
-                  "type": "array",
-                  "title": "Response List Error Reports Api V1 Admin Error Reports Get"
-                }
-              }
-            }
-          }
-        },
         "security": [
           {
             "APIKeyHeader": []
@@ -6653,7 +6672,58 @@
           {
             "HTTPBearer": []
           }
-        ]
+        ],
+        "parameters": [
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminErrorReportRead"
+                  },
+                  "title": "Response List Error Reports Api V1 Admin Error Reports Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/error-reports/{error_report_id}/resolve": {
@@ -10451,6 +10521,10 @@
               }
             ]
           },
+          "revision": {
+            "type": "string",
+            "title": "Revision"
+          },
           "rounds": {
             "items": {
               "$ref": "#/components/schemas/RoundSheetRead"
@@ -10480,6 +10554,7 @@
           "match_id",
           "comment",
           "ai_comment",
+          "revision",
           "rounds"
         ],
         "title": "GameSheetRead"
@@ -10671,6 +10746,18 @@
             "title": "Rounds",
             "default": []
           },
+          "base_revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Revision"
+          },
           "finished": {
             "type": "boolean",
             "title": "Finished",
@@ -10845,6 +10932,14 @@
           "points": {
             "type": "integer",
             "title": "Points"
+          },
+          "diaries": {
+            "type": "integer",
+            "title": "Diaries"
+          },
+          "sight_marks": {
+            "type": "integer",
+            "title": "Sight Marks"
           }
         },
         "type": "object",
@@ -10852,7 +10947,9 @@
           "games",
           "rounds",
           "ends",
-          "points"
+          "points",
+          "diaries",
+          "sight_marks"
         ],
         "title": "ImportResult"
       },

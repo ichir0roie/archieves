@@ -108,6 +108,7 @@ data class GameSheetRead(
     val comment: String? = null,
     @SerialName("ai_comment")
     val aiComment: AiCommentRead? = null,
+    val revision: String,
     val rounds: List<RoundSheetRead>,
 )
 

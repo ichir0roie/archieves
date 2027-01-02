@@ -11,6 +11,10 @@
 (game.rounds → round_.ends → end.points と各 comment)をたどり、ここでは SQL を出さない。
 """
 
+import hashlib
+import json
+from typing import Any
+
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
@@ -21,7 +25,7 @@ from app.crud import match as match_crud
 from app.crud import photo as photo_crud
 from app.db import End, Game, Point, Round, User
 from app.schemas.comment import AiCommentRead
-from app.schemas.game import GameFields, PointRead
+from app.schemas.game import GameFields, PointRead, RoundBase
 from app.schemas.game_sheet import (
     EndSheetRead,
     EndSheetWrite,
@@ -35,6 +39,10 @@ from app.schemas.game_sheet import (
 from app.services import photos as photo_service
 
 
+class GameChangedError(Exception):
+    """手元の記録を読んだあとに、ほかの所(別の端末・スコアの画面)でゲームが変わった。"""
+
+
 def _comment_body(comment: str | None) -> str | None:
     if comment is None:
         return None
@@ -43,6 +51,80 @@ def _comment_body(comment: str | None) -> str | None:
 
 
 _GAME_FIELDS = frozenset(GameFields.model_fields)
+
+
+def _content(sheet: GameSheetRead | GameSheetWrite, *, with_ids: bool) -> dict[str, Any]:
+    """上書きで失われうる記録の中身。
+
+    入力の画面が書かないもの(AI コメント)と、画面の操作なしに変わるもの(写真の送り終え・試合を
+    作った人が試合を消したときの match_id)は含めない。含めると、消えるものが無いのに保存を断る。
+    """
+
+    def row_id(row: Any) -> dict[str, Any]:
+        return {"id": row.id} if with_ids else {}
+
+    return {
+        **{field: getattr(sheet, field) for field in _GAME_FIELDS},
+        "comment": _comment_body(sheet.comment),
+        "rounds": [
+            {
+                **row_id(round_),
+                **{field: getattr(round_, field) for field in RoundBase.model_fields},
+                "comment": _comment_body(round_.comment),
+                "ends": [
+                    {
+                        **row_id(end),
+                        "number": end.number,
+                        "recorded_at": end.recorded_at,
+                        "comment": _comment_body(end.comment),
+                        "points": [
+                            {
+                                **row_id(point),
+                                "number": point.number,
+                                "score": point.score,
+                                "x": point.x,
+                                "y": point.y,
+                                "recorded_at": point.recorded_at,
+                                "shot_at": point.shot_at,
+                            }
+                            for point in end.points
+                        ],
+                    }
+                    for end in round_.ends
+                ],
+            }
+            for round_ in sheet.rounds
+        ],
+    }
+
+
+def _drop_nulls(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {key: _drop_nulls(item) for key, item in value.items() if item is not None}
+    if isinstance(value, list):
+        return [_drop_nulls(item) for item in value]
+    return value
+
+
+def _revision(sheet: GameSheetRead) -> str:
+    # null の欄は入れない。null を許す欄をあとから足しても、足す前に読んだ記録の値が変わらず、
+    # 入力の途中だった人の保存を断らずに済む
+    content = _drop_nulls(_content(sheet, with_ids=True))
+    body = json.dumps(content, default=str, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(body.encode()).hexdigest()[:32]
+
+
+def check_not_changed(current: GameSheetRead, sheet_in: GameSheetWrite) -> bool:
+    """上書きしてよいかを確かめる。ほかの所で変わっていれば GameChangedError。
+
+    送られた中身がもう書いてあれば False(書かずに今の記録を返せばよい)。保存の応答を失って
+    送り直したときは、前の保存で revision が進んでいるが、消えるものは無い。
+    """
+    if sheet_in.base_revision is None or sheet_in.base_revision == current.revision:
+        return True
+    if _content(current, with_ids=False) == _content(sheet_in, with_ids=False):
+        return False
+    raise GameChangedError
 
 
 def _find_or_create_game(s: Session, me: User, sheet_in: GameSheetWrite) -> Game:
@@ -188,7 +270,7 @@ def save_game_sheet(
 
 def read_game_sheet(game: Game) -> GameSheetRead:
     """get_game_sheet などで記録を読み込んだゲームを、応答の形にする。"""
-    return GameSheetRead(
+    sheet = GameSheetRead(
         id=game.id,
         client_key=game.client_key,
         user_id=game.user_id,
@@ -208,6 +290,7 @@ def read_game_sheet(game: Game) -> GameSheetRead:
         match_id=game.match_id,
         comment=game.comment.body if game.comment else None,
         ai_comment=AiCommentRead.model_validate(game.ai_comment) if game.ai_comment else None,
+        revision="",
         rounds=[
             RoundSheetRead(
                 id=round_.id,
@@ -233,6 +316,8 @@ def read_game_sheet(game: Game) -> GameSheetRead:
             for round_ in game.rounds
         ],
     )
+    sheet.revision = _revision(sheet)
+    return sheet
 
 
 def read_shared_game(game: Game) -> SharedGameRead:

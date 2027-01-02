@@ -169,7 +169,7 @@ export const settings: typeof ja = {
   },
   export: {
     title: t.export,
-    description: `Download your ${t.record.toLowerCase()}s as an SQLite file (.db). It describes its own tables and columns, so other apps and AI tools can read it. You can import it again above.`,
+    description: `Download your ${t.record.toLowerCase()}s (games, comments, diary, sight marks and practice goals) as an SQLite file (.db). Photos are not included. It describes its own tables and columns, so other apps and AI tools can read it. You can import it again above.`,
     submit: "Download (.db)",
     exporting: "Preparing...",
   },

@@ -9,6 +9,10 @@ MAX_ANNOUNCEMENT_LENGTH = 2000
 ANNOUNCEMENT_LIMIT = 10
 
 
+# 対応済みのエラーを残す日数。過ぎたものは、次に対応済みにしたときに消す
+RESOLVED_ERROR_REPORT_DAYS = 90
+
+
 class ErrorReportKind(StrEnum):
     """フロントが送るエラーの種類。"""
 

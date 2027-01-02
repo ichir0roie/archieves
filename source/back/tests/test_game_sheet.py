@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.scoring import X_SCORE
 from app.core.target_types import TARGET_TYPE_ERROR, TARGET_TYPE_IDS
 from app.crud import game as game_crud
-from app.db import Game, Point, Round
+from app.db import EndPhoto, Game, Point, Round
 
 SHEET_URL = "/api/v1/games/sheet"
 
@@ -499,8 +499,8 @@ def test_writing_a_sheet_does_not_query_per_round_end_or_point(
         updated = _save(client, sheet)
 
     assert len(updated["rounds"]) == 4
-    # 本人の行・書く前の記録・書いたあとの記録の 3 回だけ
-    assert len(selects) == 3, selects
+    # 本人の行・ゲームの行の鍵・書く前の記録・書いたあとの記録の 4 回だけ
+    assert len(selects) == 4, selects
 
 
 def test_the_sheet_is_ordered_by_number_then_id(
@@ -605,3 +605,100 @@ def test_changing_the_target_type_of_a_round_checks_the_new_one(client: TestClie
 
     assert rejected.status_code == 422
     assert changed["rounds"][0]["target_type"] == "40cm"
+
+
+def _as_write(read: dict, **fields) -> dict:
+    """読んだ記録を、入力の画面と同じ形で送り返す。"""
+    return {**read, "base_revision": read["revision"], **fields}
+
+
+def _saved_game(client: TestClient) -> dict:
+    return _save(client, _sheet([_round(1, [_end(1, [_point(1, 10), _point(2, 9)])])]))
+
+
+def _put(client: TestClient, sheet: dict):
+    return client.put(SHEET_URL, json=sheet)
+
+
+def test_a_sheet_read_before_another_change_does_not_overwrite_it(client: TestClient) -> None:
+    opened = _saved_game(client)
+    url = f"/api/v1/games/{opened['id']}"
+    assert client.put(f"{url}/comment", json={"body": "あとから書いた"}).status_code == 200
+    opened["rounds"][0]["ends"][0]["points"][0]["score"] = 8
+
+    response = _put(client, _as_write(opened))
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Game changed since it was read"
+    latest = client.get(f"{url}/sheet").json()
+    assert latest["comment"] == "あとから書いた"
+    assert latest["rounds"][0]["ends"][0]["points"][0]["score"] == 10
+    # 読み直した上で送れば書ける
+    assert _put(client, _as_write(opened, base_revision=latest["revision"])).status_code == 200
+
+
+def test_the_revision_follows_every_part_of_the_record(client: TestClient) -> None:
+    game = _saved_game(client)
+    [round_] = game["rounds"]
+    [end] = round_["ends"]
+    sheet_url = f"/api/v1/games/{game['id']}/sheet"
+    seen = [game["revision"]]
+    assert client.get(sheet_url).json()["revision"] == seen[0]
+
+    for method, url, body in [
+        ("PATCH", f"/api/v1/games/{game['id']}", {"place": "A射場"}),
+        ("PATCH", f"/api/v1/rounds/{round_['id']}", {"distance_m": 50}),
+        ("PUT", f"/api/v1/rounds/{round_['id']}/comment", {"body": "r"}),
+        ("PUT", f"/api/v1/ends/{end['id']}/comment", {"body": "e"}),
+        ("PATCH", f"/api/v1/points/{end['points'][0]['id']}", {"score": 1}),
+        ("DELETE", f"/api/v1/points/{end['points'][1]['id']}", None),
+        ("POST", f"/api/v1/rounds/{round_['id']}/ends", {"number": 2, "recorded_at": "2026-10-11"}),
+        ("DELETE", f"/api/v1/rounds/{round_['id']}", None),
+    ]:
+        assert client.request(method, url, json=body).status_code < 300, url
+        seen.append(client.get(sheet_url).json()["revision"])
+
+    assert len(set(seen)) == len(seen)
+
+
+def test_an_uploaded_photo_does_not_make_an_open_sheet_old(
+    client: TestClient, s: Session, current_user
+) -> None:
+    opened = _saved_game(client)
+    end_id = opened["rounds"][0]["ends"][0]["id"]
+    s.add(
+        EndPhoto(
+            end_id=end_id,
+            user_id=current_user.id,
+            status="uploading",
+            content_type="image/jpeg",
+            original_key=f"photos/{current_user.id}/{end_id}/a.jpg",
+        )
+    )
+    s.flush()
+
+    assert client.get(f"/api/v1/games/{opened['id']}/sheet").json()["rounds"][0]["ends"][0][
+        "has_photo"
+    ]
+    assert _put(client, _as_write(opened)).status_code == 200
+
+
+def test_resending_a_saved_sheet_after_losing_the_response_is_not_a_conflict(
+    client: TestClient,
+) -> None:
+    opened = _saved_game(client)
+    # 一本足して保存したが、応答を失った。手元の矢に id は付いていない
+    opened["rounds"][0]["ends"][0]["points"].append(_point(3, 7))
+    sheet = _as_write(opened, comment=" 風が強い ")
+    first = _save(client, sheet)
+
+    again = _save(client, sheet)
+
+    assert again == first
+
+
+def test_a_sheet_without_a_base_revision_is_not_checked(client: TestClient) -> None:
+    opened = _saved_game(client)
+    client.put(f"/api/v1/games/{opened['id']}/comment", json={"body": "x"})
+
+    assert _put(client, {**opened, "comment": None}).status_code == 200

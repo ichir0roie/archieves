@@ -39,3 +39,18 @@ test("a file that is not a SQLite backup is reported as an error", async ({ page
   await expect(alert).toContainText("Not a valid SQLite file");
   await expect(page.getByText("インポートが完了しました")).toHaveCount(0);
 });
+
+test("exported records come back with the diary and sight marks", async ({ page }) => {
+  const exported = await page.request.get("/api/v1/export/records.db");
+  expect(exported.ok()).toBeTruthy();
+  await page.getByLabel("エクスポート元").selectOption("archieves");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "records.db",
+    mimeType: "application/vnd.sqlite3",
+    buffer: await exported.body(),
+  });
+  await page.getByRole("button", { name: "インポート", exact: true }).click();
+
+  // 本人に取り込み直したので、日記と目盛りは重ねない
+  await expect(page.locator(".import-result")).toContainText("日記 0 件 / 目盛り 0 件");
+});

@@ -277,6 +277,7 @@ private val RESPONSES =
                 "place":null,"venue":"outdoor","weather":null,"wind_speed":null,"wind_direction":null,"match_id":null,
                 "comment":"風が強かった","added_later":{"a":1},
                 "ai_comment":{"game_id":3,"body":"前半のまとまりが良かった。","author":"AI","updated_at":"2026-12-27T12:00:00"},
+                "revision":"0123456789abcdef",
                 "rounds":[{"id":5,"number":1,"recorded_at":"2026-12-27T10:00:00","end_size":3,"round_size":2,
                     "distance_m":50,"target_type":"122cm","comment":null,"ends":[
                         {"id":6,"number":1,"recorded_at":"2026-12-27T10:00:00","comment":null,"has_photo":false,

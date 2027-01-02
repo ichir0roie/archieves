@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.crud import user as user_crud
-from app.db import Point
+from app.db import End, Point, Round
 from app.schemas.user import UserCreate
 from app.services.legacy_import import (
     LegacyImportError,
@@ -60,22 +60,18 @@ def test_imports_every_table(s: Session, user_id: int) -> None:
     assert (summary.games, summary.rounds, summary.ends, summary.points) == (1, 1, 1, 1)
 
 
-def test_unresolved_negative_scoring_ring_is_kept_as_is(
+def test_a_negative_scoring_ring_is_a_miss(
     s: Session, user_id: int
 ) -> None:
-    from app.db import Point
-
     shots = pd.DataFrame(
         [{"id": 1, "endId": 100, "index": 1, "scoringRing": -1, "x": 0.0, "y": 0.0}]
     )
     _import(s, user_id, shots=shots)
 
-    assert s.query(Point).one().score == -1
+    assert s.query(Point).one().score == 0
 
 
 def test_a_missing_round_size_becomes_null(s: Session, user_id: int) -> None:
-    from app.db import Round
-
     rounds = ROUNDS.assign(maxEndCount=[None])
     _import(s, user_id, rounds=rounds)
 
@@ -151,3 +147,31 @@ def test_converts_mytargets_coordinates_to_target_fractions(s: Session, user_id:
         (1.0, 1.0),
         (0.0, 0.75),
     ]
+
+
+def test_numbers_starting_at_zero_are_shifted_to_start_at_one(s: Session, user_id: int) -> None:
+    rounds = pd.concat([ROUNDS.assign(index=[0]), ROUNDS.assign(id=[11], index=[1])])
+    ends = pd.DataFrame(
+        [
+            {"id": 100, "roundId": 10, "index": 0},
+            {"id": 101, "roundId": 10, "index": 1},
+            # 1 始まりの親はそのまま
+            {"id": 102, "roundId": 11, "index": 1},
+        ]
+    )
+    shots = pd.DataFrame(
+        [
+            {"id": number, "endId": 100, "index": number, "scoringRing": 1, "x": 0.0, "y": 0.0}
+            for number in range(3)
+        ]
+    )
+    _import(s, user_id, rounds=rounds, ends=ends, shots=shots)
+
+    def numbers(model) -> list[int]:
+        return list(
+            s.scalars(select(model.number).where(model.user_id == user_id).order_by(model.id))
+        )
+
+    assert numbers(Round) == [1, 2]
+    assert numbers(End) == [1, 2, 1]
+    assert numbers(Point) == [1, 2, 3]
