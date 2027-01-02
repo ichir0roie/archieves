@@ -90,6 +90,9 @@ button.ghost:hover:not(:disabled) { background: var(--chip); border-color: trans
 /* 画面の主な操作(設定の「ゲーム開始」など)。指で押しやすい高さにする */
 button.large { padding: 0.85rem 1rem; font-size: 1.05rem; font-weight: 600; border-radius: 12px; }
 button.block { width: 100%; }
+/* 画面の主な操作が、別の画面へ行くリンクのとき。button.primary.large と同じ見た目にする */
+a.link-button { display: block; padding: 0.85rem 1rem; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-size: 1.05rem; font-weight: 600; text-align: center; }
+a.link-button:hover { text-decoration: none; filter: brightness(1.05); }
 button.icon { padding: 0.3rem; line-height: 0; border-radius: 999px; }
 
 .field { display: flex; flex-direction: column; gap: 0.25rem; }
@@ -236,10 +239,39 @@ main { flex: 1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior
 .hero h1 { font-size: 1.6rem; }
 
 /* ホームの「今日のメニュー」。行き先の一覧より先に目に入るよう、縁を強める */
-.TodayMenuLink { display: flex; flex-direction: column; gap: 0.2rem; color: var(--ink); border: 2px solid var(--accent); text-align: center; }
-.TodayMenuLink:hover { text-decoration: none; filter: brightness(1.03); }
-.TodayMenuLink .title { font-size: 1.1rem; font-weight: 700; }
+.TodayMenuStart { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; border: 2px solid var(--accent); text-align: center; }
+.TodayMenuStart:disabled { opacity: 1; }
+.TodayMenuStart .spinner { width: 1.25rem; height: 1.25rem; }
+.TodayMenuStart .title { font-size: 1.1rem; font-weight: 700; }
 .TodayMenu p, .AiConsent p, .AiPlan p, .TipPanel p { margin: 0; }
+
+/* 今日のメニュー(app/today-menu)。射つ前にスマホで読み返すので、目標を先に目に入れ、流れは順番で追えるようにする */
+.menu-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.1rem 0.75rem; padding: 0 0.2rem; }
+.menu-head h2 { margin: 0; }
+.menu-section { display: flex; flex-direction: column; gap: 0.6rem; line-height: 1.65; overflow-wrap: anywhere; }
+.menu-section h3 { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.menu-section ul { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.menu-section li::marker { color: var(--muted); }
+.menu-section.goal { border-color: color-mix(in srgb, var(--accent) 45%, var(--panel)); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); font-size: 1.05rem; font-weight: 600; }
+.menu-section.goal h3, .menu-section.goal li::marker { color: var(--accent); }
+.menu-flow { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.menu-flow li { position: relative; counter-increment: step; display: flex; flex-direction: column; padding: 0 0 0.9rem 2.3rem; }
+.menu-flow li:last-child { padding-bottom: 0; }
+.menu-flow li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 1.6rem; height: 1.6rem; border-radius: 999px; display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--accent-ink); font-size: 0.8rem; font-weight: 700; line-height: 1; }
+/* 番号どうしをつなぐ線 */
+.menu-flow li:not(:last-child)::after { content: ""; position: absolute; left: calc(0.8rem - 1px); top: 1.85rem; bottom: 0.25rem; width: 2px; background: var(--line); }
+.menu-flow-lead { font-weight: 600; }
+.menu-flow-detail { font-size: 0.9rem; color: var(--muted); }
+.menu-writing { display: flex; align-items: center; gap: 0.9rem; font-size: 0.9rem; }
+.menu-writing .spinner { flex: none; }
+.menu-empty { font-weight: 600; }
+.menu-rewrite { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
+.menu-rewrite button { min-height: 44px; }
+/* 押せる範囲を広げた分、上下の間隔が開きすぎないよう詰める */
+.TodayMenuHowTo { margin-top: -0.6rem; }
+.TodayMenuHowTo:not([open]) { margin-bottom: -0.6rem; }
+.TodayMenuHowTo > summary { padding: 0.6rem 0; cursor: pointer; }
 
 /* ホームの行き先のボタン。2 列に並べる */
 .HomeMenu { display: flex; flex-direction: column; gap: 0.75rem; }

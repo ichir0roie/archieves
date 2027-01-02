@@ -25,7 +25,7 @@ export const FINANCES_PATH = "/finances";
 /** 練習の目標の画面。メニューのほか、ホームの今週の目標からも開く */
 export const GOAL_PATH = "/goal";
 
-/** 今日のメニュー。ホームでは行き先の一覧の上に、一枚のボタンで出す */
+/** 今日のメニュー。ホームでは行き先の一覧に入れず、その上で書かせて中身も出す(components/HomeTodayMenu.tsx) */
 export const TODAY_MENU: Destination = { href: "/today-menu", label: "todayMenu" };
 
 /** ホームでは大きなボタンにし、ほかの行き先と分けて出す */

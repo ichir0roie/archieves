@@ -99,7 +99,7 @@ const MAX_OUTWARD_ANGLE = 60;
  * 長さは 80cm の的でのもの(大きい的では的の直径の比で縮める)
  */
 const MAX_SHAFT_LENGTH = 1.3;
-const SHAFT_TOLERANCE = 0.012;
+const SHAFT_TOLERANCE = 0.011;
 /** 線分を軸の縁とみなす、軸の向きとの角の上限(度)。3〜8 度で結果はほとんど変わらない */
 const SHAFT_ALIGN_DEGREES = 5;
 /**

@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSignedIn } from "@/components/AuthGate";
+import HomeTodayMenu from "@/components/HomeTodayMenu";
 import PracticeGoalCard from "@/components/PracticeGoalCard";
 import { useCachedAppUser } from "@/hooks/useCachedAppUser";
 import { useLoad } from "@/hooks/useLoad";
@@ -97,7 +98,7 @@ function SignedOutHome() {
 /**
  * ログインしている人のホーム。開いただけで API を叩かないよう、行き先のボタンだけを並べ、名前はキャッシュから出す。
  * 例外は、管理者(未回答の意見・未対応のエラー・所属の申請の件数を読んで、管理者の行き先のボタンに出す)と、
- * 練習の目標を決めた人(今週の本数を読む)
+ * 練習の目標を決めた人(今週の本数を読む)、この端末で今日のメニューを書かせた・見た人(今日の分を読む)
  */
 function SignedInHome() {
   const T = useT();
@@ -133,13 +134,7 @@ function SignedInHome() {
     <div className="page">
       <Hero subtitle={currentUser ? T.home.welcome(currentUser.name) : T.home.tagline} />
 
-      <Link
-        href={TODAY_MENU.href}
-        className="TodayMenuLink panel"
-      >
-        <span className="title">{T.nav[TODAY_MENU.label]}</span>
-        <span className="muted small">{T.todayMenu.lead}</span>
-      </Link>
+      <HomeTodayMenu />
 
       {goal && <PracticeGoalCard goal={goal} />}
 

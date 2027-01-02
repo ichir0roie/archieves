@@ -10,10 +10,20 @@ import {
   vanishingPoint,
   type DetectedArrow,
 } from "@/lib/photo/vision/arrows";
+import {
+  handlesOf,
+  isUsableShape,
+  middleOf,
+  moveMiddle,
+  shapeFromPoints,
+  shapeHomography,
+  stretchShape,
+  type AlignmentShape,
+} from "@/lib/photo/alignment";
 import { decodeScale, readJpegInfo } from "@/lib/photo/vision/decode";
 import { rgbToHsv, type RgbImage } from "@/lib/photo/vision/image";
 import { project } from "@/lib/photo/vision/matrix";
-import { alignmentPointsOf, ringMasks } from "@/lib/photo/vision/target";
+import { alignmentPointsOf, findTarget, ringMasks } from "@/lib/photo/vision/target";
 import { CANVAS, homography, loadSample, toPhoto, trueAlignment } from "./photoSamples";
 
 // 写真の処理(src/lib/photo/vision。ブラウザで回す)を、描いた写真(e2e/photoSamples.ts)で、
@@ -159,6 +169,48 @@ test("a target on a blue background is rectified from the red ring", async () =>
   expect(nearest(estimates, 0.5, 0.5)).toBeLessThan(0.03);
 });
 
+/** 日陰で青くかぶった写真にする。色の薄い所(白い紙・黒い帯)だけが、決まった色の幅では青に入る色になる */
+function inShade(image: RgbImage): RgbImage {
+  const data = new Uint8Array(image.data);
+  for (let i = 0; i < data.length; i += 3) {
+    const high = Math.max(data[i], data[i + 1], data[i + 2]);
+    const low = Math.min(data[i], data[i + 1], data[i + 2]);
+    if (high - low > 40) continue;
+    data[i] = Math.round(18 + high * 0.42);
+    data[i + 1] = Math.round(35 + high * 0.53);
+    data[i + 2] = Math.round(60 + high * 0.74);
+  }
+  return { ...image, data };
+}
+
+/** 矢が集まって破れた的にする。金の左下を破れた紙の白で抜き、右上だけを残す */
+function withTornGold(image: RgbImage): RgbImage {
+  const data = new Uint8Array(image.data);
+  for (let y = 0.38; y <= 0.62; y += 0.0005) {
+    for (let x = 0.38; x <= 0.62; x += 0.0005) {
+      if (Math.hypot(x - 0.5, y - 0.5) > 0.102 || x - y > 0.03) continue;
+      const [px, py] = toPhoto(x, y).map(Math.round);
+      data.set([245, 245, 245], (py * image.width + px) * 3);
+    }
+  }
+  return { ...image, data };
+}
+
+for (const [name, change] of [
+  ["with a torn gold", withTornGold],
+  ["with a torn gold in the shade", (image: RgbImage) => inShade(withTornGold(image))],
+] as const) {
+  test(`a target ${name} is rectified in place`, async () => {
+    const image = change(await loadSample("no-arrows"));
+    const fit = findTarget(image);
+    expect(fit).not.toBeNull();
+    const points = alignmentPointsOf(fit!.homography, image.width, image.height)!;
+    trueAlignment().forEach(([x, y], i) => {
+      expect(Math.hypot((points[i][0] - x) * CANVAS.width, (points[i][1] - y) * CANVAS.height)).toBeLessThan(12);
+    });
+  });
+}
+
 test("a photo without a target or with gold on a red field is not rectified", async () => {
   expect(analyze(await loadSample("no-target")).rectified).toBe(false);
   expect(analyze(await loadSample("gold-on-red")).rectified).toBe(false);
@@ -261,6 +313,73 @@ test("the alignment points follow the automatic rectification", async () => {
   trueAlignment().forEach(([x, y], i) => {
     expect(Math.hypot(points![i][0] - x, points![i][1] - y)).toBeLessThan(0.01);
   });
+});
+
+/** 点 p から、a と b を通る直線までの距離 */
+function distanceToLine([px, py]: number[], [ax, ay]: number[], [bx, by]: number[]): number {
+  return Math.abs((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / Math.hypot(bx - ax, by - ay);
+}
+
+test("the handles of the alignment by hand stay on the crosshair", async () => {
+  // 斜めから撮った写真(楕円の中心と印刷の中心がずれる)
+  const start = shapeFromPoints(trueAlignment(), CANVAS.width, CANVAS.height)!;
+  const moves: Array<[string, (shape: AlignmentShape) => AlignmentShape]> = [
+    ["start", (shape) => shape],
+    ...[0, 1, 2, 3].flatMap((index) =>
+      [
+        [24, -18],
+        [-30, 40],
+        // 中心の向こうまで引いても崩れない
+        [900, 900],
+        [-900, -900],
+      ].map(([dx, dy]): [string, (shape: AlignmentShape) => AlignmentShape] => [
+        `handle ${index} by ${dx},${dy}`,
+        (shape) => stretchShape(shape, index, [dx, dy]),
+      ]),
+    ),
+    ["middle", (shape) => moveMiddle(shape, [middleOf(shape)[0] + 20, middleOf(shape)[1] - 15])],
+  ];
+  for (const [name, move] of moves) {
+    const shape = move(start);
+    const middle = middleOf(shape);
+    const handles = handlesOf(shape)!;
+    const h = shapeHomography(shape)!;
+    expect(isUsableShape(shape), name).toBe(true);
+    // 十字線の端にあり、中心を通る直線に乗る
+    [
+      [0.5, 0],
+      [1, 0.5],
+      [0.5, 1],
+      [0, 0.5],
+    ].forEach(([x, y], i) => {
+      const [ex, ey] = project(h, x, y);
+      expect(Math.hypot(handles[i][0] - ex, handles[i][1] - ey), name).toBeLessThan(0.01);
+    });
+    expect(distanceToLine(middle, handles[0], handles[2]), name).toBeLessThan(0.01);
+    expect(distanceToLine(middle, handles[1], handles[3]), name).toBeLessThan(0.01);
+    if (name.startsWith("handle")) {
+      expect(Math.hypot(middle[0] - middleOf(start)[0], middle[1] - middleOf(start)[1]), name).toBeLessThan(0.01);
+    }
+  }
+});
+
+test("a handle of the alignment by hand follows the finger along the crosshair", async () => {
+  const start = shapeFromPoints(trueAlignment(), CANVAS.width, CANVAS.height)!;
+  const before = handlesOf(start)!;
+  const expectAt = (actual: number[], [x, y]: number[]) =>
+    expect(Math.hypot(actual[0] - x, actual[1] - y)).toBeLessThan(0.01);
+
+  // 上は縦にだけ動き、ほかの点は残る
+  const raised = handlesOf(stretchShape(start, 0, [12, -20]))!;
+  expectAt(raised[0], [before[0][0], before[0][1] - 20]);
+  [1, 2, 3].forEach((i) => expectAt(raised[i], before[i]));
+
+  // 右は指に付いて動き、左は中心からの長さを保って回る。上・下は残る
+  const tilted = handlesOf(stretchShape(start, 1, [15, 25]))!;
+  expectAt(tilted[1], [before[1][0] + 15, before[1][1] + 25]);
+  [0, 2].forEach((i) => expectAt(tilted[i], before[i]));
+  const [mx, my] = middleOf(start);
+  expect(Math.hypot(tilted[3][0] - mx, tilted[3][1] - my)).toBeCloseTo(Math.hypot(before[3][0] - mx, before[3][1] - my), 2);
 });
 
 test("points aligned by hand rectify a photo whose target is not found", async () => {

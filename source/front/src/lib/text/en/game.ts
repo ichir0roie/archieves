@@ -154,7 +154,7 @@ export const game: typeof ja = {
       alignTitle: "Align the target",
       alignSteps: [
         "Drag anywhere off the points to bring the crossing of the crosshair onto the center of the target",
-        "Move the top, right, bottom and left points onto the outermost line of the target (outside the white). Only the side you move stretches and the center stays put. This also lines up the red and gold rings on a photo taken at an angle",
+        "Move the top, right, bottom and left points onto the outermost line of the target (outside the white). Only the side you move stretches and the center stays put. Moving the left or right point up or down tilts the horizontal line. This also lines up the red and gold rings on a photo taken at an angle",
         "If the center is off, drag the center circle alone back onto it",
       ],
       alignHandles: ["Top", "Right", "Bottom", "Left"],
