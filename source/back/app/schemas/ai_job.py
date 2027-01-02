@@ -8,9 +8,9 @@ from app.schemas.base import ResponseModel
 
 
 class AiCommentStateRead(ResponseModel):
-    """画面から頼んだ AI コメントの進み具合。"""
+    """AI コメントの進み具合。"""
 
-    # いちばん新しい仕事。頼んだことが無ければ null
+    # いちばん新しい仕事。書かせたことが無ければ null
     status: AiJobStatus | None
     # 画面から頼める(書き直しを含む)。同意していない人・使える分や一日の上限に達した人・
     # 本人が別の AI に書かせたゲームでは false

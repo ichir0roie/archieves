@@ -1,6 +1,7 @@
-"""本人が画面から頼んだゲームに、AI コメントを書かせる。worker との受け渡しは ai_jobs.py。
+"""終えたゲームと、本人が画面から頼んだゲームに、AI コメントを書かせる。
 
-こちらから勝手には書かない。無料で開けてある人だけ自動で書くと、有料にした人の方が使いにくくなる。
+自動で書く条件は、無料の人と有料の人で分けない。分けると、有料にした人の方が使いにくくなる。
+worker との受け渡しは ai_jobs.py。
 どの関数もコミットは呼ぶ側がする。
 """
 
@@ -29,7 +30,7 @@ from app.services.ai_comment_material import build_material
 
 @dataclass(frozen=True)
 class AiCommentState:
-    """ゲームの画面に出す、頼んだ AI コメントの進み具合。"""
+    """ゲームの画面に出す、AI コメントの進み具合。"""
 
     status: AiJobStatus | None
     can_request: bool
@@ -76,8 +77,26 @@ def read_state(s: Session, user: User, game: Game, now: datetime) -> AiCommentSt
     )
 
 
+def enqueue_on_finish(s: Session, user: User, game: Game, now: datetime) -> None:
+    """ゲームを終えて保存したときに、仕事を積む。書かなくてよいときは何もしない。
+
+    game は記録を丸ごと読み込んだもの。自動で書くのは、ゲームごとに一度だけ。
+    点を直して保存し直すたびに書くと、知らないうちに今月の回数が減る。消したコメントも書き直さない。
+    書き直しは本人が画面から頼む。
+    """
+    if game.ai_comment is not None:
+        return
+    latest = ai_job_crud.get_latest_ai_job(s, game.id)
+    if latest is not None and latest.status != AiJobStatus.FAILED:
+        return
+    # 本人の月額が上がる一回は、額を見て頼んでもらう
+    if read_allowance(s, user, now).raises_to_usd is not None:
+        return
+    request_comment(s, user, game, now)
+
+
 def request_comment(s: Session, user: User, game: Game, now: datetime) -> bool:
-    """本人が画面から頼む(書き直しを含む)。今は頼めなければ False。"""
+    """AI コメントを頼む(書き直しを含む)。今は頼めなければ False。"""
     state = read_state(s, user, game, now)
     if not state.can_request or state.funding is None:
         return False

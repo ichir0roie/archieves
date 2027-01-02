@@ -8,7 +8,7 @@ export function isWritingAiComment(state: AiCommentStateRead | null): boolean {
 }
 
 /**
- * 画面から頼んだ AI コメントの進み具合。書いている間は読み直しを続け、書き終わったら onWritten を呼ぶ。
+ * AI コメントの進み具合。書いている間は読み直しを続け、書き終わったら onWritten を呼ぶ。
  * 読めなくても画面は使えるので、エラーは出さずに次の回に任せる。
  * reloadKey を変えると、すぐに読み直す(画面に戻ったとき)。
  */

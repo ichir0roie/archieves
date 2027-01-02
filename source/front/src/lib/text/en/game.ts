@@ -153,9 +153,9 @@ export const game: typeof ja = {
       fillEstimates: "Enter estimated arrows",
       alignTitle: "Align the target",
       alignSteps: [
-        "Drag anywhere off the points to bring the crossing of the crosshair onto the center of the target",
-        "Move the top, right, bottom and left points onto the outermost line of the target (outside the white). Only the side you move stretches and the center stays put. Moving the left or right point up or down tilts the horizontal line. This also lines up the red and gold rings on a photo taken at an angle",
-        "If the center is off, drag the center circle alone back onto it",
+        "Drag anywhere off the points to lay the whole guide over the target",
+        "Put the top, right, bottom and left points one by one on the outermost line of the target (outside the white). Only the point you move moves; the other three stay where they are",
+        "If the crossing of the crosshair is off the center of the target, slide the points along the line until it fits. This also lines up the red and gold rings on a photo taken at an angle",
       ],
       alignHandles: ["Top", "Right", "Bottom", "Left"],
       alignSave: "Save and realign",

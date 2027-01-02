@@ -501,7 +501,7 @@ body:has(.score-entry) { background: var(--panel); }
 .photo-alignment-overlay { position: absolute; inset: 0; pointer-events: none; }
 .photo-alignment-overlay .alignment-ring { fill: none; stroke: #39ff14; stroke-width: 2; }
 .photo-alignment-overlay .alignment-crosshair { fill: none; stroke: #39ff14; stroke-width: 1; }
-.photo-alignment-overlay .alignment-center-handle { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 4 3; }
+.photo-alignment-overlay .alignment-center-mark { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 4 3; }
 .photo-alignment-overlay .alignment-handle { fill: rgb(57 255 20 / 0.25); stroke: #fff; stroke-width: 2; }
 .photo-alignment-overlay .alignment-handle-label { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: #000; stroke-width: 3px; }
 /* 動かしている点の拡大。中央の十字が点の位置 */

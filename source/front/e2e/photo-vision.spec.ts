@@ -11,14 +11,12 @@ import {
   type DetectedArrow,
 } from "@/lib/photo/vision/arrows";
 import {
-  handlesOf,
-  isUsableShape,
-  middleOf,
-  moveMiddle,
-  shapeFromPoints,
-  shapeHomography,
-  stretchShape,
-  type AlignmentShape,
+  applyHomography,
+  handlesFromPoints,
+  handlesHomography,
+  handlesToPoints,
+  moveHandles,
+  type Point,
 } from "@/lib/photo/alignment";
 import { decodeScale, readJpegInfo } from "@/lib/photo/vision/decode";
 import { rgbToHsv, type RgbImage } from "@/lib/photo/vision/image";
@@ -320,66 +318,50 @@ function distanceToLine([px, py]: number[], [ax, ay]: number[], [bx, by]: number
   return Math.abs((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / Math.hypot(bx - ax, by - ay);
 }
 
-test("the handles of the alignment by hand stay on the crosshair", async () => {
-  // 斜めから撮った写真(楕円の中心と印刷の中心がずれる)
-  const start = shapeFromPoints(trueAlignment(), CANVAS.width, CANVAS.height)!;
-  const moves: Array<[string, (shape: AlignmentShape) => AlignmentShape]> = [
-    ["start", (shape) => shape],
-    ...[0, 1, 2, 3].flatMap((index) =>
-      [
-        [24, -18],
-        [-30, 40],
-        // 中心の向こうまで引いても崩れない
-        [900, 900],
-        [-900, -900],
-      ].map(([dx, dy]): [string, (shape: AlignmentShape) => AlignmentShape] => [
-        `handle ${index} by ${dx},${dy}`,
-        (shape) => stretchShape(shape, index, [dx, dy]),
-      ]),
-    ),
-    ["middle", (shape) => moveMiddle(shape, [middleOf(shape)[0] + 20, middleOf(shape)[1] - 15])],
-  ];
-  for (const [name, move] of moves) {
-    const shape = move(start);
-    const middle = middleOf(shape);
-    const handles = handlesOf(shape)!;
-    const h = shapeHomography(shape)!;
-    expect(isUsableShape(shape), name).toBe(true);
-    // 十字線の端にあり、中心を通る直線に乗る
-    [
-      [0.5, 0],
-      [1, 0.5],
-      [0.5, 1],
-      [0, 0.5],
-    ].forEach(([x, y], i) => {
-      const [ex, ey] = project(h, x, y);
-      expect(Math.hypot(handles[i][0] - ex, handles[i][1] - ey), name).toBeLessThan(0.01);
+/** 斜めから撮った写真の、合っている 4 点(的の縁の上。写真の px) */
+function trueHandles(): Point[] {
+  return handlesFromPoints(trueAlignment(), CANVAS.width, CANVAS.height)!;
+}
+
+test("moving one handle of the alignment by hand leaves the other three where they are", async () => {
+  const start = trueHandles();
+  for (const index of [0, 1, 2, 3]) {
+    const moved = moveHandles(start, index, [24, -18]);
+
+    moved.forEach(([x, y], i) => {
+      expect([x, y]).toEqual(i === index ? [start[i][0] + 24, start[i][1] - 18] : start[i]);
     });
-    expect(distanceToLine(middle, handles[0], handles[2]), name).toBeLessThan(0.01);
-    expect(distanceToLine(middle, handles[1], handles[3]), name).toBeLessThan(0.01);
-    if (name.startsWith("handle")) {
-      expect(Math.hypot(middle[0] - middleOf(start)[0], middle[1] - middleOf(start)[1]), name).toBeLessThan(0.01);
-    }
+    // 輪と十字線は、動かした点も残った点も通る
+    const h = handlesHomography(moved)!;
+    const middle = applyHomography(h, [0.5, 0.5]);
+    expect(distanceToLine(middle, moved[0], moved[2])).toBeLessThan(0.01);
+    expect(distanceToLine(middle, moved[1], moved[3])).toBeLessThan(0.01);
+    // 保存して開き直しても、同じ所から始まる
+    const points = handlesToPoints(moved, CANVAS.width, CANVAS.height)!;
+    handlesFromPoints(points, CANVAS.width, CANVAS.height)!.forEach(([x, y], i) => {
+      expect(Math.hypot(x - moved[i][0], y - moved[i][1])).toBeLessThan(0.01);
+    });
   }
 });
 
-test("a handle of the alignment by hand follows the finger along the crosshair", async () => {
-  const start = shapeFromPoints(trueAlignment(), CANVAS.width, CANVAS.height)!;
-  const before = handlesOf(start)!;
-  const expectAt = (actual: number[], [x, y]: number[]) =>
-    expect(Math.hypot(actual[0] - x, actual[1] - y)).toBeLessThan(0.01);
+test("handles of the alignment by hand can be moved all together", async () => {
+  const start = trueHandles();
 
-  // 上は縦にだけ動き、ほかの点は残る
-  const raised = handlesOf(stretchShape(start, 0, [12, -20]))!;
-  expectAt(raised[0], [before[0][0], before[0][1] - 20]);
-  [1, 2, 3].forEach((i) => expectAt(raised[i], before[i]));
+  expect(moveHandles(start, null, [5, -7])).toEqual(start.map(([x, y]) => [x + 5, y - 7]));
+});
 
-  // 右は指に付いて動き、左は中心からの長さを保って回る。上・下は残る
-  const tilted = handlesOf(stretchShape(start, 1, [15, 25]))!;
-  expectAt(tilted[1], [before[1][0] + 15, before[1][1] + 25]);
-  [0, 2].forEach((i) => expectAt(tilted[i], before[i]));
-  const [mx, my] = middleOf(start);
-  expect(Math.hypot(tilted[3][0] - mx, tilted[3][1] - my)).toBeCloseTo(Math.hypot(before[3][0] - mx, before[3][1] - my), 2);
+test("handles out of order or too skewed to hold the target cannot be saved", async () => {
+  const start = trueHandles();
+  const [top, right, bottom, left] = start;
+  const save = (handles: Point[]) => handlesToPoints(handles, CANVAS.width, CANVAS.height);
+
+  expect(save(start)).not.toBeNull();
+  // 上の点を、下の点の向こうまで引いた
+  expect(save([[bottom[0], bottom[1] + 50], right, bottom, left])).toBeNull();
+  // 凸な四角のままでも、上の点が左右を結ぶ線のすぐそばだと、縁の輪が双曲線に崩れる
+  const between: Point = [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2];
+  const nearLine: Point = [between[0] + (top[0] - between[0]) * 0.02, between[1] + (top[1] - between[1]) * 0.02];
+  expect(save([nearLine, right, bottom, left])).toBeNull();
 });
 
 test("points aligned by hand rectify a photo whose target is not found", async () => {

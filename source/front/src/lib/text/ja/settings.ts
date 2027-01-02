@@ -37,7 +37,7 @@ export const settings = {
   },
   ai: {
     title: "AI の利用",
-    description: `${t.game}への「AIコメント」と、ホームの「今日のメニュー」を AI に書いてもらえます。`,
+    description: `${t.game}を終えると「AIコメント」を自動で、ホームのボタンを押すと「今日のメニュー」を、AI が書きます。`,
     sent: `書いてもらうために、${t.game}の${t.record}(点数・矢の位置・場所・天気など)、${t.comment}、${t.diary}、練習の目標を、AI の Claude を提供する Anthropic, PBC(米国)に送ります。名前とメールアドレスは送りません。ただし、${t.comment}や${t.diary}に書いたことは、そのまま送られます。`,
     consented: "送ることに同意しています。取り消すと、これからは送らず、AI も書きません。",
     complimentary: "無料で、回数を気にせず使えます。",
@@ -76,7 +76,7 @@ export const settings = {
       terms: {
         user: ({ lowest, freeUses, commentsPerDay, menusPerDay }: PlanTerms) => [
           `回数には、無料の ${freeUses} 回も入ります。使わない月も ${lowest} かかります。`,
-          `月額が上がる前に、頼むボタンのそばで知らせます。次の月は ${lowest} に戻ります。`,
+          `月額が上がる 1 回は自動では書かず、頼むボタンのそばで額を知らせます。次の月は ${lowest} に戻ります。`,
           "上限の回数に届いたら、次の月まで止まります。上限はいつでも変えられます。",
           `1 日に使えるのは、AIコメント ${commentsPerDay} 回・今日のメニュー ${menusPerDay} 回までです。`,
           "月は日本時間の 1 日から末日までです。途中で申し込んでも、月額は変わりません。",
