@@ -76,7 +76,7 @@ JSON は TypeScript の側から書き出す。書き出し直して差分が出
 
 ### 手元で回すとき
 
-- JDK は Android Studio に入っているもの(21)を `JAVA_HOME` で指す。Android Gradle Plugin 9.5 は JDK 17 以上・Gradle 9.6 以上を求め、API 37 まで対応する
+- JDK は、手元が Android Studio に入っているもの(25)、CI が 21。どちらでも通ることを確かめた。Android Gradle Plugin 9.5 は JDK 17 以上・Gradle 9.6 以上を求め、API 37 まで対応する
 - SDK とエミュレータ(API 36.1)は入っている。Android Studio は Rabbit 2(2026.2.2)以上が要る。環境の作り方と実機へ入れるコマンドは `.claude/docs/android.md`
 - エミュレータのテストは、手元でも CI と同じ API 30 で回す。新しい OS は手元の API 36.1 のエミュレータで見る
 - Gradle とエミュレータは、Web の E2E と同じく `systemd-run` でメモリの上限を付け、E2E・ビルドと並べて回さない

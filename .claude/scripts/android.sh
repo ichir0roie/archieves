@@ -15,7 +15,7 @@ fi
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 
 if [ ! -x "${JAVA_HOME:-}/bin/java" ]; then
-  echo "android.sh: JDK が無い。JAVA_HOME で JDK 21 を指す" >&2
+  echo "android.sh: JDK が無い。JAVA_HOME で JDK 21 以上を指す" >&2
   exit 1
 fi
 if [ ! -d "$ANDROID_HOME" ]; then
