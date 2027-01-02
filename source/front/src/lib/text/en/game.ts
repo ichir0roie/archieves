@@ -124,6 +124,34 @@ export const game: typeof ja = {
     endCaption: t.end,
     finish: "Finish",
     finishing: "Saving scores…",
+    conflict: {
+      changed: {
+        title: "This game was changed elsewhere",
+        message: "It was changed on the score screen or another device after you started entering. Nothing has been saved yet. Choose what to do with the scores on this screen.",
+      },
+      gone: {
+        title: "This game was deleted",
+        message: "It was deleted on the score screen or another device after you started entering. Nothing has been saved yet. Choose what to do with the scores on this screen.",
+      },
+      choices: {
+        overwrite: {
+          label: "Overwrite with this screen",
+          hint: "Anything added or edited elsewhere (comments, ends, photos and so on) will be lost.",
+        },
+        saveAsNew: {
+          label: "Save as a separate game",
+          hint: "The original game is not changed. Photos already saved stay with the original game.",
+        },
+        reload: {
+          label: "Discard my changes and reload",
+          hint: "Continue entering from the latest version.",
+        },
+        discard: {
+          label: "Discard this entry",
+          hint: "You can restore the deleted game from the trash in the score list.",
+        },
+      },
+    },
     aimSettings: "Input settings",
     gameSettings: "Game setup",
     gameSettingsHint: "Changes apply to every round of this game. The numbers of arrows, ends and rounds cannot be lower than what is already recorded. Changing the target face does not rescore arrows already recorded.",

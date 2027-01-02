@@ -92,6 +92,11 @@ cd source/front && npm run types
   - 承認・却下・管理する人の任命・外すのは、その組織を管理する人と管理者(`/organizations/{id}/members`・`requests`)。管理する人のいない組織(この仕組みより前からある組織など)は、管理者が承認して任命する
 - 利用者の行がまだ無いログインは、`get_me`・`get_reader` で 404(`Current user not registered`。`app/core/errors.py` の `CURRENT_USER_NOT_REGISTERED`)になる。他人の行が無いときの `User not found` と分け、フロントはこれを受けると登録の画面へ送る。先に `/users/me/ensure` で作る
 - トークン(`/access-tokens`): 発行・一覧・失効は画面からログインした本人だけ。平文は発行の応答にだけ載せ、db には sha256 と見分け用の頭だけを置く。期限は 1〜365 日(既定 90)、一人 10 本まで(越えたら 409)。失効は行ごと消す
+- ゲームの記録の丸ごとの保存(`PUT /games/sheet`): 入力の画面は、読んだときの `GameSheetRead.revision` を `base_revision` に付けて送る。そのあとにほかの画面・端末で中身が変わっていれば、上書きせずに 409(`app/services/game_sheet.py` の `check_not_changed`)。`base_revision` が無ければ確かめない(前のバージョンの画面)
+  - `revision` は記録の中身から計算し、列は持たない。入力の画面が書かないもの(AI コメント)・操作なしに変わるもの(写真の送り終え・`match_id`)は含めない。上書きで失われるものを足したら `_content` にも足す
+  - 送られた中身がもう書いてあれば、書かずに 200 を返す(応答を失って送り直したとき)
+- 写真の受け付け(`POST /ends/{end_id}/photo`): エンドがゴミ箱の中(ゲーム・ラウンドごと)なら 404、行ごと無ければ 410。画面は 404 の写真を端末で待たせ、410 の写真を捨てる
+- エラーの集積(`error_reports`): 対応済みにして `RESOLVED_ERROR_REPORT_DAYS`(90 日)を過ぎたものは、次に何かを対応済みにしたときに行ごと消す
 - AI コメント(`game_ai_comments`): Claude Code などが本人のトークンで、ゲームに一つ書く指摘・改善点(書き直すと上書き)。読むのは `GameSheetRead.ai_comment`、消すのは本人の画面から(`DELETE /games/{game_id}/ai-comment`)。スコアの公開ページには載せない。Claude Code は `GET /games/sheets`(`recorded_on` でその日、`until`・`limit` で直近 N 件の記録を丸ごと)を読んで書く。画面では読む・消すだけにする
 - AI コメントを API に書かせる: AI の利用ができる人(下の「AI の利用」)がゲームを終える(`PUT /games/sheet` の `finished`)か、画面から頼む(`POST /games/{game_id}/ai-comment/request`)と、`ai_jobs` に仕事を積む(`app/services/ai_comments.py`)。VPC の外の Lambda(`app/ai_worker.py`)が 1 分ごとに `/worker/ai-jobs/claim` で受け取り、Claude に書かせて `/worker/ai-jobs/{id}/result` で返す。画面は `GET /games/{game_id}/ai-comment/state` で進み具合を読む
   - 自動で書くのは、ゲームごとに一度だけ(失敗したら、次に終えたときにもう一度)。点を直して保存し直しても、本人がコメントを消しても、自動では書き直さず、画面から頼んでもらう。本人の月額が上がる一回(`raises_to_usd`)も自動では書かない

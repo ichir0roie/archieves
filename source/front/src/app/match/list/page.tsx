@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import BackButton from "@/components/BackButton";
+import LoadMoreButton from "@/components/LoadMoreButton";
 import MatchQrScanner from "@/components/MatchQrScanner";
 import PageHeader from "@/components/PageHeader";
-import { useLoad } from "@/hooks/useLoad";
 import { useOnResume } from "@/hooks/useOnResume";
+import { usePagedList } from "@/hooks/usePagedList";
 import { listMyMatches, type MatchRead } from "@/lib/api";
 import { MATCH_NEW_PATH } from "@/lib/destinations";
 import { formatDateTime } from "@/lib/formatDateTime";
@@ -59,7 +60,7 @@ export default function Page() {
   // 上げると読み直す(画面に戻ったとき)。ほかの人の記録でゲームの数が増えていく
   const [reloadKey, setReloadKey] = useState(0);
   useOnResume(() => setReloadKey((key) => key + 1));
-  const { data, loading, error } = useLoad(listMyMatches, [reloadKey]);
+  const { items: matches, loading, error, hasMore, loadMore } = usePagedList(listMyMatches, { reloadKey });
   const [scanning, setScanning] = useState(false);
   const [codeText, setCodeText] = useState("");
   const code = parseMatchId(codeText);
@@ -116,11 +117,11 @@ export default function Page() {
         />
       )}
       {error && <ApiErrorAlert error={error} />}
-      {loading && !data && <p className="status empty">{T.loading}</p>}
-      {data && data.length === 0 && <p className="MatchListEmpty status empty">{T.match.list.empty}</p>}
-      {data && data.length > 0 && (
+      {loading && !matches && <p className="status empty">{T.loading}</p>}
+      {matches && matches.length === 0 && <p className="MatchListEmpty status empty">{T.match.list.empty}</p>}
+      {matches && matches.length > 0 && (
         <div className="MatchList stack">
-          {data.map((match) => (
+          {matches.map((match) => (
             <MatchCard
               key={match.id}
               match={match}
@@ -128,6 +129,11 @@ export default function Page() {
           ))}
         </div>
       )}
+      <LoadMoreButton
+        hasMore={hasMore}
+        loading={loading}
+        onClick={loadMore}
+      />
       <BackButton />
     </div>
   );

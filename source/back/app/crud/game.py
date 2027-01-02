@@ -62,6 +62,19 @@ def get_game_any(s: Session, game_id: int) -> Game | None:
     return s.get(Game, game_id)
 
 
+def lock_game(s: Session, game_id: int) -> None:
+    """ゲームの行を、トランザクションが終わるまで押さえる。
+
+    二つの端末の保存が並んで届いても、後の方が、先の保存の済んだ記録を読んでから比べるように。
+    """
+    s.execute(select(Game.id).where(Game.id == game_id).with_for_update())
+
+
+def get_end_any(s: Session, end_id: int) -> End | None:
+    """ゴミ箱のゲーム・ラウンドの中のものも含めたエンド。"""
+    return s.get(End, end_id)
+
+
 def _with_sheet(stmt: Select[tuple[Game]]) -> Select[tuple[Game]]:
     """ゲームに、記録(ラウンド・エンド・矢・コメント)を同じ SELECT で付けて引く。
 
@@ -309,7 +322,8 @@ def list_deleted_games(
     stmt = (
         select(Game)
         .where(Game.user_id == user_id, Game.deleted_at.is_not(None))
-        .order_by(Game.deleted_at.desc())
+        # 消した日は日付までなので、同じ日の中の並びが読むたびに変わらないよう id も見る
+        .order_by(Game.deleted_at.desc(), Game.id.desc())
         .offset(skip)
         .limit(limit)
     )
@@ -378,7 +392,7 @@ def list_deleted_rounds(
             Round.deleted_at.is_not(None),
             Game.deleted_at.is_(None),
         )
-        .order_by(Round.deleted_at.desc())
+        .order_by(Round.deleted_at.desc(), Round.id.desc())
         .offset(skip)
         .limit(limit)
     )

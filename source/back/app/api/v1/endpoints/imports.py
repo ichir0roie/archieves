@@ -31,4 +31,6 @@ def import_export_file(
         rounds=summary.rounds,
         ends=summary.ends,
         points=summary.points,
+        diaries=summary.diaries,
+        sight_marks=summary.sight_marks,
     )

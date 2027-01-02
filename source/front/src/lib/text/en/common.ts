@@ -29,6 +29,7 @@ export const common: typeof ja = {
   apply: "Apply",
   reset: "Reset",
   retry: "Retry",
+  loadMore: "Load more",
   back: "Back",
   notSet: "Not set",
   none: "-",

@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api import deps
@@ -128,21 +128,33 @@ def save_game_sheet(
     """入力の画面が手元に溜めたゲームの記録を、一度に保存する。
 
     id の無いゲームは作り(同じ client_key のゲームがあればそれを上書きする)、
-    あるゲームは送られた中身で丸ごと上書きする。
+    あるゲームは送られた中身で丸ごと上書きする。base_revision を読んだあとにほかの所で
+    変わっていれば、上書きせずに 409 を返す。
     """
-    game = (
-        deps.get_own_or_404(
+    game = None
+    overwrite = True
+    if sheet_in.id is not None:
+        game_crud.lock_game(s, sheet_in.id)
+        game = deps.get_own_or_404(
             me,
             game_crud.get_game_sheet,
             s,
             sheet_in.id,
             detail="Game not found",
         )
-        if sheet_in.id is not None
-        else None
-    )
+        try:
+            overwrite = game_sheet_service.check_not_changed(
+                game_sheet_service.read_game_sheet(game),
+                sheet_in,
+            )
+        except game_sheet_service.GameChangedError as e:
+            raise HTTPException(
+                status_code=409,
+                detail="Game changed since it was read",
+            ) from e
     discarded_keys: list[str] = []
-    game = game_sheet_service.save_game_sheet(s, me, game, sheet_in, discarded_keys)
+    if game is None or overwrite:
+        game = game_sheet_service.save_game_sheet(s, me, game, sheet_in, discarded_keys)
     if sheet_in.finished:
         ai_comment_service.enqueue_on_finish(s, me, game, datetime.now(UTC))
     result = game_sheet_service.read_game_sheet(game)

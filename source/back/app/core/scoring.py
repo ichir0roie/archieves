@@ -6,8 +6,8 @@ worth:
 - `11` is X (the inner ten). It is worth 10 points; the X count itself only
   ever breaks ties, so it must never be summed as 11.
 - `0` is M (a miss), worth nothing.
-- Legacy backups (see app.services.legacy_import) can carry negative scores
-  for arrows the old client never resolved a ring for; they are misses too.
+- 負の点は外れとして数える。MyTargets の取り込みが外れを -1 のまま入れていたころの名残で、
+  今は取り込み(app.services.legacy_import)が 0 に直し、古い行もマイグレーションで直してある。
 
 `scored_value` is the single place that turns a stored ring into points, so
 the API's totals/averages agree with what the score sheet shows.

@@ -92,6 +92,29 @@ export function saveDiaryLogCollapsed(keys: Array<string>) {
   }
 }
 
+/** 書きかけの日記(app/diary/page.tsx)。同じ端末の別の人に見せないよう、sub ごとに分ける */
+function diaryDraftKey(sub: string) {
+  return `diaryDraft:${sub}`;
+}
+
+export function loadDiaryDraft(sub: string): string {
+  try {
+    return localStorage.getItem(diaryDraftKey(sub)) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** 空なら消す */
+export function saveDiaryDraft(sub: string, body: string) {
+  try {
+    if (body === "") localStorage.removeItem(diaryDraftKey(sub));
+    else localStorage.setItem(diaryDraftKey(sub), body);
+  } catch {
+    // 控えを残せなくても、画面の中の文はある
+  }
+}
+
 const APP_USER_KEY = "appUser";
 const APP_USER_EVENT = "archieves:app-user";
 
@@ -392,6 +415,7 @@ export function loadScoreSheetCache(sub: string): ScoreSheetCache | null {
       wind_direction: sheet.wind_direction ?? null,
       backfilled: sheet.backfilled ?? false,
       match_id: sheet.match_id ?? null,
+      revision: sheet.revision ?? null,
       // db の的の名前はマイグレーションで変えたので、送ると変えたとみなされて弾かれないよう合わせる
       rounds: sheet.rounds.map((round) => ({
         ...round,

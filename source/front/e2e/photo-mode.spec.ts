@@ -554,3 +554,32 @@ test("the input mode chosen at setup is kept for the next game", async ({ page }
     page.getByRole("group", { name: "入れ方" }).getByRole("button", { name: "写真" }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+
+test("the unsent photo of a deleted game waits quietly and is sent after the game is restored", async ({
+  page,
+}) => {
+  await startPhotoGame(page);
+  await page.route("**/api/v1/ends/*/photo", (route) => route.abort("internetdisconnected"));
+  await takeFourArrowsPhoto(page);
+  await expect(page.locator(".PhotoCaptureBar")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  const saved = await finishSheet(page);
+  await expect(page.locator(".PhotoUploadStatus.failed")).toBeVisible({ timeout: PROCESS_TIMEOUT });
+  expect((await page.request.delete(`/api/v1/games/${saved.id}`)).ok()).toBeTruthy();
+  await page.unroute("**/api/v1/ends/*/photo");
+
+  // 開き直すと送ろうとするが、ゲームがゴミ箱の中なので待つ。ホームへは飛ばされない
+  const refused = page.waitForResponse((r) => /\/ends\/\d+\/photo$/.test(r.url()));
+  await page.goto("/diary");
+  expect((await refused).status()).toBe(404);
+  await expect(page.getByLabel("本文")).toBeVisible();
+  await expect(page.locator(".PhotoUploadStatus")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/diary$/);
+
+  await page.goto("/score-log/trash");
+  const uploaded = analysisSaved(page);
+  await page
+    .locator(".TrashList .ScoreLogGame", { hasText: String(saved.id) })
+    .locator(".RestoreGameButton")
+    .click();
+  expect((await uploaded).status()).toBe(200);
+});

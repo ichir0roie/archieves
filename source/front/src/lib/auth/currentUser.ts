@@ -13,6 +13,7 @@ import {
   clearScoreSheetCache,
   loadCachedAppUser,
   saveCachedAppUser,
+  saveDiaryDraft,
   savePracticeGoalCache,
   saveSightMarksCache,
   type CachedAppUser,
@@ -106,5 +107,6 @@ export async function deleteCurrentAccount(): Promise<void> {
   clearScoreSheetCache(userId);
   saveSightMarksCache(userId, []);
   savePracticeGoalCache(userId, null);
+  saveDiaryDraft(userId, "");
   clearCachedAppUser();
 }

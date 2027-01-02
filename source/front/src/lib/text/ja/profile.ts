@@ -64,12 +64,14 @@ export const profile = {
       archieves: "archieves(このアプリ)",
     },
     descriptions: {
-      archieves: `このアプリで${t.export}したファイル (.db) をアップロードすると、自分の${t.game}として${t.import}します。`,
+      archieves: `このアプリで${t.export}したファイル (.db) をアップロードすると、${t.game}・${t.diary}・目盛り帳・練習の目標を自分の${t.record}として${t.import}します。${t.game}は新しく足します。同じ${t.diary}と、もうある目盛り・目標は飛ばします。`,
       android_mytargets: `MyTargets のバックアップ (.sqlite / .sqlite3 / .db) をアップロードすると、自分の${t.game}として${t.import}します。`,
     },
     done: `${t.import}が完了しました`,
     summary: (games: number, rounds: number, ends: number, points: number) =>
       `${t.game} ${games} 件 / ${t.round} ${rounds} 件 / ${t.end} ${ends} 件 / ${t.arrow} ${points} 本`,
+    notesSummary: (diaries: number, sightMarks: number) =>
+      `${t.diary} ${diaries} 件 / 目盛り ${sightMarks} 件`,
     chooseFile: "ファイルを選択",
     importing: `${t.import}中...`,
     submit: t.import,
@@ -100,6 +102,14 @@ export const profile = {
     photoCaption: (round: number, end: number) => `${t.roundN(round)} ${t.endN(end)}`,
     photoNotProcessed: "まだ処理していません",
     discardUnsaved: `保存していない${t.record}があります。捨ててこの${t.game}を編集しますか?`,
+    /** API に書けなかったコメント */
+    failedComment: {
+      title: (place: string) => `${place}の${t.comment}を保存できませんでした`,
+      deleting: `(${t.comment}の削除)`,
+      retry: "もう一度保存",
+      discard: "捨てる",
+      discardConfirm: `保存できなかった${t.comment}があります。捨てて編集へ進みますか?`,
+    },
     gameTotal: t.totalPoints,
     countX: "X",
     countTen: "10",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ApiErrorAlert from "@/components/ApiErrorAlert";
 import BackButton from "@/components/BackButton";
 import DiaryCell from "@/components/DiaryCell";
@@ -16,14 +16,18 @@ import {
   type DiaryRead,
   type ErrorDetails,
 } from "@/lib/api";
+import { getCurrentUser } from "@/lib/auth/currentUser";
 import { MAX_DIARY_LENGTH, RECENT_DIARY_LIMIT } from "@/lib/diary";
 import { formatDateTime } from "@/lib/formatDateTime";
+import { loadDiaryDraft, saveDiaryDraft } from "@/lib/storage";
 import { useT } from "@/lib/text";
 
 export default function Page() {
   const T = useT();
   const router = useRouter();
   const [body, setBody] = useState("");
+  // 書きかけの控えの持ち主(ログインの sub)
+  const [sub, setSub] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<ErrorDetails | null>(null);
   const [editing, setEditing] = useState<DiaryRead | null>(null);
@@ -34,12 +38,34 @@ export default function Page() {
     [version],
   );
 
+  // 送る前に画面を離れた・閉じたときの書きかけを戻す
+  useEffect(() => {
+    let cancelled = false;
+    getCurrentUser().then(
+      ({ userId }) => {
+        if (cancelled) return;
+        setSub(userId);
+        // 読み出すまでに書き始めていたら、そちらを残す
+        setBody((current) => (current === "" ? loadDiaryDraft(userId) : current));
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function changeBody(text: string) {
+    setBody(text);
+    if (sub !== null) saveDiaryDraft(sub, text);
+  }
+
   async function handleSubmit() {
     setSending(true);
     setSendError(null);
     try {
       await createDiary({ body: body.trim() });
-      setBody("");
+      changeBody("");
       setVersion((v) => v + 1);
     } catch (e) {
       setSendError(toErrorDetails(e));
@@ -65,7 +91,9 @@ export default function Page() {
               value={body}
               maxLength={MAX_DIARY_LENGTH}
               rows={6}
-              onChange={(e) => setBody(e.target.value)}
+              // 送っている間に書き足すと、送り終えたときにその分が消える
+              readOnly={sending}
+              onChange={(e) => changeBody(e.target.value)}
             />
           )}
         </Field>

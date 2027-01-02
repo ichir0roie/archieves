@@ -1,8 +1,11 @@
 import sqlite3
 from datetime import UTC, date, datetime
 
+import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, select
 
+from app.db import Diary, PracticeGoal, SightMark
 from app.services.archieves_export import FORMAT_VERSION
 
 PATH = "/api/v1/export/records.db"
@@ -78,7 +81,7 @@ def test_export_describes_its_tables_and_units(client: TestClient, current_user,
 
     about = dict(conn.execute("SELECT key, value FROM _about").fetchall())
     assert about["format"] == "archieves-export"
-    assert about["format_version"] == "8"
+    assert about["format_version"] == "9"
     assert "relations" in about
     assert conn.execute(
         "SELECT unit FROM _columns WHERE table_name = 'rounds' AND column_name = 'distance_m'"
@@ -125,7 +128,14 @@ def test_exported_file_can_be_imported_again(client: TestClient, current_user, f
     )
 
     assert res.status_code == 201
-    assert res.json() == {"games": 1, "rounds": 1, "ends": 1, "points": 2}
+    assert res.json() == {
+        "games": 1,
+        "rounds": 1,
+        "ends": 1,
+        "points": 2,
+        "diaries": 0,
+        "sight_marks": 0,
+    }
     games = client.get(f"/api/v1/games?user_id={current_user.id}").json()
     assert len(games) == 2
     imported = max(games, key=lambda g: g["id"])
@@ -475,6 +485,23 @@ def test_a_version_7_file_imports_without_conditions(
     assert {name: imported[name] for name in CONDITIONS} == dict.fromkeys(CONDITIONS)
 
 
+def test_a_game_without_conditions_imports_without_them(
+    client: TestClient, current_user, factories
+) -> None:
+    factories.GameFactory(user=current_user, **dict.fromkeys(CONDITIONS))
+    exported = client.get(PATH).content
+
+    res = client.post(
+        "/api/v1/import",
+        data={"source": "archieves"},
+        files={"file": ("archieves-records.db", exported, "application/vnd.sqlite3")},
+    )
+
+    assert res.status_code == 201
+    imported = max(client.get("/api/v1/games").json(), key=lambda g: g["id"])
+    assert {name: imported[name] for name in CONDITIONS} == dict.fromkeys(CONDITIONS)
+
+
 def test_import_rejects_an_unknown_condition(
     client: TestClient, current_user, factories, tmp_path
 ) -> None:
@@ -492,3 +519,178 @@ def test_import_rejects_an_unknown_condition(
 
     assert res.status_code == 400
     assert "unknown weather typhoon" in res.json()["detail"]
+
+
+WRITTEN_AT = datetime(2026, 5, 1, 12, 30, 15, 123456, tzinfo=UTC)
+
+
+def _my_notes(factories, user) -> None:
+    factories.DiaryFactory(user=user, body="風を読む", created_at=WRITTEN_AT)
+    factories.DiaryFactory(user=user, body="消した", deleted_at=date(2026, 5, 2))
+    factories.SightMarkFactory(
+        user=user,
+        bow_type="recurve",
+        distance_m=70,
+        value="3.5",
+        note="夏の矢",
+        recorded_on=date(2026, 5, 1),
+    )
+    factories.PracticeGoalFactory(
+        user=user,
+        effective_from=date(2026, 4, 27),
+        weekly_arrows=300,
+    )
+    factories.PracticeGoalFactory(
+        user=user,
+        effective_from=date(2026, 5, 4),
+        weekly_arrows=None,
+    )
+
+
+def _import(client: TestClient, content: bytes):
+    return client.post(
+        "/api/v1/import",
+        data={"source": "archieves"},
+        files={"file": ("archieves-records.db", content, "application/vnd.sqlite3")},
+    )
+
+
+def _notes(conn: sqlite3.Connection) -> dict[str, list]:
+    return {
+        "diaries": conn.execute("SELECT written_at, body FROM diaries").fetchall(),
+        "sight_marks": conn.execute(
+            "SELECT bow_type, distance_m, value, note, recorded_on FROM sight_marks"
+        ).fetchall(),
+        "practice_goals": conn.execute("SELECT * FROM practice_goals").fetchall(),
+    }
+
+
+def test_exports_my_diaries_sight_marks_and_goals(
+    client: TestClient, current_user, factories, tmp_path
+) -> None:
+    _my_notes(factories, current_user)
+    # 他人の分は入れない
+    factories.DiaryFactory()
+    factories.SightMarkFactory()
+    factories.PracticeGoalFactory()
+
+    notes = _notes(_open(client.get(PATH), tmp_path))
+
+    [(written_at, body)] = notes["diaries"]
+    assert (datetime.fromisoformat(written_at), body) == (WRITTEN_AT, "風を読む")
+    assert notes["sight_marks"] == [("recurve", 70, "3.5", "夏の矢", "2026-05-01")]
+    assert notes["practice_goals"] == [("2026-04-27", 300), ("2026-05-04", None)]
+
+
+def test_diaries_sight_marks_and_goals_move_to_another_account(
+    client: TestClient, s, current_user, factories, tmp_path
+) -> None:
+    _my_notes(factories, current_user)
+    exported = client.get(PATH).content
+    before = _notes(_open(client.get(PATH), tmp_path))
+    for model in (Diary, SightMark, PracticeGoal):
+        s.execute(delete(model).where(model.user_id == current_user.id))
+
+    res = _import(client, exported)
+
+    assert res.status_code == 201
+    assert (res.json()["diaries"], res.json()["sight_marks"]) == (1, 1)
+    assert _notes(_open(client.get(PATH), tmp_path)) == before
+
+
+def test_importing_my_own_file_again_keeps_what_i_have_now(
+    client: TestClient, s, current_user, factories, tmp_path
+) -> None:
+    _my_notes(factories, current_user)
+    exported = client.get(PATH).content
+    # 書き出したあとに直した目盛りと目標
+    s.scalars(select(SightMark).where(SightMark.user_id == current_user.id)).one().value = "3.8"
+    s.scalars(
+        select(PracticeGoal).where(
+            PracticeGoal.user_id == current_user.id,
+            PracticeGoal.effective_from == date(2026, 4, 27),
+        )
+    ).one().weekly_arrows = 200
+    s.flush()
+
+    res = _import(client, exported)
+
+    assert res.status_code == 201
+    assert (res.json()["diaries"], res.json()["sight_marks"]) == (0, 0)
+    notes = _notes(_open(client.get(PATH), tmp_path))
+    assert len(notes["diaries"]) == 1
+    assert [mark[2] for mark in notes["sight_marks"]] == ["3.8"]
+    assert notes["practice_goals"] == [("2026-04-27", 200), ("2026-05-04", None)]
+
+
+def test_a_version_8_file_imports_without_the_notes(
+    client: TestClient, current_user, factories, tmp_path
+) -> None:
+    _my_game(factories, current_user)
+    path = tmp_path / "v8.db"
+    path.write_bytes(client.get(PATH).content)
+    with sqlite3.connect(path) as conn:
+        for table in ["diaries", "sight_marks", "practice_goals"]:
+            conn.execute(f"DROP TABLE {table}")
+        conn.execute("UPDATE _about SET value = '8' WHERE key = 'format_version'")
+
+    res = _import(client, path.read_bytes())
+
+    assert res.status_code == 201
+    assert res.json()["games"] == 1
+
+
+@pytest.mark.parametrize(
+    "update",
+    [
+        "UPDATE diaries SET body = ' '",
+        "UPDATE diaries SET body = x'00'",
+        "UPDATE diaries SET written_at = 'yesterday'",
+        "UPDATE sight_marks SET distance_m = 0",
+        "UPDATE sight_marks SET value = ''",
+        "UPDATE practice_goals SET weekly_arrows = 0",
+    ],
+)
+def test_import_rejects_broken_notes(
+    client: TestClient, current_user, factories, tmp_path, update: str
+) -> None:
+    _my_notes(factories, current_user)
+    path = tmp_path / "broken.db"
+    path.write_bytes(client.get(PATH).content)
+    with sqlite3.connect(path) as conn:
+        conn.execute(update)
+
+    assert _import(client, path.read_bytes()).status_code == 400
+
+
+def test_a_diary_time_without_an_offset_is_read_as_japan_time(
+    client: TestClient, s, current_user, factories, tmp_path
+) -> None:
+    _my_notes(factories, current_user)
+    path = tmp_path / "naive.db"
+    path.write_bytes(client.get(PATH).content)
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE diaries SET written_at = '2026-06-01T09:00:00'")
+
+    assert _import(client, path.read_bytes()).json()["diaries"] == 1
+    assert client.get("/api/v1/diaries").json()[0]["created_at"] == "2026-06-01T00:00:00Z"
+
+
+def test_import_fixes_misses_and_numbers_the_api_does_not_accept(
+    client: TestClient, current_user, factories, tmp_path
+) -> None:
+    _my_game(factories, current_user)
+    path = tmp_path / "old-import.db"
+    path.write_bytes(client.get(PATH).content)
+    # MyTargets の取り込みが外れと番号を直していなかったころに書き出したファイル
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE points SET score = -1 WHERE score = 0")
+        for table in ["rounds", "ends", "points"]:
+            conn.execute(f"UPDATE {table} SET number = number - 1")
+
+    assert _import(client, path.read_bytes()).status_code == 201
+    imported = max(client.get("/api/v1/games").json(), key=lambda g: g["id"])
+    [round_] = client.get(f"/api/v1/games/{imported['id']}/sheet").json()["rounds"]
+    [end] = round_["ends"]
+    assert (round_["number"], end["number"]) == (1, 1)
+    assert [(point["number"], point["score"]) for point in end["points"]] == [(1, 11), (2, 0)]

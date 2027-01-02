@@ -31,6 +31,7 @@ export const common = {
   apply: "適用",
   reset: "リセット",
   retry: "再試行",
+  loadMore: "続きを読む",
   back: "戻る",
   notSet: "未設定",
   none: "-",

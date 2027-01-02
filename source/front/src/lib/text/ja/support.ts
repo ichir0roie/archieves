@@ -42,7 +42,7 @@ export const support = {
   },
   adminErrorReports: {
     title: "エラーの確認",
-    description: "画面で起きたエラー(無いページ・API のエラー)です。未対応を先に、新しい順に並びます。",
+    description: "画面で起きたエラー(無いページ・API のエラー)です。未対応を先に、新しい順に並びます。対応済みにして 90 日を過ぎたものは自動で消えます。",
     empty: "エラーは届いていません",
     unresolvedCount: (n: number) => `未対応 ${n} 件`,
     kind: {

@@ -9,6 +9,7 @@ import ApiErrorAlert from "@/components/ApiErrorAlert";
 import AimSettingsModal from "@/components/AimSettingsModal";
 import GameSettingsModal from "@/components/GameSettingsModal";
 import MatchShareModal from "@/components/MatchShareModal";
+import SheetConflictModal from "@/components/SheetConflictModal";
 import { useGuardScoreEntry } from "@/hooks/useGuardScoreEntry";
 import { shortDate } from "@/lib/score/backfill";
 import { isInnerTenBow } from "@/lib/score/scoreFunctions";
@@ -125,6 +126,9 @@ export default function ScoreEntryShell({ renderInput }: Props) {
     fillEstimates,
     photos,
     error,
+    conflict,
+    resolveConflict,
+    closeConflict,
     isSaving,
     isFinishing,
   } = useScoreGame(releaseGuard);
@@ -297,6 +301,13 @@ export default function ScoreEntryShell({ renderInput }: Props) {
             applySetup(setup);
             setGameSettingsOpen(false);
           }}
+        />
+      )}
+      {conflict !== null && (
+        <SheetConflictModal
+          kind={conflict}
+          onChoose={(choice) => void resolveConflict(choice)}
+          onClose={closeConflict}
         />
       )}
       {!manager ? (

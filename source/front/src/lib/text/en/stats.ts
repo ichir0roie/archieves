@@ -114,6 +114,7 @@ export const stats: typeof ja = {
   ranking: {
     title: t.ranking,
     organization: t.affiliation,
+    organizationHint: "Type the start of a name and choose a suggestion to filter. Leave empty for all",
     region: "Region ID",
     empty: "No data found",
     visibilityNote: "Only people who share their ranking (with everyone, or with your group) are listed.",

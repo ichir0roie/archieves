@@ -125,6 +125,35 @@ export const game = {
     endCaption: t.end,
     finish: "終了",
     finishing: `${t.score}を保存しています…`,
+    /** 入力している間に、ほかの画面・端末でゲームが変わった・消えたとき */
+    conflict: {
+      changed: {
+        title: `この${t.game}は、ほかの所で変わっています`,
+        message: `入力を始めたあとに、${t.score}の画面やほかの端末で変更されました。まだ保存していません。この画面の${t.record}をどうするか選んでください。`,
+      },
+      gone: {
+        title: `この${t.game}は削除されています`,
+        message: `入力を始めたあとに、${t.score}の画面やほかの端末で削除されました。まだ保存していません。この画面の${t.record}をどうするか選んでください。`,
+      },
+      choices: {
+        overwrite: {
+          label: "この画面の内容で上書きする",
+          hint: `ほかの所で足した・直した分(${t.comment}・${t.end}・写真など)は消えます。`,
+        },
+        saveAsNew: {
+          label: `別の${t.game}として保存する`,
+          hint: `元の${t.game}は変えません。保存済みの写真は元の${t.game}に残ります。`,
+        },
+        reload: {
+          label: "この画面の変更を捨てて読み直す",
+          hint: "ほかの所で変わったあとの内容から、入力を続けます。",
+        },
+        discard: {
+          label: "この入力を捨てる",
+          hint: `削除した${t.game}は、${t.scoreLog}のゴミ箱から戻せます。`,
+        },
+      },
+    },
     aimSettings: "入力の設定",
     gameSettings: `${t.game}設定`,
     gameSettingsHint: `変えた項目は、この${t.game}のすべての${t.round}に当てます。${t.arrow}・${t.end}・${t.round}の数は、記録した数より少なくできません。的を変えても、記録済みの${t.arrow}の点数は変わりません`,

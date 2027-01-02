@@ -48,7 +48,14 @@ def test_import_android_mytargets_backup(client: TestClient, tmp_path) -> None:
         )
     assert res.status_code == 201
     body = res.json()
-    assert body == {"games": 1, "rounds": 1, "ends": 1, "points": 2}
+    assert body == {
+        "games": 1,
+        "rounds": 1,
+        "ends": 1,
+        "points": 2,
+        "diaries": 0,
+        "sight_marks": 0,
+    }
 
     games_res = client.get(f"/api/v1/games?user_id={user['id']}")
     assert games_res.status_code == 200
@@ -263,4 +270,44 @@ def test_import_accepts_capitalized_table_names(client: TestClient, tmp_path) ->
             files={"file": ("backup.db", f, "application/octet-stream")},
         )
     assert res.status_code == 201
-    assert res.json() == {"games": 1, "rounds": 1, "ends": 1, "points": 2}
+    assert res.json() == {
+        "games": 1,
+        "rounds": 1,
+        "ends": 1,
+        "points": 2,
+        "diaries": 0,
+        "sight_marks": 0,
+    }
+
+
+def test_an_imported_game_with_a_miss_can_be_edited_and_saved(client: TestClient, tmp_path) -> None:
+    _register_current_user(client)
+    backup_path = tmp_path / "backup.sqlite"
+    _build_legacy_backup(str(backup_path))
+    # 外れは -1。番号が 0 から始まるファイルもある
+    with sqlite3.connect(backup_path) as conn:
+        conn.execute("UPDATE shot SET scoringRing = -1 WHERE id = 1000")
+        for table in ["round", "end", "shot"]:
+            conn.execute(f'UPDATE {table} SET "index" = "index" - 1')
+    with open(backup_path, "rb") as f:
+        res = client.post(
+            "/api/v1/import",
+            data={"source": "android_mytargets"},
+            files={"file": ("backup.sqlite", f, "application/octet-stream")},
+        )
+    assert res.status_code == 201
+    [game] = client.get("/api/v1/games").json()
+
+    # 入力の画面と同じく、読んだものの一か所だけを直して送り返す
+    sheet = client.get(f"/api/v1/games/{game['id']}/sheet").json()
+    points = sheet["rounds"][0]["ends"][0]["points"]
+    assert [(point["number"], point["score"]) for point in points] == [(1, 0), (2, 1)]
+    points[1]["score"] = 9
+    saved = client.put(
+        "/api/v1/games/sheet",
+        json={**sheet, "base_revision": sheet["revision"]},
+    )
+
+    assert saved.status_code == 200, saved.json()
+    points = saved.json()["rounds"][0]["ends"][0]["points"]
+    assert [point["score"] for point in points] == [0, 9]
