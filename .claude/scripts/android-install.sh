@@ -34,5 +34,11 @@ if [ -z "${ANDROID_SERIAL:-}" ]; then
 fi
 export ANDROID_SERIAL
 
+if [ "$ENVIRONMENT" = local ]; then
+  # テスト用の API(.claude/docs/android.md の「local の API」)へ、端末の 127.0.0.1:8081 からつなぐ
+  "$ADB" reverse tcp:8081 tcp:8081
+elif [ ! -f "$SCRIPTS/../../source/android/environments/$ENVIRONMENT.properties" ]; then
+  "$SCRIPTS/android-environment.sh" "$ENVIRONMENT"
+fi
 "$SCRIPTS/android.sh" --console=plain ":app:install${ENVIRONMENT^}Debug"
 "$ADB" shell am start -n "$PACKAGE.$ENVIRONMENT/$PACKAGE.MainActivity"

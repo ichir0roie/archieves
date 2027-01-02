@@ -1,9 +1,25 @@
 import com.android.build.api.dsl.ManagedVirtualDevice
+import com.android.build.api.dsl.ApplicationProductFlavor
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+/**
+ * つなぐ先。.claude/scripts/android-environment.sh が environments/<環境>.properties に書き出す(git には入れない)。
+ * ファイルが無くてもビルドは通し(CI は値を持たない)、起動したときに知らせて止める
+ */
+fun ApplicationProductFlavor.environmentFields(name: String) {
+    val text = providers.fileContents(rootProject.layout.projectDirectory.file("environments/$name.properties")).asText
+    val values = Properties().apply { text.orNull?.let { load(it.reader()) } }
+    for (field in listOf("SITE_URL", "COGNITO_REGION", "COGNITO_USER_POOL_ID", "COGNITO_CLIENT_ID")) {
+        buildConfigField("String", field, "\"${values.getProperty(field).orEmpty()}\"")
+    }
+    buildConfigField("boolean", "MOCK_AUTH", "false")
 }
 
 android {
@@ -33,14 +49,22 @@ android {
             dimension = "environment"
             applicationIdSuffix = ".local"
             versionNameSuffix = "-local"
+            // テスト用の API に直につなぐ。端末からは adb reverse で届く(.claude/docs/android.md)
+            buildConfigField("String", "SITE_URL", "\"http://127.0.0.1:8081\"")
+            for (field in listOf("COGNITO_REGION", "COGNITO_USER_POOL_ID", "COGNITO_CLIENT_ID")) {
+                buildConfigField("String", field, "\"\"")
+            }
+            buildConfigField("boolean", "MOCK_AUTH", "true")
         }
         create("dev") {
             dimension = "environment"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            environmentFields("dev")
         }
         create("prod") {
             dimension = "environment"
+            environmentFields("prod")
         }
     }
 
@@ -48,16 +72,19 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Amplify が要る
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 
@@ -114,11 +141,21 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.amplify.auth.cognito)
+    implementation(libs.amplify.core.kotlin)
+    implementation(libs.ktor.client.content.negotiation)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.ktor.serialization.kotlinx.json)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.ktor.client.mock)
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)

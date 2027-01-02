@@ -37,4 +37,13 @@ class ScoringTest {
         assertEquals(0, scoreToInt(MISS_SCORE))
         assertEquals(0, scoreToInt(-3))
     }
+
+    @Test
+    fun `点数表には X と M を文字で出す`() {
+        assertEquals("X", scoreToLabel(X_SCORE))
+        assertEquals("10", scoreToLabel(10))
+        assertEquals("1", scoreToLabel(1))
+        assertEquals("M", scoreToLabel(MISS_SCORE))
+        assertEquals("M", scoreToLabel(-3))
+    }
 }
