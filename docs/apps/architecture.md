@@ -125,11 +125,7 @@ source/
 
 ## テスト
 
-| 対象 | 方法 | 動かす所 |
-| --- | --- | --- |
-| `core` | Kotlin のテスト。`testdata` を通す | Linux(エミュレータは要らない) |
-| Android の画面 | Compose のテスト | Linux のエミュレータ |
-| API との組み合わせ | テスト用の API(`debug/test_env`)に繋ぐ | Linux |
+層ごとのテストと環境は [delivery.md](delivery.md)。
 
 リポジトリが公開なので、GitHub Actions の標準のランナーは無料で使える(macOS も)。
 

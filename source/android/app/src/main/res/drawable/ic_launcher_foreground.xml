@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- source/front/src/app/icon.svg と同じ絵。丸く切り抜かれても欠けないよう、真ん中の 66dp に収める -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.125"
+        android:scaleY="0.125"
+        android:translateX="22"
+        android:translateY="22">
+        <path
+            android:pathData="M160,320 a104,104 0 1,0 208,0 a104,104 0 1,0 -208,0"
+            android:strokeWidth="16"
+            android:strokeAlpha="0.7"
+            android:strokeColor="#E0B347" />
+        <path
+            android:pathData="M80,320 a184,184 0 1,0 368,0 a184,184 0 1,0 -368,0"
+            android:strokeWidth="16"
+            android:strokeAlpha="0.6"
+            android:strokeColor="#FFFFFF" />
+        <group android:translateX="-20">
+            <path
+                android:pathData="M136,440 L256,82 Q410,220 376,440"
+                android:strokeWidth="46"
+                android:strokeColor="#1B2547"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <path
+                android:pathData="M112,320 H436 M92,282 L112,320 L92,358"
+                android:strokeWidth="24"
+                android:strokeColor="#D2442A"
+                android:strokeLineJoin="miter" />
+            <path
+                android:fillColor="#D2442A"
+                android:pathData="M430,280 L476,320 L430,360 Z" />
+        </group>
+    </group>
+</vector>

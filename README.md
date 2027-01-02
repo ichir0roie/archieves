@@ -54,6 +54,7 @@ then review your groupings, end totals and progress over time.
 | 場所 | 中身 |
 | --- | --- |
 | [source/front](source/front) | フロントエンド。Next.js(App Router)・React 19。認証は Amplify(Cognito) |
+| [source/android](source/android) | Android アプリ(開発中)。Kotlin・Jetpack Compose |
 | [source/back](source/back) | バックエンド。FastAPI・SQLAlchemy・PostgreSQL。Lambda Web Adapter で AWS Lambda に載せる |
 | [infra](infra) | AWS の構成(CDK) |
 

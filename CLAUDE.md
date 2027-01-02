@@ -1,7 +1,7 @@
 # 作業指針
 
 - Claude はユーザへの返答を常に日本語で書く。返答の末尾に作業内容のまとめを書かない
-- モノレポ。`source/front` がフロントエンド(Next.js)、`source/back` がバックエンド(FastAPI)。別リポジトリではない
+- モノレポ。`source/front` がフロントエンド(Next.js)、`source/back` がバックエンド(FastAPI)、`source/android` が Android アプリ(Kotlin)。別リポジトリではない
 - ユーザにファイル(スクショなど)を示すときは、見える文字はファイル名だけにし、リンク先を絶対パスにしたハイパーリンクで貼る(`[file.png](/abs/path/file.png)`)
 
 # 作業する場所
@@ -67,6 +67,7 @@ GitHub Actions の `pr-checks` が、プルリクのたびに網羅テストと�
 | テスト・デバッグ・動作確認をする(画面を起こすときも)、E2E を書く・回す                            | `.claude/docs/testing.md`            |
 | `source/back` のコードを書く・直す(エンドポイント・crud・モデル・マイグレーション・スキーマ)      | `.claude/docs/backend.md`            |
 | `source/front` のコードを書く・直す(画面・API の呼び出し・型)                                     | `.claude/docs/frontend.md`           |
+| `source/android`・`source/testdata` を書く・直す・動かす                                             | `.claude/docs/android.md`            |
 | フック(`.claude/hooks/`)・`.claude/settings.json` を書き換える                                    | `.claude/docs/setup.md` の「フック」 |
 
 # コーディング規約
