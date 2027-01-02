@@ -1,12 +1,22 @@
-# 3 対応の作り方
+# 作り方
 
-## 比べた案
+## 選んだ形
+
+iOS を保留にしたので、Android だけを標準の道具(Kotlin・Jetpack Compose・Room・WorkManager・CameraX)で作る。Kotlin Multiplatform は、今は入れない。使わない仕組みのために、ビルドとライブラリの選び方が縛られるのを避ける。
+
+点数の決まりと写真の処理だけは、Android の部品に触らない Kotlin のモジュール(`core`)に分ける。iOS を再開するときは、このモジュールを Kotlin Multiplatform に変えて共有する。
+
+- `core` では `android.*`・`java.*` を使わない。写真は画素の配列で受け取り、復号は `app` がする
+- ライブラリは、同じ機能なら Kotlin Multiplatform にも対応したもの(Ktor・kotlinx.serialization・Room)を選ぶ
+- 画面は Jetpack Compose で書く。Compose Multiplatform と同じ API なので、多くはあとで移せる
+
+## iOS も作るときに比べた案
 
 | 案 | Android | iOS | Web | 良い所 | 困る所 |
 | --- | --- | --- | --- | --- | --- |
 | A. 全部別々 | Kotlin・Compose | Swift・SwiftUI | 今の Next.js | それぞれに一番合う | 点数の決まりと写真の処理を 3 回書き、3 回直す |
 | B. 中身だけ共有 | Kotlin・Compose | Kotlin の中身・SwiftUI | 今の Next.js | iOS らしい画面になる | 画面を 3 回作る |
-| C. 中身と画面を共有(提案) | Kotlin・Compose | Kotlin の中身・Compose、一部 SwiftUI | 今の Next.js | 画面を作るのは 2 回で済む | iOS の文字入力などに確かめが要る |
+| C. 中身と画面を共有(再開するときの提案) | Kotlin・Compose | Kotlin の中身・Compose、一部 SwiftUI | 今の Next.js | 画面を作るのは 2 回で済む | iOS の文字入力などに確かめが要る |
 | D. 全部 Kotlin | Kotlin・Compose | C と同じ | Compose の Web | 一つで済む | Web の Compose はまだ Beta。公開ページも作り直しになる |
 
 Flutter・React Native は、Android にとって一番良い方法を選ぶという決まりに合わないので外した。
@@ -43,21 +53,17 @@ Flutter・React Native は、Android にとって一番良い方法を選ぶと�
 source/
   front/            今の Web(Next.js)
   back/             今の API(FastAPI)
-  app/
-    shared/         Kotlin Multiplatform。中身と共有の画面
-      commonMain/   点数の決まり・写真の処理・API・保存・同期・画面
-      androidMain/  CameraX・WorkManager・通知
-      iosMain/      カメラ・バックグラウンドの URLSession・通知
-    androidApp/     Android アプリの入り口
-    iosApp/         Xcode のプロジェクト
+  android/
+    core/           点数の決まり・写真の処理。Android に依らない Kotlin
+    app/            画面・API・保存・同期・カメラ・裏での送信・通知
   testdata/         Web とアプリの両方に通すテストデータ(JSON・描いた写真)
 ```
 
-同じリポジトリに置く。API の変更と 3 つの画面の変更を一つのプルリクで揃えられる。
+同じリポジトリに置く。API の変更と、Web・Android の画面の変更を一つのプルリクで揃えられる。
 
 ### 何を共有し、何を分けるか
 
-| 部品 | アプリ 2 つの間 | Web との間 |
+| 部品 | iOS を再開したとき | Web との間 |
 | --- | --- | --- |
 | API の型 | 共有。`source/back/openapi.json` から生成 | 同じ `openapi.json` から TypeScript を生成(今と同じ) |
 | 点数の決まり(`src/lib/score`) | 共有 | 別々に書き、同じテストデータを通す |
@@ -114,19 +120,18 @@ source/
 
 ## ログイン
 
-- Android は Amplify Android、iOS は Amplify Swift を使い、共有の側からは同じ口で呼ぶ。トークンの更新・二段階認証・安全な保存を自前で書かない
+- Amplify Android を使い(iOS を再開したら Amplify Swift)、画面からは自前の口を通して呼ぶ。トークンの更新・二段階認証・安全な保存を自前で書かない
 - ログインは今と同じメールとパスワード。ほかの会社のログイン(Google など)を足すと、iOS では同等の別のログインも要る(App Store の 4.8)
 
 ## テスト
 
 | 対象 | 方法 | 動かす所 |
 | --- | --- | --- |
-| 共有の中身 | Kotlin のテスト。`testdata` を通す | Linux(Android・JVM)、macOS(iOS) |
+| `core` | Kotlin のテスト。`testdata` を通す | Linux(エミュレータは要らない) |
 | Android の画面 | Compose のテスト | Linux のエミュレータ |
-| iOS の画面 | 主な流れだけ XCUITest | macOS |
 | API との組み合わせ | テスト用の API(`debug/test_env`)に繋ぐ | Linux |
 
-リポジトリが公開なので、GitHub Actions の標準のランナーは macOS も無料で使える。
+リポジトリが公開なので、GitHub Actions の標準のランナーは無料で使える(macOS も)。
 
 ## 出典
 
