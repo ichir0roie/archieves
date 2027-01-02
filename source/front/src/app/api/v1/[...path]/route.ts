@@ -2,10 +2,10 @@ import { Sha256 } from "@aws-crypto/sha256-js";
 import { defaultProvider } from "@aws-sdk/credential-provider-node";
 import { SignatureV4 } from "@smithy/signature-v4";
 import { fetchAuthSession } from "aws-amplify/auth/server";
-import { CognitoJwtVerifier } from "aws-jwt-verify";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { isMockAuth } from "@/lib/auth/config";
+import { createIdTokenVerifier, verifyIdToken, type VerifiedUser } from "@/lib/auth/idToken";
 import { MOCK_USER } from "@/lib/auth/mockUser";
 import { MOCK_SIGNED_OUT_COOKIE } from "@/lib/auth/openPaths";
 import { runWithAmplifyServerContext } from "@/lib/auth/server";
@@ -20,6 +20,7 @@ import outputs from "../../../../../amplify_outputs.json";
 // 本人が発行したトークン(Claude Code など AI)で Authorization: Bearer arc_... と来た要求(と、URL にトークンを入れた
 // MCP の /api/v1/mcp/arc_...)は、クッキーを見ずにトークンを x-archieves-access-token に載せ替えて流し、API が db で
 // 確かめる(本番では Authorization を SigV4 が使う)
+// Android アプリは Authorization: Bearer <Cognito の ID トークン> で来る。クッキーは見ず、同じ検証に通す
 export const dynamic = "force-dynamic";
 
 const API_URL = (process.env.ARCHIEVES_API_URL ?? "http://127.0.0.1:8000").replace(/\/+$/, "");
@@ -31,6 +32,8 @@ const USER_HEADERS = {
   username: "x-archieves-user-username",
   email: "x-archieves-user-email",
 } as const;
+// モックのログインのトークン(`mock-token-<sub>`)の頭。API の app/core/security.py の MOCK_TOKEN_PREFIX と同じ
+const MOCK_TOKEN_PREFIX = "mock-token-";
 // API の app/core/security.py の ACCESS_TOKEN_HEADER と、app/core/access_token.py の TOKEN_PREFIX と同じ
 const ACCESS_TOKEN_HEADER = "x-archieves-access-token";
 const ACCESS_TOKEN_PREFIX = "arc_";
@@ -55,60 +58,55 @@ const signer = lambdaUrlRegion
     })
   : null;
 
+// アプリのクライアントを足す前に書き出した手元の amplify_outputs.json には無い
+const androidClientId = (outputs as { custom?: { android_user_pool_client_id?: string } }).custom
+  ?.android_user_pool_client_id;
 // 公開鍵は取ったものをこのプロセスの中で使い回す。mock では使わない
 const verifier = isMockAuth()
   ? null
-  : CognitoJwtVerifier.create({
-      userPoolId: outputs.auth.user_pool_id,
-      tokenUse: "id",
-      clientId: outputs.auth.user_pool_client_id,
-    });
+  : createIdTokenVerifier(
+      outputs.auth.user_pool_id,
+      [outputs.auth.user_pool_client_id, androidClientId].filter((id) => id !== undefined),
+    );
 
 type Context = { params: Promise<{ path: string[] }> };
 
-type VerifiedUser = {
-  token: string;
-  sub: string;
-  username: string | null;
-  email: string | null;
-};
-
-async function verifiedUser(): Promise<VerifiedUser | null> {
+/** クッキーのセッション(ブラウザ)でログインしている利用者 */
+async function cookieUser(): Promise<VerifiedUser | null> {
   if (verifier === null) {
     // ログインしていない人を真似るクッキー(E2E でログインなしの画面を確かめる)があれば、ログインなしにする
     if ((await cookies()).has(MOCK_SIGNED_OUT_COOKIE)) return null;
     // API の AUTH_MODE=mock はトークンの中身を見ず、ヘッダーがあることだけを求める
-    return { token: `mock-token-${MOCK_USER.sub}`, ...MOCK_USER };
+    return { token: `${MOCK_TOKEN_PREFIX}${MOCK_USER.sub}`, ...MOCK_USER };
   }
+  let token: string | undefined;
   try {
     const session = await runWithAmplifyServerContext({
       nextServerContext: { cookies },
       operation: (contextSpec) => fetchAuthSession(contextSpec),
     });
-    const token = session.tokens?.idToken?.toString();
-    if (!token) {
-      console.warn("クッキーに Cognito の ID トークンが無い");
-      return null;
-    }
-    const claims = await verifier.verify(token);
-    return {
-      token,
-      sub: claims.sub,
-      username: typeof claims["cognito:username"] === "string" ? claims["cognito:username"] : null,
-      email: typeof claims.email === "string" ? claims.email : null,
-    };
+    token = session.tokens?.idToken?.toString();
   } catch (e) {
-    // 署名・期限・クライアントが合わないトークンは、サインインしていない扱いにする。
-    // 公開鍵の取得の失敗などもここに来るので、理由は残す
-    console.warn("Cognito のトークンを確かめられなかった", e);
+    console.warn("クッキーのセッションを読めなかった", e);
     return null;
   }
+  if (!token) {
+    console.warn("クッキーに Cognito の ID トークンが無い");
+    return null;
+  }
+  return verifyIdToken(verifier, token);
 }
 
-/** Authorization: Bearer arc_... で来たなら、そのトークン。Cognito の ID トークンなどは null */
-function accessToken(request: NextRequest): string | null {
-  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-  return token?.startsWith(ACCESS_TOKEN_PREFIX) ? token : null;
+/** Authorization: Bearer <ID トークン>(アプリ)でログインしている利用者 */
+async function bearerUser(token: string): Promise<VerifiedUser | null> {
+  if (verifier !== null) return verifyIdToken(verifier, token);
+  const sub = token.startsWith(MOCK_TOKEN_PREFIX) ? token.slice(MOCK_TOKEN_PREFIX.length) : "";
+  return sub ? { token, sub, username: sub, email: null } : null;
+}
+
+/** Authorization: Bearer で来たなら、そのトークン */
+function bearerToken(request: NextRequest): string | null {
+  return /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? null;
 }
 
 // 署名は問い合わせを RFC 3986 で符号化し直した形で計算するので、送る方も同じ形に揃える(`+` と `%20` の食い違いで署名が外れる)
@@ -165,18 +163,27 @@ function isCrossSiteWrite(request: NextRequest): boolean {
   return site !== null && site !== "same-origin" && site !== "none";
 }
 
-type Caller = { kind: "token"; token: string } | { kind: "user"; user: VerifiedUser } | { kind: "anonymous" };
+type Caller =
+  | { kind: "token"; token: string }
+  | { kind: "user"; user: VerifiedUser; fromCookie: boolean }
+  | { kind: "anonymous" }
+  // ログインの印(Bearer)があるのに確かめられない。公開の API でも、ログインなしには格下げしない
+  | { kind: "rejected" };
 
 /**
- * だれとして API に流すか。トークン(AI)で来た要求はクッキーを見ず、ブラウザのログインに格上げしない
+ * だれとして API に流すか。Authorization で来た要求(AI・アプリ)はクッキーを見ず、ブラウザのログインに格上げしない
  * (どこまで通すかは API が決める)
  */
 async function resolveCaller(request: NextRequest, joined: string, pathToken: string | null): Promise<Caller> {
-  const token = pathToken ?? accessToken(request);
-  if (token !== null) return { kind: "token", token };
+  const token = pathToken ?? bearerToken(request);
+  if (token?.startsWith(ACCESS_TOKEN_PREFIX)) return { kind: "token", token };
   if (PUBLIC_PATHS.has(joined)) return { kind: "anonymous" };
-  const user = await verifiedUser();
-  return user === null ? { kind: "anonymous" } : { kind: "user", user };
+  if (token !== null) {
+    const user = await bearerUser(token);
+    return user === null ? { kind: "rejected" } : { kind: "user", user, fromCookie: false };
+  }
+  const user = await cookieUser();
+  return user === null ? { kind: "anonymous" } : { kind: "user", user, fromCookie: true };
 }
 
 async function forward(request: NextRequest, context: Context): Promise<Response> {
@@ -185,10 +192,11 @@ async function forward(request: NextRequest, context: Context): Promise<Response
   const { joined, pathToken } = resolved;
 
   const caller = await resolveCaller(request, joined, pathToken);
-  if (caller.kind === "user" && isCrossSiteWrite(request)) {
+  if (caller.kind === "user" && caller.fromCookie && isCrossSiteWrite(request)) {
     return json({ detail: T.api.crossSite }, 403);
   }
-  if (caller.kind === "anonymous" && !PUBLIC_PATHS.has(joined) && !joined.startsWith(OPTIONAL_USER_PREFIX)) {
+  const needsUser = !PUBLIC_PATHS.has(joined) && !joined.startsWith(OPTIONAL_USER_PREFIX);
+  if (caller.kind === "rejected" || (caller.kind === "anonymous" && needsUser)) {
     return json({ detail: T.api.signInRequired }, 401);
   }
 

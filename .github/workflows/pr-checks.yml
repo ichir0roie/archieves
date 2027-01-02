@@ -113,7 +113,7 @@ jobs:
 
       - name: lint, test and build
         run: |
-          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export JAVA_HOME="$JAVA_HOME_25_X64"
           .claude/scripts/android.sh --console=plain --continue \
             :core:test :app:testLocalDebugUnitTest :app:lintLocalDebug :app:lintProdRelease \
             :app:assembleLocalDebug :app:assembleProdRelease
@@ -167,7 +167,7 @@ jobs:
       # ランナーに GPU が無いので、描画は CPU でする
       - name: e2e
         run: |
-          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export JAVA_HOME="$JAVA_HOME_25_X64"
           .claude/scripts/android.sh --console=plain :app:api30LocalDebugAndroidTest \
             -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
 

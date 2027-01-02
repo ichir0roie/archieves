@@ -29,8 +29,8 @@ local では確かめられないものがある。次は dev で確かめる。
 
 ### つなぐ先の設定
 
-- サイトの URL と `amplify_outputs.json` は git に入れない(今の Web と同じ)。手元は git の外のファイル、CI は GitHub の Environment の秘密から読む
-- `amplify_outputs.json` は `npx ampx generate outputs` で環境ごとに書き出し、クライアントの ID だけアプリ用のものに差し替える。差し替えはスクリプトにする
+- サイトの URL と Cognito の ID は git に入れない(今の Web と同じ)。手元は git の外のファイル、CI は GitHub の Environment の秘密から読む
+- 手元のファイルは `.claude/scripts/android-environment.sh` が AWS から引いて書く(`source/android/environments/<環境>.properties`)。Cognito はアプリ用のクライアント(`amplify/backend.ts` の `AndroidClient`)の ID を使う
 - API の合言葉(`x-archieves-api-key`)はアプリに入れない。今と同じく route handler が付ける
 
 ## テスト
@@ -76,7 +76,7 @@ JSON は TypeScript の側から書き出す。書き出し直して差分が出
 
 ### 手元で回すとき
 
-- JDK は、手元が Android Studio に入っているもの(25)、CI が 21。どちらでも通ることを確かめた。Android Gradle Plugin 9.5 は JDK 17 以上・Gradle 9.6 以上を求め、API 37 まで対応する
+- JDK は 25 に揃える(`gradle/gradle-daemon-jvm.properties`)。手元は Android Studio に入っているもの、CI はランナーに入っているものを使う。Android Gradle Plugin 9.5 は JDK 17 以上・Gradle 9.6 以上を求め、API 37 まで対応する
 - SDK とエミュレータ(API 36.1)は入っている。Android Studio は Rabbit 2(2026.2.2)以上が要る。環境の作り方と実機へ入れるコマンドは `.claude/docs/android.md`
 - エミュレータのテストは、手元でも CI と同じ API 30 で回す。新しい OS は手元の API 36.1 のエミュレータで見る
 - Gradle とエミュレータは、Web の E2E と同じく `systemd-run` でメモリの上限を付け、E2E・ビルドと並べて回さない

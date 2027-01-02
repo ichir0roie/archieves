@@ -18,5 +18,8 @@
       "require_uppercase": false
     }
   },
+  "custom": {
+    "android_user_pool_client_id": "local-mock-android-client-id"
+  },
   "version": "1.4"
 }

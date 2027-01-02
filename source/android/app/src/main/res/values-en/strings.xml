@@ -1,4 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="under_construction">Under construction</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_in_busy">Signing in…</string>
+    <string name="sign_in_email">Email</string>
+    <string name="sign_in_password">Password</string>
+    <string name="sign_in_code">Authenticator code</string>
+    <string name="sign_in_code_hint">Enter the 6-digit code from your authenticator app</string>
+    <string name="sign_in_expired">Your session has expired. Please sign in again</string>
+    <string name="sign_in_bad_credentials">The email or password is incorrect</string>
+    <string name="sign_in_bad_code">The code is incorrect</string>
+    <string name="sign_in_code_session_expired">This took too long. Please start again with your password</string>
+    <string name="sign_in_finish_on_web">There is a step left to finish. Please open Archieves in a browser and sign in there</string>
+    <string name="sign_in_unavailable">Could not sign in. Check your connection and try again</string>
+    <string name="sign_in_account_on_web">You can create an account or change your password in Archieves on the web</string>
+    <string name="sign_out">Sign out</string>
+    <string name="retry">Try again</string>
+    <string name="back">Back</string>
+    <string name="load_offline">Could not connect. Check your connection and try again</string>
+    <string name="load_not_registered">You do not have a profile yet. Please register in Archieves on the web</string>
+    <string name="load_server">Could not load. Please try again later</string>
+    <string name="score_log_empty">No games yet</string>
+    <string name="score_log_older_year">Previous year</string>
+    <string name="score_log_newer_year">Next year</string>
+    <string name="score_log_year">%1$d</string>
+    <string name="score_log_day">%1$d</string>
+    <string name="score_log_total">Total</string>
+    <string name="score_log_end_average">End avg</string>
+    <string name="score_log_point_average">Arrow avg</string>
+    <string name="score_sheet">Score</string>
+    <string name="score_sheet_game_total">Total points</string>
+    <string name="score_sheet_comment">Comment</string>
+    <string name="score_sheet_ai_comment">AI comment</string>
+    <string name="score_sheet_round">Round %1$d</string>
+    <string name="score_sheet_round_setting">%1$dm, %2$s</string>
+    <string name="score_sheet_subtotal">Subtotal</string>
+    <string name="score_sheet_total">Total</string>
+    <plurals name="score_log_count">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <string-array name="months">
+        <item>Jan</item>
+        <item>Feb</item>
+        <item>Mar</item>
+        <item>Apr</item>
+        <item>May</item>
+        <item>Jun</item>
+        <item>Jul</item>
+        <item>Aug</item>
+        <item>Sep</item>
+        <item>Oct</item>
+        <item>Nov</item>
+        <item>Dec</item>
+    </string-array>
 </resources>

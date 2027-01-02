@@ -52,3 +52,11 @@ public fun scoreAtPosition(
 
 /** 帯を点数にする。古い記録には、帯の分からない矢が負の値で残っている */
 public fun scoreToInt(score: Int): Int = score.coerceIn(MISS_SCORE, MAX_RING_SCORE)
+
+/** 点数表に出す文字。内側の 10 は X、外れは M */
+public fun scoreToLabel(score: Int): String =
+    when {
+        score <= MISS_SCORE -> "M"
+        score >= X_SCORE -> "X"
+        else -> score.toString()
+    }

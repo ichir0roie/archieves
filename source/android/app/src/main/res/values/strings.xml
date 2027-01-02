@@ -1,5 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Archieves</string>
-    <string name="under_construction">準備中</string>
+    <string name="sign_in">サインイン</string>
+    <string name="sign_in_busy">サインインしています…</string>
+    <string name="sign_in_email">メールアドレス</string>
+    <string name="sign_in_password">パスワード</string>
+    <string name="sign_in_code">認証アプリのコード</string>
+    <string name="sign_in_code_hint">認証アプリに出ている 6 桁のコードを入れてください</string>
+    <string name="sign_in_expired">サインインの期限が切れました。もう一度サインインしてください</string>
+    <string name="sign_in_bad_credentials">メールアドレスかパスワードが違います</string>
+    <string name="sign_in_bad_code">コードが違います</string>
+    <string name="sign_in_code_session_expired">時間が経ったため、パスワードからやり直してください</string>
+    <string name="sign_in_finish_on_web">手続きが残っています。ブラウザで Archieves を開いてサインインしてください</string>
+    <string name="sign_in_unavailable">サインインできませんでした。電波の届く所でやり直してください</string>
+    <string name="sign_in_account_on_web">アカウントの作成とパスワードの変更は、ブラウザの Archieves でできます</string>
+    <string name="sign_out">サインアウト</string>
+    <string name="retry">もう一度読み込む</string>
+    <string name="back">戻る</string>
+    <string name="none" translatable="false">-</string>
+    <string name="load_offline">つながりませんでした。電波の届く所でやり直してください</string>
+    <string name="load_not_registered">プロフィールがまだありません。ブラウザの Archieves で登録してください</string>
+    <string name="load_server">読み込めませんでした。しばらくしてからやり直してください</string>
+    <string name="score_log_empty">まだゲームがありません</string>
+    <string name="score_log_older_year">前の年</string>
+    <string name="score_log_newer_year">次の年</string>
+    <string name="score_log_year">%1$d年</string>
+    <string name="score_log_day">%1$d日</string>
+    <string name="score_log_total">合計点</string>
+    <string name="score_log_end_average">エンド平均</string>
+    <string name="score_log_point_average">矢平均</string>
+    <string name="score_sheet">スコア</string>
+    <string name="score_sheet_game_total">合計点</string>
+    <string name="score_sheet_comment">コメント</string>
+    <string name="score_sheet_ai_comment">AIコメント</string>
+    <string name="score_sheet_round">ラウンド %1$d</string>
+    <string name="score_sheet_round_setting">%1$dm・%2$s</string>
+    <string name="score_sheet_subtotal">小計</string>
+    <string name="score_sheet_total">合計</string>
+    <plurals name="score_log_count">
+        <item quantity="other">%1$d件</item>
+    </plurals>
+    <string-array name="months">
+        <item>1月</item>
+        <item>2月</item>
+        <item>3月</item>
+        <item>4月</item>
+        <item>5月</item>
+        <item>6月</item>
+        <item>7月</item>
+        <item>8月</item>
+        <item>9月</item>
+        <item>10月</item>
+        <item>11月</item>
+        <item>12月</item>
+    </string-array>
 </resources>
